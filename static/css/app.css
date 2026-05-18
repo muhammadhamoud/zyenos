@@ -38,3 +38,10 @@ html, body {
   scrollbar-width: thin;
   scrollbar-color: rgba(100, 116, 139, 0.5) transparent;
 }
+
+
+
+.glass {
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}

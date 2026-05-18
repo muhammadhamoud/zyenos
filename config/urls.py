@@ -14,8 +14,8 @@ def superuser_only_has_permission(request):
 
 
 admin.site.has_permission = superuser_only_has_permission
-admin.site.site_header = 'ROInsight Administration'
-admin.site.site_title = 'ROInsight Admin'
+admin.site.site_header = 'Zyenos Administration'
+admin.site.site_title = 'Zyenos Admin'
 admin.site.index_title = 'Platform administration'
 
 
@@ -27,6 +27,7 @@ urlpatterns = [
     path('', root_redirect, name='root'),
     path('admin/', admin.site.urls),
     # path('admin/', admin_site.urls),
+     path('api/v1/', include(('apps.api.v1.urls', 'api-v1'), namespace='api-v1')),
     path('accounts/', include('apps.usermanagement.users.auth_urls')),
     path('dashboard/', include(('apps.dashboard.home.urls', 'dashboardhome'), namespace='dashboard')),
     path('users/', include(('apps.usermanagement.users.urls', 'usercore'), namespace='users')),
@@ -38,6 +39,8 @@ urlpatterns = [
     path('reports/', include(('apps.powerbi.embedded.urls', 'powerbiembedded'), namespace='powerbi')),
     path('dataops/', include(('apps.dataops.files.urls', 'dataopsfiles'), namespace='dataops')),
     path('settings/mappings/', include(('apps.settings.mappings.urls', 'settingsmappings'), namespace='settings_mappings')),
+
+    path("dataops/ingestion/", include("apps.ingestion.urls")),
 ]
 
 if settings.DEBUG:
@@ -45,3 +48,4 @@ if settings.DEBUG:
     urlpatterns += [
     path("__reload__/", include("django_browser_reload.urls")),
 ]
+    

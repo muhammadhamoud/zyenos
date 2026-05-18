@@ -120,8 +120,8 @@ SIDEBAR_MENU = [
         "visible_if": can_view_dataops,
         "items": [
             {
-                "label": "Operations Dashboard",
-                "icon": "fas fa-gears",
+                "label": "Data Management",
+                "icon": "fas fa-database",
                 "url_name": "dataops:dashboard",
                 "active_names": [("dataops", "dashboard")],
                 "icon_classes": "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300",
@@ -135,7 +135,7 @@ SIDEBAR_MENU = [
             },
             {
                 "label": "Missing Files",
-                "icon": "fas fa-triangle-exclamation",
+                "icon": "fas fa-folder-close",
                 "url_name": "dataops:missing-files",
                 "active_names": [("dataops", "missing-files")],
                 "icon_classes": "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-400",

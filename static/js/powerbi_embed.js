@@ -1,5 +1,5 @@
-window.HorizonBI = window.HorizonBI || {};
-window.HorizonBI.embedPowerBI = function (containerId, scriptId) {
+window.Zyenos = window.Zyenos || {};
+window.Zyenos.embedPowerBI = function (containerId, scriptId) {
   const container = document.getElementById(containerId);
   const script = document.getElementById(scriptId);
   if (!container || !script || !window['powerbi-client']) return;

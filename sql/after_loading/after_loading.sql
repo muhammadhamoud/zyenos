@@ -29,7 +29,7 @@ SELECT
         WHEN NULLIF(details_json ->> 'trunc_end_date', '') IS NOT NULL
         THEN (details_json ->> 'trunc_end_date')::date
         ELSE NULL
-    END AS trunc_end_date,
+    END AS departure_date,
 
     CASE 
         WHEN NULLIF(details_json ->> 'insert_date', '') IS NOT NULL
@@ -70,11 +70,9 @@ SELECT
     NULLIF(details_json ->> 'gender', '') AS gender,
     NULLIF(details_json ->> 'nationality', '') AS nationality,
     NULLIF(details_json ->> 'title', '') AS title,
-
     row_hash,
     created_at
 FROM data.roi_reservation_stage;
-
 
 CREATE OR REPLACE VIEW data.v_roi_daily_rden_accounts AS
 SELECT
@@ -203,7 +201,6 @@ SELECT
 FROM data.roi_reservation_daily_stage
 WHERE detail_type = 'RDE_MARKET_CHANNEL';
 
-
 CREATE OR REPLACE VIEW data.v_roi_daily_categories AS
 SELECT
     id AS daily_stage_id,
@@ -295,7 +292,6 @@ SELECT
 FROM data.roi_reservation_daily_stage
 WHERE detail_type = 'RES_STAT_1';
 
-
 CREATE OR REPLACE VIEW data.v_roi_daily_res_stat_2 AS
 SELECT
     id AS daily_stage_id,
@@ -386,70 +382,6 @@ SELECT
     created_at
 FROM data.roi_reservation_daily_stage
 WHERE detail_type = 'RES_STAT_3';
-
-
-CREATE OR REPLACE VIEW data.v_roi_daily_res_stat AS
-SELECT
-    s1.daily_stage_id,
-    s1.file_record_id,
-    s1.property_id,
-    s1.reservation_stage_id,
-    s1.reservation_row_hash,
-    s1.source_system_code,
-    s1.file_name,
-    s1.property_code,
-    s1.snapshot_date,
-    s1.reservation_id,
-    s1.sequence_no,
-    s1.day_offset,
-    s1.allotment_header_id,
-    s1.business_date,
-
-    s1.arr_rooms,
-    s1.dep_rooms,
-    s1.adults,
-    s1.children,
-    s1.nights,
-    s1.single_occupancy,
-    s1.room_revenue,
-    s1.food_revenue,
-
-    s2.other_revenue,
-    s2.non_revenue,
-    s2.total_revenue,
-    s2.room_revenue_tax,
-    s2.food_revenue_tax,
-    s2.other_revenue_tax,
-    s2.non_revenue_tax,
-    s2.total_revenue_tax,
-    s2.fc_room_revenue_ratio,
-
-    s3.day_use_rooms,
-    s3.package_food_revenue,
-    s3.total_package_revenue,
-    s3.cancelled_rooms,
-    s3.no_show_rooms,
-    s3.no_of_stays,
-
-    s1.raw_record AS stat_1_raw_record,
-    s2.raw_record AS stat_2_raw_record,
-    s3.raw_record AS stat_3_raw_record,
-
-    s1.row_hash AS stat_1_row_hash,
-    s2.row_hash AS stat_2_row_hash,
-    s3.row_hash AS stat_3_row_hash,
-
-    s1.created_at
-FROM data.v_roi_daily_res_stat_1 s1
-LEFT JOIN data.v_roi_daily_res_stat_2 s2
-    ON s2.file_record_id = s1.file_record_id
-   AND s2.reservation_id = s1.reservation_id
-   AND s2.sequence_no = s1.sequence_no
-LEFT JOIN data.v_roi_daily_res_stat_3 s3
-    ON s3.file_record_id = s1.file_record_id
-   AND s3.reservation_id = s1.reservation_id
-   AND s3.sequence_no = s1.sequence_no;
-
 
 CREATE OR REPLACE VIEW data.v_roi_daily_res_summary_1 AS
 SELECT
@@ -556,7 +488,6 @@ SELECT
 FROM data.roi_reservation_daily_stage
 WHERE detail_type = 'RES_SUMMARY_2';
 
-
 CREATE OR REPLACE VIEW data.v_roi_daily_res_summary_3 AS
 SELECT
     id AS daily_stage_id,
@@ -594,6 +525,72 @@ SELECT
     created_at
 FROM data.roi_reservation_daily_stage
 WHERE detail_type = 'RES_SUMMARY_3';
+
+
+CREATE OR REPLACE VIEW data.v_roi_daily_res_stat AS
+SELECT
+    s1.daily_stage_id,
+    s1.file_record_id,
+    s1.property_id,
+    s1.reservation_stage_id,
+    s1.reservation_row_hash,
+    s1.source_system_code,
+    s1.file_name,
+    s1.property_code,
+    s1.snapshot_date,
+    s1.reservation_id,
+    s1.sequence_no,
+    s1.day_offset,
+    s1.allotment_header_id,
+    s1.business_date,
+
+    s1.arr_rooms,
+    s1.dep_rooms,
+    s1.adults,
+    s1.children,
+    s1.nights,
+    s1.single_occupancy,
+    s1.room_revenue,
+    s1.food_revenue,
+
+    s2.other_revenue,
+    s2.non_revenue,
+    s2.total_revenue,
+    s2.room_revenue_tax,
+    s2.food_revenue_tax,
+    s2.other_revenue_tax,
+    s2.non_revenue_tax,
+    s2.total_revenue_tax,
+    s2.fc_room_revenue_ratio,
+
+    s3.day_use_rooms,
+    s3.package_food_revenue,
+    s3.total_package_revenue,
+    s3.cancelled_rooms,
+    s3.no_show_rooms,
+    s3.no_of_stays,
+
+    s1.raw_record AS stat_1_raw_record,
+    s2.raw_record AS stat_2_raw_record,
+    s3.raw_record AS stat_3_raw_record,
+
+    s1.row_hash AS stat_1_row_hash,
+    s2.row_hash AS stat_2_row_hash,
+    s3.row_hash AS stat_3_row_hash,
+
+    s1.created_at
+FROM data.v_roi_daily_res_stat_1 s1
+LEFT JOIN data.v_roi_daily_res_stat_2 s2
+    ON s2.file_record_id = s1.file_record_id
+   AND s2.reservation_id = s1.reservation_id
+   AND s2.sequence_no = s1.sequence_no
+LEFT JOIN data.v_roi_daily_res_stat_3 s3
+    ON s3.file_record_id = s1.file_record_id
+   AND s3.reservation_id = s1.reservation_id
+   AND s3.sequence_no = s1.sequence_no;
+
+
+
 
 
 
@@ -843,13 +840,6 @@ LEFT JOIN data.v_roi_daily_res_stat_3 s3
     ON s3.file_record_id = k.file_record_id
    AND s3.reservation_id = k.reservation_id
    AND s3.sequence_no = k.sequence_no;
-
-
-
-
-
-
-
 
 
 
@@ -1314,3 +1304,146 @@ AND detail_type IN (
     'RES_STAT_3'
 )
 ORDER BY reservation_id, detail_type, sequence_no;
+
+
+
+-- DROP VIEW IF EXISTS data.v_roi_daily_summary CASCADE;
+
+CREATE table data.v_roi_daily_summary AS
+SELECT
+    -- property / date grain
+    property_code,
+    resort,
+    snapshot_date,
+    reservation_date,
+    business_date,
+
+    -- -- stay dates
+    -- arrival_date,
+    -- trunc_end_date,
+
+    -- guest / profile
+    channel,
+    country,
+    -- state,
+    -- city,
+    nationality,
+    -- gender,
+    -- title,
+
+    -- guarantee / payment
+    -- guarantee_code,
+    guarantee_code_pre_ci,
+    -- payment_method,
+    -- purpose_of_stay,
+
+    -- account / source
+    company,
+    -- company_id,
+    travel_agent,
+    -- travel_agent_code,
+    -- industry_code,
+    source,
+    -- source_code,
+
+    -- market / rate / room mapping
+    rate_code,
+    rate_currency_code,
+    market_code,
+    origin_of_booking,
+    room_category,
+    booked_room_category,
+    room_class,
+    day_use_yn,
+    due_out_yn,
+
+    -- block / booking
+    booking_status,
+    block_status,
+
+    -- metrics
+    SUM(COALESCE(arr_rooms, 0)) AS arr_rooms,
+    SUM(COALESCE(dep_rooms, 0)) AS dep_rooms,
+    SUM(COALESCE(adults, 0)) AS adults,
+    SUM(COALESCE(children, 0)) AS children,
+    SUM(COALESCE(nights, 0)) AS nights,
+    SUM(COALESCE(single_occupancy, 0)) AS single_occupancy,
+
+    SUM(COALESCE(rate_amount, 0)) AS rate_amount,
+    SUM(COALESCE(share_amount, 0)) AS share_amount,
+
+    SUM(COALESCE(room_revenue, 0)) AS room_revenue,
+    SUM(COALESCE(food_revenue, 0)) AS food_revenue,
+    SUM(COALESCE(other_revenue, 0)) AS other_revenue,
+    SUM(COALESCE(non_revenue, 0)) AS non_revenue,
+    SUM(COALESCE(total_revenue, 0)) AS total_revenue,
+
+    SUM(COALESCE(room_revenue_tax, 0)) AS room_revenue_tax,
+    SUM(COALESCE(food_revenue_tax, 0)) AS food_revenue_tax,
+    SUM(COALESCE(other_revenue_tax, 0)) AS other_revenue_tax,
+    SUM(COALESCE(non_revenue_tax, 0)) AS non_revenue_tax,
+    SUM(COALESCE(total_revenue_tax, 0)) AS total_revenue_tax,
+
+    SUM(COALESCE(day_use_rooms, 0)) AS day_use_rooms,
+    SUM(COALESCE(package_food_revenue, 0)) AS package_food_revenue,
+    SUM(COALESCE(total_package_revenue, 0)) AS total_package_revenue,
+
+    SUM(COALESCE(cancelled_rooms, 0)) AS cancelled_rooms,
+    SUM(COALESCE(no_show_rooms, 0)) AS no_show_rooms,
+    SUM(COALESCE(no_of_stays, 0)) AS no_of_stays,
+
+    SUM(COALESCE(remaining_block_rooms, 0)) AS remaining_block_rooms,
+    SUM(COALESCE(pickedup_block_rooms, 0)) AS pickedup_block_rooms
+
+FROM data.v_roi_daily_flat
+
+GROUP BY
+       -- property / date grain
+    property_code,
+    resort,
+    snapshot_date,
+    reservation_date,
+    business_date,
+
+    -- -- stay dates
+    -- arrival_date,
+    -- trunc_end_date,
+
+    -- guest / profile
+    channel,
+    country,
+    -- state,
+    -- city,
+    nationality,
+    -- gender,
+    -- title,
+
+    -- guarantee / payment
+    -- guarantee_code,
+    guarantee_code_pre_ci,
+    -- payment_method,
+    -- purpose_of_stay,
+
+    -- account / source
+    company,
+    -- company_id,
+    travel_agent,
+    -- travel_agent_code,
+    -- industry_code,
+    source,
+    -- source_code,
+
+    -- market / rate / room mapping
+    rate_code,
+    rate_currency_code,
+    market_code,
+    origin_of_booking,
+    room_category,
+    booked_room_category,
+    room_class,
+    day_use_yn,
+    due_out_yn,
+
+    -- block / booking
+    booking_status,
+    block_status,

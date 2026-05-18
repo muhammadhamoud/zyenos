@@ -1,0 +1,241 @@
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+<div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+    <div class="rounded-[28px] border border-slate-200 bg-white p-5 shadow-soft dark:border-white/10 dark:bg-white/5">
+        <div id="chart-spark1" style="min-height: 160px;"></div>
+    </div>
+
+    <div class="rounded-[28px] border border-slate-200 bg-white p-5 shadow-soft dark:border-white/10 dark:bg-white/5">
+        <div id="chart-spark2" style="min-height: 160px;"></div>
+    </div>
+
+    <div class="rounded-[28px] border border-slate-200 bg-white p-5 shadow-soft dark:border-white/10 dark:bg-white/5">
+        <div id="chart-spark3" style="min-height: 160px;"></div>
+    </div>
+</div>
+
+<div class="grid grid-cols-2 gap-5 mt-5 md:grid-cols-6">
+    <div id="chart-1"></div>
+    <div id="chart-2"></div>
+    <div id="chart-3"></div>
+    <div id="chart-4"></div>
+    <div id="chart-5"></div>
+    <div id="chart-6"></div>
+    <div id="chart-7"></div>
+    <div id="chart-8"></div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var sparklineData = [
+        47, 45, 54, 38, 56, 24, 65, 31, 37, 39,
+        62, 51, 35, 41, 35, 27, 93, 53, 61, 27,
+        54, 43, 19, 46
+    ];
+
+    function randomizeArray(data) {
+        return data.map(function () {
+            return Math.floor(Math.random() * 90) + 10;
+        });
+    }
+
+    function renderAreaChart(selector, title, subtitle) {
+        var options = {
+            series: [{
+                data: randomizeArray(sparklineData)
+            }],
+            chart: {
+                type: 'area',
+                height: 160,
+                sparkline: {
+                    enabled: true
+                }
+            },
+            stroke: {
+                curve: 'straight'
+            },
+            fill: {
+                opacity: 0.3
+            },
+            yaxis: {
+                min: 0
+            },
+            colors: ['#DCE6EC'],
+            title: {
+                text: title,
+                offsetX: 0,
+                style: {
+                    fontSize: '24px'
+                }
+            },
+            subtitle: {
+                text: subtitle,
+                offsetX: 0,
+                style: {
+                    fontSize: '14px'
+                }
+            }
+        };
+
+        new ApexCharts(document.querySelector(selector), options).render();
+    }
+
+    renderAreaChart("#chart-spark1", "$424,652", "Sales");
+    renderAreaChart("#chart-spark2", "$235,312", "Expenses");
+    renderAreaChart("#chart-spark3", "$135,965", "Profits");
+
+    new ApexCharts(document.querySelector("#chart-1"), {
+        series: [{ data: [25, 66, 41, 89, 63, 25, 44, 12, 36, 9, 54] }],
+        chart: {
+            type: 'line',
+            width: 100,
+            height: 35,
+            sparkline: { enabled: true }
+        },
+        tooltip: {
+            x: { show: false },
+            y: {
+                title: {
+                    formatter: function () {
+                        return '';
+                    }
+                }
+            },
+            marker: { show: false }
+        }
+    }).render();
+
+    new ApexCharts(document.querySelector("#chart-2"), {
+        series: [{ data: [12, 14, 2, 47, 42, 15, 47, 75, 65, 19, 14] }],
+        chart: {
+            type: 'line',
+            width: 100,
+            height: 35,
+            sparkline: { enabled: true }
+        },
+        tooltip: {
+            x: { show: false },
+            y: {
+                title: {
+                    formatter: function () {
+                        return '';
+                    }
+                }
+            },
+            marker: { show: false }
+        }
+    }).render();
+
+    new ApexCharts(document.querySelector("#chart-3"), {
+        series: [43, 32, 12, 9],
+        chart: {
+            type: 'pie',
+            width: 40,
+            height: 40,
+            sparkline: { enabled: true }
+        },
+        stroke: {
+            width: 1
+        }
+    }).render();
+
+    new ApexCharts(document.querySelector("#chart-4"), {
+        series: [43, 32, 12, 9],
+        chart: {
+            type: 'donut',
+            width: 40,
+            height: 40,
+            sparkline: { enabled: true }
+        },
+        stroke: {
+            width: 1
+        }
+    }).render();
+
+    new ApexCharts(document.querySelector("#chart-5"), {
+        series: [{ data: [25, 66, 41, 89, 63, 25, 44, 12, 36, 9, 54] }],
+        chart: {
+            type: 'bar',
+            width: 100,
+            height: 35,
+            sparkline: { enabled: true }
+        },
+        plotOptions: {
+            bar: {
+                columnWidth: '80%'
+            }
+        },
+        labels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    }).render();
+
+    new ApexCharts(document.querySelector("#chart-6"), {
+        series: [{ data: [12, 14, 2, 47, 42, 15, 47, 75, 65, 19, 14] }],
+        chart: {
+            type: 'bar',
+            width: 100,
+            height: 35,
+            sparkline: { enabled: true }
+        },
+        plotOptions: {
+            bar: {
+                columnWidth: '80%'
+            }
+        },
+        labels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    }).render();
+
+    new ApexCharts(document.querySelector("#chart-7"), {
+        series: [45],
+        chart: {
+            type: 'radialBar',
+            width: 50,
+            height: 50,
+            sparkline: { enabled: true }
+        },
+        dataLabels: {
+            enabled: false
+        },
+        plotOptions: {
+            radialBar: {
+                hollow: {
+                    margin: 0,
+                    size: '50%'
+                },
+                track: {
+                    margin: 0
+                },
+                dataLabels: {
+                    show: false
+                }
+            }
+        }
+    }).render();
+
+    new ApexCharts(document.querySelector("#chart-8"), {
+        series: [53, 67],
+        chart: {
+            type: 'radialBar',
+            width: 40,
+            height: 40,
+            sparkline: { enabled: true }
+        },
+        dataLabels: {
+            enabled: false
+        },
+        plotOptions: {
+            radialBar: {
+                hollow: {
+                    margin: 0,
+                    size: '50%'
+                },
+                track: {
+                    margin: 1
+                },
+                dataLabels: {
+                    show: false
+                }
+            }
+        }
+    }).render();
+});
+</script>

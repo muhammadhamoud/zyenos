@@ -28,6 +28,18 @@ def is_visible(check: Optional[Callable[[object], bool]], user) -> bool:
 
 HEADER_MENU = [
     {
+        "key": "property_switcher",
+        "type": "custom",
+        "label": "Property",
+        "component": "property_switcher",
+        "button_classes": (
+            "inline-flex items-center gap-2 rounded-xl border border-slate-200 "
+            "bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm "
+            "transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 "
+            "dark:text-slate-200 dark:hover:bg-slate-800"
+        ),
+    },
+    {
         "key": "reports",
         "type": "hover_dropdown",
         "label": "Reports",
@@ -52,11 +64,6 @@ HEADER_MENU = [
         "component": "notifications_menu",
     },
 
-    {
-        "key": "property_switcher",
-        "type": "custom",
-        "component": "property_switcher",
-    },
     {
         "key": "theme_toggle",
         "type": "custom",

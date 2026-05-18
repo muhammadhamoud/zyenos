@@ -15,8 +15,15 @@ def report_menu(request):
             "can_view_reports_menu": False,
         }
 
-    groups = get_accessible_report_groups(user)
-    reports = get_accessible_reports(user).select_related("report_group")
+    groups = getattr(request, "_accessible_report_groups", None)
+    if groups is None:
+        groups = list(get_accessible_report_groups(user))
+        request._accessible_report_groups = groups
+
+    reports = getattr(request, "_accessible_reports", None)
+    if reports is None:
+        reports = list(get_accessible_reports(user))
+        request._accessible_reports = reports
 
     reports_by_group = {}
     for report in reports:

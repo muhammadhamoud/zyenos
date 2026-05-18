@@ -22,7 +22,7 @@
             </p>
         </div>
 
-        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-fuchsia-600 text-sm font-bold text-white">
+        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-brand-secondary text-sm font-bold text-white">
             {{ request.user.first_name|default:request.user.email|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}
         </div>
 

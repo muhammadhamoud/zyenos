@@ -8,22 +8,29 @@
   <script>window.__themePreference = "{{ theme_preference|default:'system' }}";</script>
   <script src="{% static 'js/theme.js' %}"></script>
   {% if TAILWIND_USE_CDN %}
-    <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
   {% else %}
-    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
   {% endif %}
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <!-- added new TODO -->
-  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
+  <!-- HTMX -->
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    [x-cloak] {
+      display: none !important;
+    }
+  </style>
   {% include 'partials/extra_headers.html' %}
   {% block extra_head %}{% endblock %}
   {% block extra_head1 %}{% endblock %}
 </head>
+
 <body class="h-full bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
   {% include 'partials/toasts.html' %}
   {% block body %}{% endblock %}
@@ -31,9 +38,12 @@
   <script src="{% static 'js/dashboard.js' %}"></script>
   <script src="{% static 'js/toasts.js' %}"></script>
   {% block extra_js %}{% endblock %}
-  {% load django_browser_reload %}
-  {% django_browser_reload_script %}
+  {% if DEBUG %}
+    {% load django_browser_reload %}
+    {% django_browser_reload_script %}
+  {% endif %}
   {% comment %}
   {% endcomment %}
 </body>
+
 </html>

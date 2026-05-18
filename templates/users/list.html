@@ -13,7 +13,7 @@
   </div>
   <form method="get" class="grid gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-soft md:grid-cols-4 dark:border-slate-800 dark:bg-slate-900">
     {% for field in filter_form %}<div><label class="mb-1 block text-sm font-medium">{{ field.label }}</label>{{ field }}</div>{% endfor %}
-    <div class="md:col-span-4 flex gap-3"><button class="rounded-2xl bg-slate-900 px-4 py-3 font-semibold text-white dark:bg-slate-100 dark:text-slate-900">Apply Filters</button><a href="{% url 'users:list' %}" class="rounded-2xl border border-slate-300 px-4 py-3">Reset</a></div>
+    <div class="md:col-span-4 flex gap-3"><button class="rounded-xl bg-brand-primary px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700">Apply Filters</button><a href="{% url 'users:list' %}" class="rounded-xl border border-brand-primary px-3.5 py-2 text-sm font-medium text-brand-primary transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10">Reset</a></div>
   </form>
   <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900">
     <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">

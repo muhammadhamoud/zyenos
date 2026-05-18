@@ -1,17 +1,18 @@
-# HorizonBI
+# Zyenos
 
-HorizonBI is a modular Django admin dashboard and analytics application for hotels, restaurants, and hospitality groups. It includes authentication, role-based and property-based access control, dashboard analytics, data/file operations, Power BI embedded reporting scaffolding, notifications, announcements, and a full settings mapping domain for hospitality code normalization.
+Zyenos is a modular Django business intelligence and analytics platform for hotels, restaurants, and hospitality groups. It includes authentication, role-based and property-based access control, dashboard analytics, data/file operations, Power BI embedded reporting scaffolding, notifications, announcements, and settings mappings for hospitality code normalization.
 
 ## What is included
 
-- Custom user model with property assignments and role-aware UI
+- Custom user model with property assignments and role-aware navigation
 - Dashboard landing page with KPI cards, analytics charts, quick links, and recent activity
 - Tailwind-based templates with dark/light mode support
 - Analytics dashboards for executive overview, occupancy, revenue, property performance, and goals
 - Power BI embed scaffold using app-owned embedding and backend token generation
-- DataOps module for missing/received/loaded/downloaded file monitoring
+- DataOps module for missing, received, loaded, and downloaded file monitoring
 - Notifications and announcements center
 - Settings > Mappings module with segmentation hierarchy and property-scoped mapping CRUD
+- ROI ingestion services for SFTP discovery, XML parsing, staging, and missing-file detection
 - Demo seed commands for major modules
 
 ## Project structure
@@ -28,6 +29,7 @@ config/
 apps/
 templates/
 static/
+sql/
 ```
 
 ## Installation
@@ -44,11 +46,11 @@ python manage.py seed_all_demo
 python manage.py runserver
 ```
 
-Open `http://127.0.0.1:8000/accounts/login/`
+Open `http://127.0.0.1:8000/accounts/login/`.
 
 ## Tailwind workflow
 
-For the quickest local demo, templates can use the Tailwind browser build when `TAILWIND_USE_CDN=True` in `.env`. This is a development convenience only. Tailwind recommends using the install/CLI flow for production builds rather than the browser CDN.
+For the quickest local demo, templates can use the Tailwind browser build when `TAILWIND_USE_CDN=True` in `.env`. This is a development convenience only.
 
 To compile Tailwind locally for production-style usage:
 
@@ -57,17 +59,17 @@ npm install
 npm run build:css
 ```
 
-Then set `TAILWIND_USE_CDN=False` in `.env` (or use `config.settings.prod`, which already forces the CDN off).
+Then set `TAILWIND_USE_CDN=False` in `.env`, or use `config.settings.prod`, which already forces the CDN off.
 
 ## Demo users
 
 After `seed_all_demo`, the following demo users are created with password `DemoPass123!`:
 
-- `admin@horizonbi.local`
-- `manager@horizonbi.local`
-- `operator@horizonbi.local`
-- `merchant@horizonbi.local`
-- `viewer@horizonbi.local`
+- `admin@zyenos.local`
+- `manager@zyenos.local`
+- `operator@zyenos.local`
+- `merchant@zyenos.local`
+- `viewer@zyenos.local`
 
 ## Demo seed commands
 
@@ -79,8 +81,7 @@ python manage.py seed_analytics_demo
 python manage.py seed_notifications_demo
 python manage.py seed_powerbi_demo
 python manage.py seed_dataops_demo
-python manage.py seed_mapping_demo
-python manage.py seed_segmentation_demo
+python manage.py seed_mapping_defaults
 python manage.py seed_all_demo
 ```
 
@@ -95,11 +96,25 @@ Populate the following values in `.env` to enable embedding:
 - `POWERBI_API_BASE_URL`
 - `POWERBI_AUTHORITY_URL`
 
-Without these values the embedded report page will render a safe configuration warning instead of exposing secrets.
+Without these values, embedded report pages render a safe configuration warning instead of exposing secrets.
+
+## Database configuration
+
+The current settings use PostgreSQL-compatible Django database settings from environment variables:
+
+- `DB_ENGINE`
+- `DB_NAME`
+- `DB_USER`
+- `DB_PASSWORD`
+- `DB_HOST`
+- `DB_PORT`
+- `DB_SCHEMA`
+
+The default schema is `core`; ROI staging uses the `data` schema through the `staging` database alias.
 
 ## Key access-control principles
 
-- Django authentication is required for all protected pages.
+- Django authentication is required for protected pages.
 - Roles are seeded into Django Groups.
 - Property assignments restrict access to dashboard data, users, reports, files, and mappings.
 - Views, querysets, forms, and navigation all enforce property-scoped access.
@@ -110,7 +125,7 @@ Without these values the embedded report page will render a safe configuration w
 
 The Settings > Mappings area includes:
 
-- Market segmentation (groups, categories, segments, details)
+- Market segmentation
 - Room type
 - Package
 - Rate code
@@ -125,18 +140,7 @@ The Settings > Mappings area includes:
 
 ## Deployment notes
 
-- Default database configuration is SQLite for local setup via `DATABASE_URL`.
-- The project is ready to move to PostgreSQL by changing the `DATABASE_URL`.
 - WhiteNoise is enabled for static file serving.
 - `config/settings/` provides split settings for development and production.
-- Review secure cookie, host, and SSL settings before deployment.
-
-
-
-echo "# bi" >> README.md
-git init
-git add README.md
-git commit -m "first commit"
-git branch -M main
-git remote add origin https://github.com/muhammadhamoud/bi.git
-git push -u origin main
+- Use compiled Tailwind CSS for production-style deployments.
+- Review secure cookie, host, CSRF, SSL, SFTP, database, and Power BI settings before deployment.

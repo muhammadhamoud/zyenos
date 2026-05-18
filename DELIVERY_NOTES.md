@@ -1,7 +1,7 @@
-# HorizonBI Delivery Notes
+# Zyenos Delivery Notes
 
 ## 1. High-level architecture summary
-HorizonBI is a modular Django project organized by business domain instead of one flat app list. It uses a custom user model, Django Groups/Permissions, property-scoped access helpers, service/selectors layers for analytics and report access, Tailwind-friendly Django templates, and a Power BI app-owned embed scaffold.
+Zyenos is a modular Django project organized by business domain instead of one flat app list. It uses a custom user model, Django Groups/Permissions, property-scoped access helpers, service/selectors layers for analytics and report access, Tailwind-friendly Django templates, and a Power BI app-owned embed scaffold.
 
 ## 2. Recommended project structure
 - `config/` — split settings, root URLs, ASGI/WSGI

@@ -27,6 +27,12 @@ class AnnouncementListView(LoginRequiredMixin, BreadcrumbMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context['dismissed_announcement_ids'] = set(
+            AnnouncementAcknowledgement.objects.filter(
+                user=self.request.user,
+                dismissed_at__isnull=False,
+            ).values_list('announcement_id', flat=True)
+        )
         context['breadcrumbs'] = [('Dashboard', reverse('dashboard:home')), ('Announcements', '')]
         context['can_manage'] = user_is_admin(self.request.user)
         return context

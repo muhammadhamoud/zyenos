@@ -14,7 +14,7 @@
       {% include 'components/cards/chart_card.html' with title='Daily Occupancy' description='Occupancy trend across the active period.' chart_config=home_occupancy_chart canvas_id='home-occupancy-chart' script_id='home-occupancy-chart-data' %}
       {% include 'components/cards/chart_card.html' with title='Daily Revenue' description='Revenue trend across the active period.' chart_config=home_revenue_chart canvas_id='home-revenue-chart' script_id='home-revenue-chart-data' %}
     </div>
-    <div class="space-y-6">
+    <aside class="space-y-6">
       <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-800 dark:bg-slate-900">
         <h3 class="text-lg font-semibold">Quick Links</h3>
         <div class="mt-4 space-y-2">
@@ -39,7 +39,7 @@
           {% endfor %}
         </div>
       </div>
-    </div>
+    </aside>
   </section>
 
   <section class="grid gap-6 lg:grid-cols-2">

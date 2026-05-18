@@ -1,15 +1,3 @@
-/* @tailwind base;
-@tailwind components;
-@tailwind utilities; */
-
-/* @layer components {
-  .panel-card {
-    @apply rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900;
-  }
-} */
-
-
-
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -17,22 +5,124 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --color-brand-50:  #edeff1;
-  --color-brand-100: #d7dce0;
-  --color-brand-200: #b8c0c8;
-  --color-brand-300: #909da8;
-  --color-brand-400: #5f7282;
-  --color-brand-500: #213b52;
-  --color-brand-600: #1e354a;
-  --color-brand-700: #1a2e40;
-  --color-brand-800: #152634;
-  --color-brand-900: #101e29;
-  --color-brand-950: #0c151e;
+  /* Zyenos Brand: Indigo + Teal + Cyan + Amber */
+  --color-brand-primary: #1A237E;
+  --color-brand-secondary: #0D9488;
+  --color-brand-warning: #06B6D4;
+  --color-brand-accent: #FBBF24;
+  --color-brand-cyan: #06B6D4;
 
+  /* Brand scale - Guardian Indigo/Navy */
+  --color-brand-50:  #EEF2FF;
+  --color-brand-100: #E0E7FF;
+  --color-brand-200: #C7D2FE;
+  --color-brand-300: #A5B4FC;
+  --color-brand-400: #818CF8;
+  --color-brand-500: #4F46E5;
+  --color-brand-600: #3730A3;
+  --color-brand-700: #1A237E;
+  --color-brand-800: #111C4E;
+  --color-brand-900: #0F172A;
+  --color-brand-950: #050A14;
+
+  /* Teal */
+  --color-teal-brand: #0D9488;
+
+  /* Cyan */
+  --color-cyan-brand: #06B6D4;
+
+  /* Amber CTA */
+  --color-amber-brand: #FBBF24;
+  --color-amber-brand-dark: #F59E0B;
+
+  /* Light theme */
+  --color-bg: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-card: #FFFFFF;
+  --color-border: #E2E8F0;
+  --color-text: #0F172A;
+  --color-muted: #64748B;
+
+  /* Dark theme tokens */
+  --color-dark-bg: #0F172A;
+  --color-dark-surface: #111C2E;
+  --color-dark-card: #17243A;
+  --color-dark-border: #26364F;
+  --color-dark-text: #F8FAFC;
+  --color-dark-muted: #94A3B8;
+
+  /* Shadows */
   --shadow-soft: 0 10px 30px rgba(2, 6, 23, 0.08);
   --shadow-panel: 0 8px 30px rgba(15, 23, 42, 0.18);
+  --shadow-glow-cyan: 0 0 28px rgba(6, 182, 212, 0.35);
+  --shadow-glow-teal: 0 0 28px rgba(13, 148, 136, 0.30);
+  --shadow-glow-amber: 0 0 24px rgba(251, 191, 36, 0.35);
+
+  --background-image-brand-gradient:
+    linear-gradient(
+      135deg,
+      var(--color-brand-primary) 0%,
+      var(--color-brand-secondary) 45%,
+      var(--color-brand-cyan) 75%,
+      var(--color-brand-accent) 100%
+    );
+
+  --background-image-brand-gradient-soft:
+    linear-gradient(
+      135deg,
+      var(--color-brand-primary) 0%,
+      var(--color-brand-cyan) 55%,
+      var(--color-brand-accent) 100%
+    );
 }
 
 @source "../../../templates/**/*.html";
 @source "../../../apps/**/*.py";
 @source "../../../static/**/*.js";
+
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply font-semibold bg-brand-primary text-white hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-primary/30 dark:bg-brand-accent dark:text-slate-950 dark:hover:bg-amber-brand-dark dark:focus:ring-brand-accent/30;
+  }
+
+  .btn-outline {
+    @apply border border-brand-primary text-brand-primary hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-primary/20 dark:border-brand-accent dark:text-brand-accent dark:hover:bg-brand-accent/10 dark:focus:ring-brand-accent/30;
+  }
+
+  .btn-secondary {
+    @apply bg-slate-100 text-slate-700 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:focus:ring-slate-600;
+  }
+
+  .btn-ghost {
+    @apply text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white dark:focus:ring-slate-600;
+  }
+
+  .btn-danger {
+    @apply font-semibold bg-rose-600 text-white hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-500/30 dark:bg-rose-500 dark:hover:bg-rose-400 dark:focus:ring-rose-400/30;
+  }
+
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+
+  .btn-lg {
+    @apply px-5 py-2.5 text-base;
+  }
+
+  .btn-icon {
+    @apply h-10 w-10 px-0;
+  }
+
+  .btn-icon-sm {
+    @apply h-8 w-8 px-0 text-xs;
+  }
+
+  .btn-icon-lg {
+    @apply h-11 w-11 px-0 text-base;
+  }
+}

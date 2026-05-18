@@ -10,21 +10,35 @@ from apps.usermanagement.roles.services import (
     ROLE_MERCHANT_OWNER,
     ROLE_OPERATOR,
     ROLE_VIEWER,
-    get_highest_role,
+    ROLE_PRIORITY,
 )
 
 
 ALL_ROLE_NAMES = [ROLE_ADMIN, ROLE_MANAGER, ROLE_OPERATOR, ROLE_MERCHANT_OWNER, ROLE_VIEWER]
 
 
+def _get_cached_user_attr(user, attr_name: str, factory):
+    if hasattr(user, attr_name):
+        return getattr(user, attr_name)
+    value = factory()
+    setattr(user, attr_name, value)
+    return value
+
+
 def user_group_names(user) -> list[str]:
     if not getattr(user, 'is_authenticated', False):
         return []
-    return list(user.groups.values_list('name', flat=True))
+    return _get_cached_user_attr(user, '_cached_group_names', lambda: list(user.groups.values_list('name', flat=True)))
+
+
+def user_group_name_set(user) -> set[str]:
+    if not getattr(user, 'is_authenticated', False):
+        return set()
+    return _get_cached_user_attr(user, '_cached_group_name_set', lambda: set(user_group_names(user)))
 
 
 def user_has_role(user, role_name: str) -> bool:
-    return getattr(user, 'is_authenticated', False) and (user.is_superuser or user.groups.filter(name=role_name).exists())
+    return getattr(user, 'is_authenticated', False) and (user.is_superuser or role_name in user_group_name_set(user))
 
 
 def user_has_any_role(user, role_names: Iterable[str]) -> bool:
@@ -33,7 +47,8 @@ def user_has_any_role(user, role_names: Iterable[str]) -> bool:
         return False
     if user.is_superuser:
         return True
-    return user.groups.filter(name__in=role_names).exists()
+    user_roles = user_group_name_set(user)
+    return any(role_name in user_roles for role_name in role_names)
 
 
 def user_is_admin(user) -> bool:
@@ -86,9 +101,17 @@ def get_user_property_ids(user) -> list[int]:
     from apps.properties.core.models import Property
 
     if user_is_admin(user):
-        return list(Property.objects.filter(is_active=True).values_list('id', flat=True))
-    return list(
-        user.property_assignments.filter(is_active=True, property__is_active=True).values_list('property_id', flat=True)
+        return _get_cached_user_attr(
+            user,
+            '_cached_active_property_ids',
+            lambda: list(Property.objects.filter(is_active=True).values_list('id', flat=True)),
+        )
+    return _get_cached_user_attr(
+        user,
+        '_cached_assigned_property_ids',
+        lambda: list(
+            user.property_assignments.filter(is_active=True, property__is_active=True).values_list('property_id', flat=True)
+        ),
     )
 
 
@@ -98,8 +121,18 @@ def get_accessible_properties(user):
     if not getattr(user, 'is_authenticated', False):
         return Property.objects.none()
     if user_is_admin(user):
-        return Property.objects.filter(is_active=True).select_related('organization')
-    return Property.objects.filter(assignments__user=user, assignments__is_active=True, is_active=True).select_related('organization').distinct()
+        return _get_cached_user_attr(
+            user,
+            '_cached_accessible_properties',
+            lambda: Property.objects.filter(is_active=True).select_related('organization'),
+        )
+    return _get_cached_user_attr(
+        user,
+        '_cached_accessible_properties',
+        lambda: Property.objects.filter(assignments__user=user, assignments__is_active=True, is_active=True)
+        .select_related('organization')
+        .distinct(),
+    )
 
 
 def filter_queryset_for_user(qs: QuerySet, user, property_lookup: str = 'property') -> QuerySet:
@@ -136,7 +169,15 @@ def assignable_role_names(actor) -> list[str]:
 
 
 def actor_highest_role(actor) -> str:
-    return get_highest_role(actor)
+    if not getattr(actor, 'is_authenticated', False):
+        return ''
+    if actor.is_superuser:
+        return ROLE_ADMIN
+    return _get_cached_user_attr(
+        actor,
+        '_cached_highest_role',
+        lambda: max(user_group_names(actor), key=lambda name: ROLE_PRIORITY.get(name, 0)) if user_group_names(actor) else ROLE_VIEWER,
+    )
 
 
 

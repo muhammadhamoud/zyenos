@@ -1729,4 +1729,3 @@ class DetailBulkMappingUpdateView(MappingManageMixin, View):
             messages.success(request, f'{updated_count} detail rows mapped to {mapping_obj.name}.')
 
         return redirect(self.get_safe_redirect_url(request))
-

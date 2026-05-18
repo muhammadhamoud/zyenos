@@ -10,4 +10,4 @@
   </div>
   {{ chart_config|json_script:script_id }}
 </div>
-<script>document.addEventListener('DOMContentLoaded', function(){ if(window.HorizonBI){ window.HorizonBI.renderChartFromScript('{{ canvas_id }}', '{{ script_id }}'); } });</script>
+<script>document.addEventListener('DOMContentLoaded', function(){ if(window.Zyenos){ window.Zyenos.renderChartFromScript('{{ canvas_id }}', '{{ script_id }}'); } });</script>

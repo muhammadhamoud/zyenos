@@ -1,5 +1,5 @@
-window.HorizonBI = window.HorizonBI || {};
-window.HorizonBI.renderChartFromScript = function (canvasId, scriptId) {
+window.Zyenos = window.Zyenos || {};
+window.Zyenos.renderChartFromScript = function (canvasId, scriptId) {
   const canvas = document.getElementById(canvasId);
   const script = document.getElementById(scriptId);
   if (!canvas || !script || !window.Chart) return;

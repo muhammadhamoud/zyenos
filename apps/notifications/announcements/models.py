@@ -4,6 +4,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.common.models import ActivatableModel, AuditUserModel, TimeStampedModel
+from apps.core.common.access import get_user_property_ids, user_group_name_set, user_is_admin
 
 
 class AnnouncementQuerySet(models.QuerySet):
@@ -43,14 +44,32 @@ class Announcement(TimeStampedModel, ActivatableModel, AuditUserModel):
     def target_role_list(self):
         return [role.strip() for role in self.target_roles.split(',') if role.strip()]
 
-    def is_visible_to_user(self, user):
+    def visible_property_ids(self) -> set[int]:
+        prefetched = getattr(self, '_prefetched_objects_cache', {}).get('properties')
+        if prefetched is not None:
+            return {property_obj.id for property_obj in prefetched}
+        return set(self.properties.values_list('id', flat=True))
+
+    def is_visible_to_user(self, user, *, user_role_names=None, user_property_ids=None):
         if not getattr(user, 'is_authenticated', False):
             return False
-        if self.target_role_list and not user.groups.filter(name__in=self.target_role_list).exists() and not user.is_superuser:
-            return False
-        if not self.properties.exists() or user.is_superuser:
+        is_admin_user = user.is_superuser or user_is_admin(user)
+        if self.target_role_list and not is_admin_user:
+            user_role_names = user_role_names if user_role_names is not None else user_group_name_set(user)
+            if not any(role_name in user_role_names for role_name in self.target_role_list):
+                return False
+        if is_admin_user:
             return True
-        return user.property_assignments.filter(property__in=self.properties.all(), is_active=True).exists()
+        property_ids = self.visible_property_ids()
+        if not property_ids:
+            return True
+        if user_property_ids is None:
+            user_property_ids = set(get_user_property_ids(user))
+        elif not isinstance(user_property_ids, set):
+            user_property_ids = set(user_property_ids)
+        if not user_property_ids:
+            return False
+        return bool(property_ids.intersection(user_property_ids))
 
 
 class AnnouncementAcknowledgement(TimeStampedModel):

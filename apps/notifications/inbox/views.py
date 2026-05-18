@@ -1,12 +1,16 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views import View
-from django.views.generic import ListView
+from django.views.generic import CreateView, ListView, UpdateView
 
+from apps.core.common.access import user_is_admin
+from apps.core.common.mixins import AuditFormMixin
 from apps.core.common.mixins import BreadcrumbMixin
+from apps.notifications.inbox.forms import NotificationForm
 from apps.notifications.inbox.models import Notification
 
 
@@ -16,11 +20,59 @@ class NotificationListView(LoginRequiredMixin, BreadcrumbMixin, ListView):
     paginate_by = 25
 
     def get_queryset(self):
-        return Notification.objects.filter(recipient=self.request.user).order_by('-created_at')
+        queryset = Notification.objects.select_related('recipient').order_by('-created_at')
+        if user_is_admin(self.request.user):
+            return queryset
+        return queryset.filter(recipient=self.request.user)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['breadcrumbs'] = [('Dashboard', reverse('dashboard:home')), ('Notifications', '')]
+        context['can_manage'] = user_is_admin(self.request.user)
+        return context
+
+
+class NotificationAdminRequiredMixin(LoginRequiredMixin):
+    def dispatch(self, request, *args, **kwargs):
+        if not user_is_admin(request.user):
+            return HttpResponseForbidden('Only admins can manage notifications.')
+        return super().dispatch(request, *args, **kwargs)
+
+
+class NotificationCreateView(NotificationAdminRequiredMixin, AuditFormMixin, BreadcrumbMixin, CreateView):
+    template_name = 'notifications/form.html'
+    form_class = NotificationForm
+    success_url = reverse_lazy('notifications:list')
+    success_message = 'Notification created successfully.'
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['actor'] = self.request.user
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['page_title'] = 'Create notification'
+        context['breadcrumbs'] = [('Dashboard', reverse('dashboard:home')), ('Notifications', reverse('notifications:list')), ('Create', '')]
+        return context
+
+
+class NotificationUpdateView(NotificationAdminRequiredMixin, AuditFormMixin, BreadcrumbMixin, UpdateView):
+    template_name = 'notifications/form.html'
+    form_class = NotificationForm
+    queryset = Notification.objects.select_related('recipient')
+    success_url = reverse_lazy('notifications:list')
+    success_message = 'Notification updated successfully.'
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['actor'] = self.request.user
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['page_title'] = f'Edit {self.object.title}'
+        context['breadcrumbs'] = [('Dashboard', reverse('dashboard:home')), ('Notifications', reverse('notifications:list')), ('Edit', '')]
         return context
 
 

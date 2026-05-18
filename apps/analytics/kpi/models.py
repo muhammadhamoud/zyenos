@@ -22,3 +22,5 @@ class PropertyDailyMetric(TimeStampedModel):
 
     def __str__(self):
         return f'{self.property.name} / {self.metric_date}'
+
+

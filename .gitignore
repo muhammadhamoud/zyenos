@@ -6,7 +6,11 @@ __pycache__/
 venv/
 node_modules/
 static/css/tailwind.css
+static/img/ChatGPT Image*.png
+static/img/logos/
+templates/partials/logos/
+svgo.config.js
 media/
 logs/
 .DS_Store
-var/
+/var/

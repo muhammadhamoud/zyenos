@@ -20,7 +20,7 @@
         {% if embed_config %}
         <script id="powerbi-config"
             type="application/json">{"type":"{{ embed_config.type }}","tokenType":"{{ embed_config.token_type }}","accessToken":"{{ embed_config.access_token|escapejs }}","embedUrl":"{{ embed_config.embed_url|escapejs }}","reportId":"{{ embed_config.report_id|escapejs }}"}</script>
-        <script>document.addEventListener('DOMContentLoaded', function () { if (window.HorizonBI) { window.HorizonBI.embedPowerBI('powerbi-container', 'powerbi-config'); } });</script>
+        <script>document.addEventListener('DOMContentLoaded', function () { if (window.Zyenos) { window.Zyenos.embedPowerBI('powerbi-container', 'powerbi-config'); } });</script>
         {% endif %}
     </div>
 </div>

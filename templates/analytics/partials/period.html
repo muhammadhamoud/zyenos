@@ -17,6 +17,12 @@
         <form method="get" class="ml-1 inline-flex flex-wrap items-center gap-2 rounded-xl px-2 py-1">
             <input type="hidden" name="group" value="{{ active_group }}">
             <input type="hidden" name="period" value="{{ active_period }}">
+            {% if selected_property_id %}
+                <input type="hidden" name="property" value="{{ selected_property_id }}">
+            {% endif %}
+            {% for property_id in selected_property_ids %}
+                <input type="hidden" name="property_ids" value="{{ property_id }}">
+            {% endfor %}
 
             {% for card in current_group.cards %}
                 <input type="hidden" name="{{ card.card_key }}_metric" value="{{ card.active_option_key }}">
@@ -34,6 +40,7 @@
             <input
                 type="date"
                 name="start_date"
+                id="start_date"
                 value="{{ start_date }}"
                 class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-700 outline-none dark:border-white/10 dark:bg-white/10 dark:text-slate-200"
             >
@@ -43,7 +50,9 @@
             <input
                 type="date"
                 name="end_date"
+                id="end_date"
                 value="{{ end_date }}"
+                min="{{ start_date }}"
                 class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-700 outline-none dark:border-white/10 dark:bg-white/10 dark:text-slate-200"
             >
 
@@ -53,6 +62,41 @@
             >
                 Apply
             </button>
+
+
         </form>
     </div>
 </div>
+
+
+<script>
+    const startDateInput = document.getElementById("start_date");
+    const endDateInput = document.getElementById("end_date");
+
+    function syncDateLimits() {
+        if (startDateInput.value) {
+            endDateInput.min = startDateInput.value;
+        } else {
+            endDateInput.removeAttribute("min");
+        }
+
+        if (endDateInput.value) {
+            startDateInput.max = endDateInput.value;
+        } else {
+            startDateInput.removeAttribute("max");
+        }
+
+        if (
+            startDateInput.value &&
+            endDateInput.value &&
+            endDateInput.value < startDateInput.value
+        ) {
+            endDateInput.value = "";
+        }
+    }
+
+    startDateInput.addEventListener("change", syncDateLimits);
+    endDateInput.addEventListener("change", syncDateLimits);
+
+    syncDateLimits();
+</script>

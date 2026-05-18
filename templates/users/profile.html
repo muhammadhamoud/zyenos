@@ -16,7 +16,7 @@
       <div><span class="font-medium">Theme:</span> {{ request.user.profile.theme_preference }}</div>
       <div><span class="font-medium">Timezone:</span> {{ request.user.profile.timezone }}</div>
     </div>
-    <div class="mt-6 flex gap-3"><a href="{% url 'profiles:update' %}" class="rounded-2xl bg-brand-600 px-4 py-3 font-semibold text-white hover:bg-brand-700">Edit profile</a><a href="{% url 'profiles:change-password' %}" class="rounded-2xl border border-slate-300 px-4 py-3">Change password</a></div>
+    <div class="mt-6 flex gap-3"><a href="{% url 'profiles:update' %}" class="rounded-xl bg-brand-primary px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700">Edit profile</a><a href="{% url 'profiles:change-password' %}" class="rounded-xl border border-brand-primary px-3.5 py-2 text-sm font-medium text-brand-primary transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10">Change password</a></div>
   </div>
   <div class="lg:col-span-2 space-y-6">
     <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900">

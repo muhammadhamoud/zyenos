@@ -71,7 +71,9 @@
         <h2 class="text-lg font-semibold">Preferences</h2>
         <div class="mt-4 space-y-4">{% for field in preferences_form %}<div><label class="mb-1 block text-sm font-medium">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}</div>{% endfor %}</div>
       </div>
-      <div class="lg:col-span-2 flex gap-3"><button class="rounded-2xl bg-brand-600 px-5 py-3 font-semibold text-white hover:bg-brand-700">Save changes</button><a href="{% url 'profiles:detail' %}" class="rounded-2xl border border-slate-300 px-5 py-3">Cancel</a></div>
+      <div class="lg:col-span-2 flex gap-3"><button class="rounded-xl bg-brand-primary px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700">Save changes</button>
+        <a href="{% url 'profiles:detail' %}" class="rounded-xl border border-brand-primary px-3.5 py-2 text-sm font-medium text-brand-primary transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10">Cancel</a>
+    </div>
     </form>
   </div>
   </div>

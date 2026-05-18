@@ -11,7 +11,6 @@ from apps.settings.mappings.views.common import MappingManageMixin
 
 
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import get_object_or_404, redirect
 from django.views.generic import FormView
 
@@ -64,22 +63,21 @@ class BulkMappingCopyView(MappingManageMixin, BreadcrumbMixin, FormView):
 
 
 
-class MappingCopyView(LoginRequiredMixin, FormView):
+class MappingCopyView(MappingManageMixin, FormView):
     template_name = "settings/mappings/copy_form.html"
     form_class = MappingCopyForm
 
     def dispatch(self, request, *args, **kwargs):
         self.domain_key = kwargs["domain_key"]
-        self.target_property = get_object_or_404(Property, pk=kwargs["property_id"])
+        accessible_properties = get_accessible_properties(request.user)
+        self.target_property = get_object_or_404(accessible_properties, pk=kwargs["property_id"])
         self.domain_config = MAPPING_DOMAIN_REGISTRY[self.domain_key]
         return super().dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["target_property"] = self.target_property
-
-        # replace with your property access filter
-        kwargs["property_queryset"] = Property.objects.filter(is_active=True).order_by("name")
+        kwargs["property_queryset"] = get_accessible_properties(self.request.user)
         return kwargs
 
     def get_context_data(self, **kwargs):

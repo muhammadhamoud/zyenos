@@ -1,12 +1,12 @@
 {
-  "name": "horizonbi-tailwind",
+  "name": "zyenos-tailwind",
   "private": true,
   "scripts": {
     "build:css": "tailwindcss -i ./static/src/input.css -o ./static/css/tailwind.css --minify",
     "watch:css": "tailwindcss -i ./static/src/input.css -o ./static/css/tailwind.css --watch"
   },
   "devDependencies": {
-    "tailwindcss": "^4.0.0",
-    "@tailwindcss/cli": "^4.0.0"
+    "@tailwindcss/cli": "^4.0.0",
+    "tailwindcss": "^4.0.0"
   }
 }
