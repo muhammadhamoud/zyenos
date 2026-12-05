@@ -1,23 +1,54 @@
+"""
+Who sees which report. Reports belong to properties, not to users:
+
+1. Subscription: a property subscribes to report groups (PropertyReportGroupSubscription, set on the
+   property page). Only active rows inside starts_on / ends_on count.
+2. A user sees the reports of the groups subscribed by the properties they can access (organization,
+   cluster or property grant). Pages pass the working scope (`scope_property_ids(request)`), so the
+   list follows the property / portfolio chosen in the header.
+3. Role: the report's allowed_roles is empty or lists one of the user's roles.
+
+The site team sees every report while working on all properties.
+"""
+
+from django.db.models import Count, Q
+from django.utils import timezone
+
 from apps.core.common.access import (
     can_view_reports,
     get_accessible_properties,
-    user_group_name_set,
-    user_is_admin,
+    role_list_q,
+    user_is_site_owner,
 )
-from apps.powerbi.embedded.models import PowerBIReport, ReportGroup
+from apps.powerbi.embedded.models import PowerBIReport, PropertyReportGroupSubscription, ReportGroup
 
 
-def get_accessible_report_groups(user):
-    if not getattr(user, 'is_authenticated', False) or not can_view_reports(user):
-        return ReportGroup.objects.none()
-    queryset = ReportGroup.objects.filter(is_active=True).prefetch_related('reports').order_by('sort_order', 'name')
-    if user_is_admin(user):
-        return queryset
-    properties = get_accessible_properties(user)
-    return queryset.filter(property_subscriptions__property__in=properties, property_subscriptions__is_active=True).distinct()
+def current_q(today=None) -> Q:
+    """Active subscription rows whose date window contains today."""
+    today = today or timezone.localdate()
+    return (Q(is_active=True) & (Q(starts_on__isnull=True) | Q(starts_on__lte=today))
+            & (Q(ends_on__isnull=True) | Q(ends_on__gte=today)))
 
 
-def get_accessible_reports(user, group=None):
+def subscribed_group_ids(properties) -> set[int]:
+    """Report groups currently subscribed by these properties."""
+    return set(PropertyReportGroupSubscription.objects.filter(current_q(), property__in=properties)
+               .values_list('report_group_id', flat=True))
+
+
+def scope_property_ids(request):
+    """Property ids of the header's working scope, or None (= no limit) for the site team on all properties."""
+    from apps.properties.core.scope import SCOPE_ALL, get_scope
+    scope = get_scope(request)
+    if scope is None:
+        return []
+    if scope.kind == SCOPE_ALL and user_is_site_owner(request.user):
+        return None
+    return [p.id for p in scope.properties]
+
+
+def get_accessible_reports(user, group=None, property_ids=None):
+    """`property_ids`: limit to reports these properties subscribe to (the working scope); None = all the user's."""
     if not getattr(user, 'is_authenticated', False) or not can_view_reports(user):
         return PowerBIReport.objects.none()
     queryset = (
@@ -27,19 +58,25 @@ def get_accessible_reports(user, group=None):
     )
     if group is not None:
         queryset = queryset.filter(report_group=group)
-    if not user_is_admin(user):
-        queryset = queryset.filter(
-            report_group__property_subscriptions__property__in=get_accessible_properties(user),
-            report_group__property_subscriptions__is_active=True,
-        ).distinct()
-        role_names = user_group_name_set(user)
-        allowed = []
-        for report in queryset:
-            if not report.allowed_role_list or any(role_name in role_names for role_name in report.allowed_role_list):
-                allowed.append(report.pk)
-        queryset = queryset.filter(pk__in=allowed)
-    return queryset
+    site_team = user_is_site_owner(user)
+    if site_team and property_ids is None:
+        return queryset
+    properties = get_accessible_properties(user)
+    if property_ids is not None:
+        properties = properties.filter(id__in=list(property_ids))
+    queryset = queryset.filter(report_group_id__in=subscribed_group_ids(properties))
+    return queryset if site_team else queryset.filter(role_list_q('allowed_roles', user))
 
 
-def user_can_view_report(user, report):
-    return get_accessible_reports(user).filter(pk=report.pk).exists()
+def get_accessible_report_groups(user, property_ids=None):
+    """Groups with at least one report the user may open; `visible_reports` = how many."""
+    if not getattr(user, 'is_authenticated', False) or not can_view_reports(user):
+        return ReportGroup.objects.none()
+    reports = get_accessible_reports(user, property_ids=property_ids)
+    return (ReportGroup.objects.filter(is_active=True, reports__in=reports)
+            .annotate(visible_reports=Count('reports', distinct=True))
+            .prefetch_related('reports').order_by('sort_order', 'name'))
+
+
+def user_can_view_report(user, report, property_ids=None):
+    return get_accessible_reports(user, property_ids=property_ids).filter(pk=report.pk).exists()

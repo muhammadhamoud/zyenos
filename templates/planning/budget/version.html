@@ -1,0 +1,277 @@
+{% extends 'layouts/dashboard.html' %}
+{% load humanize static %}
+{% block title %}{{ version.name }} · {{ plan.Label }} · {{ APP_NAME }}{% endblock %}
+{% block page_title %}{{ version.name }}{% endblock %}
+{% block content %}
+{# One version, in the order of the process: figures, daily phasing, approval & activation, database. #}
+<div class="db">
+    <div class="db-head">
+        <div class="db-head-text">
+            <p class="db-scope"><i class="fas fa-layer-group" aria-hidden="true"></i> {{ version.name }} <span class="db-muted">· {{ version.year }} · {{ version.scope_label }}</span>
+                {% if version.is_active %}<span class="dm-chip tone-ok"><i class="fas fa-check-circle" aria-hidden="true"></i> Active</span>{% endif %}
+                {% if version.awaiting_approval %}<span class="dm-chip tone-warn">Awaiting approval</span>{% endif %}
+                <span class="dm-chip {% if version.status == 'draft' %}tone-idle{% elif version.status == 'approved' %}tone-info{% else %}tone-soft{% endif %}">{{ version.get_status_display }}</span></p>
+            <p class="db-sub">
+                {% if version.based_on %}Copy of {{ version.based_on.name }} ({{ version.based_on.year }}) · {% endif %}
+                {% if version.approved_at %}approved {{ version.approved_at|date:"j M Y" }}{% if version.approved_by %} by {{ version.approved_by.get_full_name|default:version.approved_by.email }}{% endif %} · {% endif %}
+                last change {{ version.updated_at|date:"j M Y H:i" }}{% if version.description %} · {{ version.description }}{% endif %}
+            </p>
+        </div>
+        <div class="db-periods">
+            <a href="{% url plan.u.editor pk=version.pk %}" class="btn btn-primary btn-sm"><i class="fas fa-table" aria-hidden="true"></i> {% if can_edit %}Open editor{% else %}View figures{% endif %}</a>
+            {% if can_delete %}
+            <form method="post" action="{% url plan.u.action pk=version.pk %}" class="pl-inline" data-confirm="All its figures are deleted, in the portal and in the database table {{ published.table }}. This cannot be undone." data-confirm-title="Delete {{ version.name }}?" data-confirm-ok="Delete" data-confirm-tone="danger">{% csrf_token %}
+                <button name="action" value="delete" class="btn btn-secondary btn-sm" title="Delete this version and its figures"><i class="fas fa-trash" aria-hidden="true"></i> Delete</button>
+            </form>
+            {% endif %}
+            {% if not can_delete and not can_approve and can_edit and not version.is_active %}<span class="db-small db-muted" title="Owners and Admins delete approved, locked and older versions">{% if is_older %}Older version{% else %}{{ version.get_status_display }}{% endif %}: only an Owner or Admin can delete it</span>{% endif %}
+        </div>
+    </div>
+
+    {# ---------------------------------------------------------------- process guide #}
+    <div class="db-panel vp-guide">
+        <ol class="vp-steps">
+            {% for st in steps %}
+            <li class="vp-step{% if st.done %} is-done{% elif st.current %} is-current{% endif %}{% if st.waiting and not st.done %} is-waiting{% endif %}">
+                <a href="#{{ st.key }}">
+                    <span class="vp-dot">{% if st.done %}<i class="fas fa-check" aria-hidden="true"></i>{% elif st.waiting %}<i class="fas fa-hourglass-half" aria-hidden="true"></i>{% else %}{{ st.n }}{% endif %}</span>
+                    <span class="vp-step-text"><strong>{{ st.title }}{% if st.optional %} <em>optional</em>{% endif %}</strong><span>{{ st.note }}</span></span>
+                </a>
+            </li>
+            {% endfor %}
+        </ol>
+        <p class="vp-now"><i class="fas fa-lightbulb" aria-hidden="true"></i> <strong>What to do now:</strong> {{ guide }}</p>
+    </div>
+
+    {% if busy %}<div hidden data-job-reload="{% for k, j in busy.items %}{{ j.pk }}{% if not forloop.last %},{% endif %}{% endfor %}"></div>{% endif %}
+    {% if upload_result %}
+    {# closes by itself after 30 seconds (paused while the mouse is over it), or with the x #}
+    <div class="vp-flash" x-data="{ show: true, left: 30, hover: false, t: null }"
+         x-init="t = setInterval(() => { if (!hover && --left <= 0) { show = false; clearInterval(t); } }, 1000)"
+         x-show="show" x-transition.opacity.duration.300ms @mouseenter="hover = true" @mouseleave="hover = false">
+        {% if upload_result.ok %}
+        <div class="dm-ok vp-flash-box"><i class="fas fa-check-circle" aria-hidden="true"></i> <span>{{ upload_result.file }}: {{ upload_result.created|intcomma }} rows loaded for {{ upload_result.properties|join:", " }}
+            ({% for r, g in upload_result.granularity.items %}{{ r }} {{ g|lower }}{% if not forloop.last %}, {% endif %}{% endfor %}){% if upload_result.skipped %}; {{ upload_result.skipped|intcomma }} empty rows skipped{% endif %}.</span>
+            <span class="vp-flash-tools"><span class="vp-flash-count" x-text="hover ? 'paused' : left + 's'"></span><button type="button" class="vp-flash-close" @click="show = false; clearInterval(t)" aria-label="Close"><i class="fas fa-times" aria-hidden="true"></i></button></span></div>
+        {% else %}
+        <div class="dm-alert vp-flash-box">
+            <div class="dm-alert-head"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <span>{{ upload_result.file }} was not loaded. Fix these and load it again; nothing was saved.{% if upload_result.error_count > upload_result.errors|length %} (First {{ upload_result.errors|length }} of {{ upload_result.error_count|intcomma }} problems.){% endif %}</span>
+                <span class="vp-flash-tools"><span class="vp-flash-count" x-text="hover ? 'paused' : left + 's'"></span><button type="button" class="vp-flash-close" @click="show = false; clearInterval(t)" aria-label="Close"><i class="fas fa-times" aria-hidden="true"></i></button></span></div>
+            <table class="pl-table pl-errors"><thead><tr><th>Row</th><th>Problem</th></tr></thead><tbody>
+                {% for r, m in upload_result.errors %}<tr><td>{{ r|default:"–" }}</td><td>{{ m }}</td></tr>{% endfor %}
+            </tbody></table>
+            {% if upload_result.errors|length >= 200 %}<p class="db-small">Showing the first 200 problems.</p>{% endif %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {# ---------------------------------------------------------------- 1 figures #}
+    <section id="figures" class="vp-section">
+        <div class="db-section-head"><h2><span class="vp-num">1</span> Figures</h2><p>{% if can_edit %}Two ways in, use either or both: type or paste in the editor, or load a filled template{% else %}This version is {{ version.get_status_display|lower }}: its figures can no longer be changed. To change them, an Owner or Admin sends it back to draft, or copy it into a new version{% endif %}</p></div>
+        {% if can_edit %}
+        <div class="vp-two">
+            <article class="db-panel vp-card">
+                <header class="db-panel-head">
+                    <span class="db-icon tone-info"><i class="fas fa-keyboard" aria-hidden="true"></i></span>
+                    <div><h3>a · Type or paste</h3><p>The spreadsheet-like editor, property by property</p></div>
+                </header>
+                <ul class="pl-items">
+                    <li>Rooms available on top, then each segment's room nights, ADR and revenue by month.</li>
+                    <li>Paste a block from Excel; <kbd>Delete</kbd> clears the selected cells.</li>
+                    <li>Saved as you type.</li>
+                </ul>
+                <div class="vp-card-foot"><span></span><a href="{% url plan.u.editor pk=version.pk %}" class="btn btn-primary btn-sm"><i class="fas fa-table" aria-hidden="true"></i> Open editor</a></div>
+            </article>
+            <article class="db-panel vp-card">
+                <header class="db-panel-head">
+                    <span class="db-icon tone-soft"><i class="fas fa-file-excel" aria-hidden="true"></i></span>
+                    <div><h3>b · Load a file</h3><p>Download the template for this version's properties, fill it, load it. Rows already in this version are refused.</p></div>
+                </header>
+                <div class="vp-row">
+                    <span class="ps-label">Template</span>
+                    <a href="{% url plan.u.template %}?version={{ version.pk }}&amp;granularity=month" class="btn btn-secondary btn-sm js-tpl"><i class="fas fa-download" aria-hidden="true"></i> By month</a>
+                    <a href="{% url plan.u.template %}?version={{ version.pk }}&amp;granularity=day" class="btn btn-secondary btn-sm js-tpl"><i class="fas fa-download" aria-hidden="true"></i> By day</a>
+                </div>
+                <form method="post" enctype="multipart/form-data" action="{% url plan.u.upload pk=version.pk %}" class="vp-card-foot">{% csrf_token %}
+                    <input type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
+                    {% if busy.plan_upload %}<button type="button" class="btn btn-primary btn-sm" disabled><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Loading…</button>
+                    {% else %}<button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-upload" aria-hidden="true"></i> Load</button>{% endif %}
+                </form>
+                {% if uploads %}
+                <details class="vp-files"><summary>Files loaded ({{ uploads|length }})</summary>
+                    <ul class="db-list">{% for u in uploads %}
+                        <li><span class="db-row"><span>{{ u.file_name }}</span><em>{{ u.rows|intcomma }} rows · {{ u.properties }} · {{ u.granularity }} · {{ u.created_at|date:"j M H:i" }}{% if u.uploaded_by %} · {{ u.uploaded_by.get_full_name|default:u.uploaded_by.email }}{% endif %}</em></span></li>
+                    {% endfor %}</ul>
+                </details>
+                {% endif %}
+            </article>
+        </div>
+        {% endif %}
+        <article class="db-panel">
+            <header class="db-panel-head">
+                <span class="db-icon tone-info"><i class="fas fa-hotel" aria-hidden="true"></i></span>
+                <div><h3>What this version holds</h3><p>For each of your properties in {{ version.scope_label }}</p></div>
+            </header>
+            <div class="pl-table-wrap vp-scroll"><table class="pl-table vp-table">
+                <thead><tr><th>Property</th><th>By</th><th>Currency</th><th>Room nights</th><th>Room revenue</th><th>ADR</th><th>Total revenue</th><th></th></tr></thead>
+                <tbody>
+                {% for r in rows %}
+                    <tr>
+                        <td><a href="{% url plan.u.editor pk=version.pk %}?property={{ r.property.pk }}" class="pl-link"><strong>{{ r.property.resort }}</strong></a> <span class="db-muted">{{ r.property.name }}</span></td>
+                        <td>{% if r.granularity %}{{ r.phasing }}{% else %}<span class="dm-chip tone-idle">no figures</span>{% endif %}</td>
+                        <td>{% if r.currencies %}{% for c in r.currencies %}<span class="dm-chip {% if c == r.currency %}tone-info{% else %}tone-soft{% endif %}" title="{% if c == r.currency %}Figures shown in {{ c }}{% else %}Also in {{ c }}{% endif %}">{{ c }}</span> {% endfor %}{% else %}<span class="db-muted">{{ r.currency }}</span>{% endif %}</td>
+                        <td>{{ r.nights|floatformat:0|intcomma|default:"–" }}</td>
+                        <td>{{ r.room|floatformat:0|intcomma|default:"–" }}</td>
+                        <td>{% if r.adr %}{{ r.adr|floatformat:2|intcomma }}{% else %}–{% endif %}</td>
+                        <td>{{ r.total|floatformat:0|intcomma|default:"–" }}</td>
+                        <td>{% if can_edit and r.lines %}
+                            <form method="post" action="{% url plan.u.action pk=version.pk %}" data-confirm="All {{ r.lines }} rows of {{ r.property.resort }} ({{ r.currencies|join:', ' }}) are removed from {{ version.name }}." data-confirm-title="Remove {{ r.property.resort }}?" data-confirm-ok="Remove" data-confirm-tone="danger">{% csrf_token %}
+                                <input type="hidden" name="property" value="{{ r.property.pk }}"><button name="action" value="remove_property" class="pl-link-danger" title="Remove this property's figures">Remove</button></form>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table></div>
+        </article>
+    </section>
+
+    {# ---------------------------------------------------------------- 2 daily phasing #}
+    <section id="phasing" class="vp-section">
+        <div class="db-section-head"><h2><span class="vp-num">2</span> Daily phasing <span class="dm-chip tone-idle">optional</span></h2><p>{% if by_day %}{{ by_day }} propert{{ by_day|pluralize:"y is,ies are" }} by day{% else %}Still by month: the Dashboard spreads each month evenly{% endif %}</p></div>
+        <article class="db-panel">
+            <p class="db-small db-muted vp-text">How each month is spread over its days, so the Dashboard can compare any period. Month totals stay exactly as they are; only the split over the days changes. Room nights follow the nights pattern, room revenue and extra lines the revenue pattern, rooms available stay even.</p>
+            {% if can_edit and has_figures %}
+            <form method="post" action="{% url plan.u.action pk=version.pk %}" class="pl-form pl-phase" x-data="{ m: 'weekday_ly' }"
+                  data-confirm="Month totals stay the same; the days are spread again in every currency, and days changed by hand are replaced." data-confirm-title="Spread the months over their days?" data-confirm-ok="Apply">{% csrf_token %}
+                <input type="hidden" name="action" value="phase">
+                <label>Spread <select name="method" x-model="m">
+                    {% for value, label in phasing_methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                    <option value="month">Back to months</option>
+                </select></label>
+                <label>for <select name="property"><option value="">every property with figures</option>
+                    {% for r in rows %}{% if r.lines %}<option value="{{ r.property.pk }}">{{ r.property.resort }} · {{ r.property.name }}</option>{% endif %}{% endfor %}
+                </select></label>
+                <span class="pl-weekdays" x-show="m === 'weekday'" x-cloak>
+                    {% for d in weekdays %}<label>{{ d }} <input type="number" name="w{{ forloop.counter0 }}" value="100" min="0" step="1" :disabled="m !== 'weekday'"></label>{% endfor %}
+                </span>
+                <button type="submit" class="btn btn-secondary btn-sm"><i class="fas fa-stream" aria-hidden="true"></i> Apply</button>
+                <p class="db-small db-muted pl-phase-help">
+                    <span x-show="m === 'even'">Every day of the month the same.</span>
+                    <span x-show="m === 'weekday_ly'">Each property's own weekday mix of {{ version.year|add:"-1" }} (average room nights and revenue per weekday over the year).</span>
+                    <span x-show="m === 'weekday'">Your weights per weekday, 100 = an average day (e.g. 130 on Friday and Saturday, 85 on Sunday).</span>
+                    <span x-show="m === 'last_year'">{{ version.year|add:"-1" }} day by day, on the same weekday (52 weeks earlier), so last year's events shape each month. Months without figures last year stay even.</span>
+                    <span x-show="m === 'month'">One line per month again; the Dashboard spreads it evenly.</span>
+                    Single days can then be changed in the editor's day view.
+                </p>
+            </form>
+            {% elif can_edit %}<p class="db-empty">Enter or load the figures first (step 1).</p>
+            {% else %}<p class="db-empty">Phasing is set while the version is a draft.</p>{% endif %}
+        </article>
+    </section>
+
+    {# ---------------------------------------------------------------- 3 approval & activation #}
+    <section id="approval" class="vp-section">
+        <div class="db-section-head"><h2><span class="vp-num">3</span> Approval &amp; activation</h2><p>Last: when the figures are ready, send them for approval; an Owner or Admin approves, then makes the version active</p></div>
+        {% if version.status == 'draft' %}
+        <div class="pl-approval {% if version.awaiting_approval %}is-waiting{% elif version.review_note %}is-back{% endif %}{% if review %} is-focus{% endif %}">
+            <i class="fas {% if version.awaiting_approval %}fa-hourglass-half{% elif version.review_note %}fa-undo{% else %}fa-paper-plane{% endif %}" aria-hidden="true"></i>
+            <div class="pl-approval-body">
+            {% if version.awaiting_approval %}
+                <strong>Waiting for approval</strong>
+                <span>Sent by {{ version.submitted_by.get_full_name|default:version.submitted_by.email|default:"someone" }} on {{ version.submitted_at|date:"j M Y H:i" }}{% if version.submit_note %}: “{{ version.submit_note }}”{% endif %}.
+                    Approvers: {% for u in approvers %}{{ u.get_full_name|default:u.email }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}.</span>
+                {% if can_approve %}
+                <div class="pl-approval-actions">
+                    <form method="post" action="{% url plan.u.action pk=version.pk %}" class="pl-inline"
+                          data-confirm="{{ version.name }} ({{ version.year }}, {{ version.scope_label }}) becomes approved; its figures can then no longer be changed unless it goes back to draft." data-confirm-title="Approve this {{ plan.noun }}?" data-confirm-ok="Approve">{% csrf_token %}
+                        <button name="action" value="approve" class="btn btn-primary btn-sm"><i class="fas fa-check" aria-hidden="true"></i> Approve</button>
+                    </form>
+                    <a href="{% url plan.u.editor pk=version.pk %}" class="btn btn-secondary btn-sm"><i class="fas fa-table" aria-hidden="true"></i> Review figures</a>
+                    <form method="post" action="{% url plan.u.action pk=version.pk %}" class="pl-form pl-sendback">{% csrf_token %}
+                        <input type="text" name="note" maxlength="500" required placeholder="What should change? (sent to {{ version.submitted_by.get_full_name|default:version.submitted_by.email|default:'the submitter' }})" aria-label="Note for sending back">
+                        <button name="action" value="send_back" class="btn btn-secondary btn-sm"><i class="fas fa-undo" aria-hidden="true"></i> Send back</button>
+                    </form>
+                </div>
+                {% elif can_edit %}
+                <div class="pl-approval-actions">
+                    <form method="post" action="{% url plan.u.action pk=version.pk %}" class="pl-inline"
+                          data-confirm="The approvers' notifications are cleared; you can send it again later." data-confirm-title="Withdraw the approval request?" data-confirm-ok="Withdraw" data-confirm-tone="warning">{% csrf_token %}
+                        <button name="action" value="withdraw" class="btn btn-secondary btn-sm">Withdraw request</button>
+                    </form>
+                </div>
+                {% endif %}
+            {% else %}
+                {% if version.review_note %}<strong>Sent back{% if version.reviewed_by %} by {{ version.reviewed_by.get_full_name|default:version.reviewed_by.email }}{% endif %}</strong>
+                <span>“{{ version.review_note }}” Change the figures, then send it again.</span>
+                {% else %}<strong>{% if has_figures %}Ready to send?{% else %}Not ready yet{% endif %}</strong><span>{% if has_figures %}When the figures are complete, send this version for approval: {% for u in approvers|slice:":5" %}{{ u.get_full_name|default:u.email }}{% if not forloop.last %}, {% endif %}{% empty %}nobody can approve it yet{% endfor %}{% if approvers|length > 5 %} and {{ approvers|length|add:"-5" }} more{% endif %} get a notification.{% else %}Enter or load the figures first (step 1).{% endif %}</span>{% endif %}
+                {% if can_edit and has_figures %}
+                <form method="post" action="{% url plan.u.action pk=version.pk %}" class="pl-form pl-sendback"
+                      data-confirm="{{ approvers|length }} approver{{ approvers|length|pluralize }} will get a notification with a link to approve it." data-confirm-title="Send {{ version.name }} for approval?" data-confirm-ok="Send">{% csrf_token %}
+                    <input type="text" name="note" maxlength="500" placeholder="Note for the approvers (optional)" aria-label="Note for the approvers">
+                    <button name="action" value="submit" class="btn btn-primary btn-sm"><i class="fas fa-paper-plane" aria-hidden="true"></i> Send for approval</button>
+                </form>
+                {% endif %}
+                {% if can_approve and has_figures %}
+                <form method="post" action="{% url plan.u.action pk=version.pk %}" class="pl-inline vp-direct"
+                      data-confirm="{{ version.name }} becomes approved without the request step; its figures can then no longer be changed unless it goes back to draft." data-confirm-title="Approve directly?" data-confirm-ok="Approve">{% csrf_token %}
+                    <span class="db-small db-muted">As an Owner or Admin you can also</span> <button name="action" value="approve" class="pl-link">approve it directly</button>
+                </form>
+                {% endif %}
+            {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="pl-approval is-approved">
+            <i class="fas {% if version.is_active %}fa-check-circle{% else %}fa-stamp{% endif %}" aria-hidden="true"></i>
+            <div class="pl-approval-body">
+                <strong>{{ version.get_status_display }}{% if version.is_active %} and active{% endif %}</strong>
+                <span>{% if version.is_active %}The {{ plan.noun }} in force for {{ version.scope_label }} (where no more specific version is active): it feeds the Dashboard.{% else %}Not active yet: make it active so it becomes the {{ version.year }} {{ plan.noun }} in force for {{ version.scope_label }}.{% endif %}
+                    {% if version.status == 'approved' %} Lock it to make it final.{% endif %}</span>
+                {% if can_approve %}
+                <form method="post" action="{% url plan.u.action pk=version.pk %}" class="pl-approval-actions">{% csrf_token %}
+                    {% if not version.is_active %}<button name="action" value="activate" class="btn btn-sm btn-ok"><i class="fas fa-check-circle" aria-hidden="true"></i> Make active</button>{% endif %}
+                    {% if version.status == 'approved' %}<button name="action" value="lock" class="btn btn-sm btn-lock" data-confirm="{{ version.name }} becomes final: no more changes to its figures. Only an Owner or Admin can unlock it." data-confirm-title="Lock this version?" data-confirm-ok="Lock" data-confirm-tone="warning"><i class="fas fa-lock" aria-hidden="true"></i> Lock</button>
+                        {% if not version.is_active %}<button name="action" value="reopen" class="btn btn-sm btn-soft"><i class="fas fa-undo" aria-hidden="true"></i> Back to draft</button>{% endif %}{% endif %}
+                    {% if version.status == 'locked' %}<button name="action" value="unlock" class="btn btn-sm btn-warn" data-confirm="{{ version.name }} goes back to approved; from there it can return to draft and be changed.{% if version.is_active %} It stays the active {{ plan.noun }}.{% endif %}" data-confirm-title="Unlock this version?" data-confirm-ok="Unlock" data-confirm-tone="warning"><i class="fas fa-lock-open" aria-hidden="true"></i> Unlock</button>{% endif %}
+                    {% if version.is_active %}<button name="action" value="deactivate" class="btn btn-sm btn-danger-soft" data-confirm="Its properties fall back to a broader active version (cluster or organization), or have no {{ plan.noun }} on the Dashboard." data-confirm-title="Deactivate {{ version.name }}?" data-confirm-ok="Deactivate" data-confirm-tone="warning"><i class="fas fa-power-off" aria-hidden="true"></i> Deactivate</button>{% endif %}
+                </form>
+                {% else %}<span class="db-small db-muted">Only an Owner or Admin can activate, lock or unlock it.</span>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </section>
+
+    {# ---------------------------------------------------------------- 4 database #}
+    <section id="database" class="vp-section">
+        <div class="db-section-head"><h2><span class="vp-num">4</span> Database</h2><p>Where Power BI reads the {{ plan.noun }}: the table <code>{{ published.table }}</code></p></div>
+        <div class="pl-db {% if not published.available %}is-missing{% elif published.rows and published.in_step and version.status != 'draft' %}is-ok{% else %}is-idle{% endif %}">
+            <i class="fas fa-database" aria-hidden="true"></i>
+            <div>
+                <strong>Database table <code>{{ published.table }}</code></strong>
+                {% if not published.available %}
+                    {% if published.outdated %}<span>was created by an older version of the script and lacks newer columns (<code>in_force</code>, <code>scope</code>, <code>capacity</code>, <code>currency</code>): figures are only kept in the portal. Ask the site team to run <code>scripts/dashboard_views.sql</code> again (rows are kept), then load this version.</span>
+                    {% else %}<span>does not exist yet, so figures are only kept in the portal. Ask the site team to run <code>scripts/dashboard_views.sql</code> as the database owner, then load this version.</span>{% endif %}
+                {% elif published.rows %}
+                    <span>{{ published.rows|intcomma }} rows (by day) for {{ published.properties }} propert{{ published.properties|pluralize:"y,ies" }}, total revenue {{ published.total_revenue|floatformat:0|intcomma }}, loaded {{ published.published_at|date:"j M Y H:i" }}{% if version.is_active %}; in force (<code>in_force</code>) for {{ published.in_force }} of its propert{{ published.properties|pluralize:"y,ies" }}{% else %}; status {{ version.get_status_display|lower }}, not in force{% endif %}.
+                        {% if version.status == 'draft' %}Kept up to date as you change the figures; Power BI only counts rows <code>in_force</code>, so a draft never shows as the {{ plan.noun }}.{% endif %}</span>
+                {% else %}
+                    <span>no rows for this version yet.</span>
+                {% endif %}
+            </div>
+            {% if published.available %}
+            <form method="post" action="{% url plan.u.action pk=version.pk %}" class="pl-inline">{% csrf_token %}
+                {% if busy.plan_publish %}
+                <button type="button" class="btn btn-sm btn-primary" disabled><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Loading into database…</button>
+                {% elif db_current and version.status != 'draft' %}
+                <button type="button" class="btn btn-sm btn-done" disabled title="The table holds this version as it is: nothing changed since {{ published.published_at|date:'j M Y H:i' }}"><i class="fas fa-check" aria-hidden="true"></i> Already loaded into database</button>
+                {% else %}
+                <button name="action" value="publish" class="btn btn-sm {% if can_publish %}btn-primary{% else %}btn-secondary{% endif %}"{% if not can_publish %} disabled title="{% if version.status == 'draft' %}Approve the {{ plan.noun }} first{% else %}Only an Owner, Admin or Manager can load it{% endif %}"{% else %} title="Rewrite this version's rows in the table"{% endif %}><i class="fas fa-sync-alt" aria-hidden="true"></i> Load into database</button>
+                {% endif %}
+            </form>
+            {% endif %}
+        </div>
+        {% if version.status == 'draft' and published.available %}<p class="db-small db-muted vp-text"><i class="fas fa-lock" aria-hidden="true"></i> <em>Load into database</em> is available once the {{ plan.noun }} is approved (step 3).</p>{% endif %}
+    </section>
+</div>
+<script src="{% static 'js/plan_template.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}" defer></script>
+{% endblock %}

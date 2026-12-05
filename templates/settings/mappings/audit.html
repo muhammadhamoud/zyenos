@@ -1,0 +1,64 @@
+{% extends 'layouts/dashboard.html' %}
+{% load number_format %}
+{% block title %}Mapping audit · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Mapping audit" page_subtitle="Share of each property's PMS codes mapped to a standard code, per domain." %}
+{% endblock %}
+{% block content %}
+<div class="space-y-4">
+    <div class="card">
+        <div class="toolbar">
+            <span class="text-sm font-medium">{{ scope.label }}</span>
+            <span class="badge">{{ rows|length }} propert{{ rows|length|pluralize:"y,ies" }}</span>
+            <span class="toolbar-meta">{{ total_unmapped|compact_number }} of {{ total_codes|compact_number }} codes unmapped</span>
+            <div class="toolbar-actions">
+                <span class="toolbar-meta hidden md:inline">
+                    <span class="badge badge-success">100%</span>
+                    <span class="badge badge-warning">80–99%</span>
+                    <span class="badge badge-danger">below 80%</span>
+                    &nbsp;Click a cell for its unmapped codes.
+                </span>
+                <a href="{% url 'settings_mappings:overview' %}" class="btn btn-secondary"><i class="fas fa-arrow-left text-xs"></i><span class="hidden sm:inline">Mappings</span></a>
+            </div>
+        </div>
+    </div>
+
+    <div class="card table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Property</th>
+                    <th class="text-center">Overall</th>
+                    {% for domain in domains %}<th class="text-center">{{ domain.label }}</th>{% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td class="col-nowrap">
+                            <span class="font-medium">{{ row.property.name }}</span>
+                            <span class="cell-sub">{{ row.property.resort|default:"no resort code" }}</span>
+                        </td>
+                        <td class="text-center">
+                            {% if row.pct is not None %}
+                                <span class="badge {% if row.pct == 100 %}badge-success{% elif row.pct >= 80 %}badge-warning{% else %}badge-danger{% endif %}" title="{{ row.unmapped }} of {{ row.total }} unmapped">{{ row.pct }}%</span>
+                            {% else %}<span class="text-xs text-slate-400">—</span>{% endif %}
+                        </td>
+                        {% for cell in row.cells %}
+                            <td class="text-center">
+                                {% if cell and cell.total %}
+                                    <a href="{{ cell.url }}" class="badge {% if cell.pct == 100 %}badge-success{% elif cell.pct >= 80 %}badge-warning{% else %}badge-danger{% endif %} hover:underline" title="{{ cell.unmapped }} of {{ cell.total }} unmapped">{{ cell.pct }}%</a>
+                                {% else %}
+                                    <span class="text-xs text-slate-400" title="No codes">—</span>
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="{{ domains|length|add:2 }}" class="py-8 text-center text-slate-500">No property in the working scope.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,106 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}Property profiles · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Property profiles" page_subtitle="PMS property details plus your own attributes, for every property in the working scope." %}
+{% endblock %}
+{% block content %}
+<div class="space-y-4">
+    {# Same toolbar as components/list_toolbar.html; the filters here are attributes, not a Django form. #}
+    <div class="card" x-data="{ open: {% if filtered and filters %}true{% else %}false{% endif %} }">
+        <form method="get">
+            <div class="toolbar">
+                <div class="toolbar-search">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <input type="search" name="q" value="{{ q }}" placeholder="Name, code or resort" aria-label="Search"
+                           class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                </div>
+                {% if filters %}
+                    <button type="button" class="btn btn-secondary relative" @click="open = !open" title="Show or hide filters">
+                        <i class="fas fa-sliders-h text-xs" aria-hidden="true"></i><span class="hidden sm:inline">Filters</span>
+                    </button>
+                {% endif %}
+                {% if filtered %}
+                    <a href="{% url 'properties:profile-list' %}" class="btn btn-ghost" title="Clear search and filters"><i class="fas fa-times text-xs"></i><span class="hidden sm:inline">Clear</span></a>
+                {% endif %}
+                <div class="toolbar-actions">
+                    {% if show_inactive %}
+                        <input type="hidden" name="status" value="inactive">
+                        <span class="toolbar-meta">{{ matched }} deactivated propert{{ matched|pluralize:"y,ies" }}</span>
+                        <a href="{% url 'properties:profile-list' %}" class="btn btn-secondary" title="Back to the active properties of your working scope"><i class="fas fa-arrow-left text-xs"></i><span class="hidden sm:inline">Active</span></a>
+                    {% else %}
+                        <span class="toolbar-meta">{{ matched }} of {{ scope.properties|length }} in {{ scope.label }}</span>
+                        {% if inactive_count %}
+                            <a href="{% url 'properties:profile-list' %}?status=inactive" class="btn btn-secondary" title="Deactivated properties: open or reactivate them (site owner)"><i class="fas fa-power-off text-xs"></i><span class="hidden sm:inline">Deactivated ({{ inactive_count }})</span></a>
+                        {% endif %}
+                    {% endif %}
+                    <a href="{% url 'properties:organization-list' %}" class="btn btn-secondary"><i class="fas fa-building text-xs"></i><span class="hidden sm:inline">Organizations</span></a>
+                    <a href="{% url 'properties:attribute-list' %}" class="btn btn-secondary"><i class="fas fa-columns text-xs"></i><span class="hidden sm:inline">Attributes</span></a>
+                    {% if can_create_properties %}
+                        <a href="{% url 'properties:property-create' %}" class="btn btn-primary"><i class="fas fa-plus text-xs"></i><span class="hidden sm:inline">New property</span></a>
+                    {% endif %}
+                </div>
+            </div>
+            {% if filters %}
+                <div class="filter-panel" x-show="open" x-cloak>
+                    {% for f in filters %}
+                        <div>
+                            <label for="f_{{ f.attribute.key }}">{{ f.attribute.label }}</label>
+                            <select id="f_{{ f.attribute.key }}" name="f_{{ f.attribute.key }}" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                                <option value="">All</option>
+                                {% for option in f.options %}
+                                    <option value="{{ option }}" {% if option|lower == f.selected|lower %}selected{% endif %}>
+                                        {% if f.attribute.data_type == 'boolean' %}{% if option == 'true' %}Yes{% else %}No{% endif %}{% else %}{{ option }}{% endif %}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    {% endfor %}
+                    <div class="filter-actions">
+                        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+                        <a href="{% url 'properties:profile-list' %}" class="btn btn-secondary btn-sm">Reset</a>
+                    </div>
+                </div>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="card table-wrap">
+        <table class="data-table profile-table">
+            <thead>
+                <tr>
+                    <th class="col-sticky">Property</th><th>Resort</th><th>Organization</th><th>Cluster</th>
+                    {% for c in columns %}<th>{{ c.label }}</th>{% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td class="font-medium col-sticky" title="{{ row.property.name }}">
+                            <span class="profile-name">
+                                <a class="btn btn-ghost btn-sm btn-icon" title="{% if can_manage %}Edit property{% else %}View property{% endif %}" href="{% url 'properties:profile-update' row.property.pk %}?next={{ request.get_full_path|urlencode }}"><i class="fas {% if can_manage %}fa-pen{% else %}fa-eye{% endif %} text-xs"></i></a>
+                                <span class="truncate">{{ row.property.name }}</span>
+                                {% if not row.property.is_active %}
+                                    <form method="post" action="{% url 'properties:property-reactivate' row.property.pk %}" class="m-0 ml-auto">{% csrf_token %}
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <button class="btn btn-secondary btn-sm" data-confirm="Reactivate {{ row.property.name }}? It shows again for everyone with access to it." data-confirm-ok="Reactivate">Reactivate</button>
+                                    </form>
+                                {% endif %}
+                            </span>
+                        </td>
+                        <td><code class="text-xs">{{ row.property.resort }}</code></td>
+                        <td title="{{ row.property.organization.name }}">{{ row.property.organization.name }}</td>
+                        <td>{% if row.property.cluster %}{{ row.property.cluster.name }}{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
+                        {% for cell in row.cells %}{% include 'properties/partials/profile_cell.html' %}{% endfor %}
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="{{ columns|length|add:4 }}" class="py-8 text-center text-slate-500">No property matches these filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include 'components/pagination.html' %}
+    {% if not columns and can_manage %}
+        <p class="text-sm text-slate-500">No attributes defined yet. <a class="link" href="{% url 'properties:attribute-create' %}">Add the first one</a>.</p>
+    {% endif %}
+</div>
+{% endblock %}

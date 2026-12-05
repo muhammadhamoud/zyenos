@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
+from django.db import connection
 from django.db.models import Sum
 
 from apps.analytics.metrics.models import MetricsData
@@ -42,13 +43,28 @@ def number(value):
     return round(value, 2)
 
 
+_SOURCE_AVAILABLE: bool | None = None
+
+
+def metrics_source_available() -> bool:
+    """True once the reporting view exists. Until then the Metrics page shows an empty state."""
+    global _SOURCE_AVAILABLE
+    if not _SOURCE_AVAILABLE:  # re-check until found; cheap catalog lookup
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT to_regclass(%s) IS NOT NULL', [MetricsData._meta.db_table.replace('"."', '.')])
+            _SOURCE_AVAILABLE = cursor.fetchone()[0]
+    return _SOURCE_AVAILABLE
+
+
 def get_metrics_queryset(
     *,
     property_ids: list[int],
     start_date: date,
     end_date: date,
 ):
-    return MetricsData.objects.using("staging").filter(
+    if not metrics_source_available():
+        return MetricsData.objects.none()
+    return MetricsData.objects.filter(
         property_id__in=property_ids,
         reservation_date__range=(start_date, end_date),
     )

@@ -1,0 +1,15 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}Background jobs · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Background jobs" page_subtitle="Long tasks such as code syncs run here; the bell tells you when each one ends." %}
+{% endblock %}
+{% block content %}
+<div class="space-y-3">
+    {% for job in jobs %}
+        {% include 'jobs/partials/job_card.html' %}
+    {% empty %}
+        <div class="card p-4">{% include 'components/empty_state.html' with title='No jobs yet' message='Syncs and standard mappings you start appear here.' %}</div>
+    {% endfor %}
+    {% include 'components/pagination.html' %}
+</div>
+{% endblock %}

@@ -1,5 +1,30 @@
 {% extends 'layouts/dashboard.html' %}
-{% block title %}Downloaded Files · {{ APP_NAME }}{% endblock %}
+{% block title %}Downloaded files · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Downloaded files" page_subtitle="Who downloaded which file, and why." %}
+{% endblock %}
 {% block content %}
-<div class="space-y-6"><div><h1 class="text-2xl font-semibold">Downloaded Files</h1><p class="text-sm text-slate-500">Audit recent user downloads for operational traceability.</p></div><div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900"><table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800"><thead class="bg-slate-50 dark:bg-slate-800"><tr><th class="px-4 py-3 text-left">File</th><th class="px-4 py-3 text-left">User</th><th class="px-4 py-3 text-left">Property</th><th class="px-4 py-3 text-left">Reason</th><th class="px-4 py-3 text-left">Downloaded At</th></tr></thead><tbody class="divide-y divide-slate-200 dark:divide-slate-800">{% for event in download_events %}<tr><td class="px-4 py-3">{{ event.file_record.file_name }}</td><td class="px-4 py-3">{{ event.user|default:'System' }}</td><td class="px-4 py-3">{{ event.property.name|default:'—' }}</td><td class="px-4 py-3">{{ event.reason|default:'—' }}</td><td class="px-4 py-3">{{ event.created_at }}</td></tr>{% empty %}<tr><td colspan="5" class="px-4 py-10">{% include 'components/empty_state.html' with title='No downloads' message='Downloads will appear here after users export files.' %}</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="space-y-4">
+    <div class="card table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr><th>File</th><th>User</th><th>Property</th><th>Reason</th><th>Downloaded</th></tr>
+            </thead>
+            <tbody>
+                {% for event in download_events %}
+                    <tr>
+                        <td class="font-medium">{{ event.file_record.file_name }}</td>
+                        <td class="col-nowrap">{{ event.user|default:'System' }}</td>
+                        <td class="col-nowrap">{{ event.property.name|default:'—' }}</td>
+                        <td>{{ event.reason|default:'—' }}</td>
+                        <td class="col-nowrap text-slate-500">{{ event.created_at|date:"d M Y H:i" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="py-8 text-center text-slate-500">Downloads appear here after users export files.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include 'components/pagination.html' %}
+</div>
 {% endblock %}

@@ -6,6 +6,7 @@ from django.urls import NoReverseMatch, reverse
 
 from apps.core.common.access import (
     can_manage_users,
+    can_view_dataops,
     can_view_mappings,
     can_view_reports,
 )
@@ -47,11 +48,17 @@ HEADER_MENU = [
         "visible_if": can_view_reports,
         "items_var": "report_menu",
         "trigger_classes": (
-            "inline-flex items-center gap-2 rounded-xl px-4 py-2 "
-            "text-sm font-medium text-slate-700 transition "
-            "hover:bg-slate-100 hover:text-slate-900 "
-            "dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+            # Same box as the scope switcher and the icon buttons next to it.
+            "inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 "
+            "text-sm font-medium text-slate-700 shadow-soft transition hover:bg-slate-50 "
+            "dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
         ),
+    },
+    {
+        "key": "dataops",
+        "type": "custom",
+        "component": "dataops_menu",
+        "visible_if": can_view_dataops,
     },
     {
         "key": "announcements",

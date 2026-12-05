@@ -1,0 +1,71 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{% if object %}Edit{% else %}New{% endif %} portfolio · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+    <h1 class="text-lg font-semibold">{% if object %}Edit portfolio{% else %}New portfolio{% endif %}</h1>
+    <form method="post" class="mt-6 space-y-5">
+        {% csrf_token %}
+        {% for error in form.non_field_errors %}
+            <p class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
+        {% endfor %}
+        {% for field in form %}
+            <div>
+                {% if field.name == 'is_shared' %}
+                    <label class="flex items-center gap-2 text-sm font-medium">{{ field }} {{ field.label }}</label>
+                {% elif field.name == 'properties' %}
+                    {# Property picker: search by property, resort, cluster or organization; filter by cluster. #}
+                    <div x-data="{
+                            q: '', cluster: '', selected: 0,
+                            shows(d) {
+                                const q = this.q.trim().toLowerCase();
+                                return (!this.cluster || d.cluster === this.cluster) && (!q || d.text.includes(q));
+                            },
+                            shown() { return [...this.$refs.list.querySelectorAll('label[data-text]')].filter(l => this.shows(l.dataset)); },
+                            setShown(on) { this.shown().forEach(l => { l.querySelector('input').checked = on; }); this.count(); },
+                            count() { this.selected = this.$refs.list.querySelectorAll('input:checked').length; },
+                         }" x-init="count()">
+                        <div class="mb-2 flex items-center justify-between">
+                            <span class="text-sm font-medium">{{ field.label }}</span>
+                            <span class="text-xs text-slate-500"><span x-text="selected"></span> selected · all from one organization</span>
+                        </div>
+                        <div class="mb-2 flex flex-wrap items-center gap-2">
+                            <input type="search" x-model="q" @keydown.enter.prevent placeholder="Search property, resort or cluster…"
+                                   class="min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                            {% if form.cluster_choices %}
+                                <select x-model="cluster" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900" title="Only properties of this cluster">
+                                    <option value="">All clusters</option>
+                                    {% for c in form.cluster_choices %}<option value="{{ c.id }}">{{ c.name }} · {{ c.organization.name }} ({{ c.n_properties }})</option>{% endfor %}
+                                </select>
+                            {% endif %}
+                            <button type="button" class="btn btn-ghost btn-sm" @click="setShown(true)" title="Tick every property shown by the search and filter">Select shown</button>
+                            <button type="button" class="btn btn-ghost btn-sm" @click="setShown(false)">Clear shown</button>
+                        </div>
+                        <div x-ref="list" @change="count()" class="max-h-96 space-y-0.5 overflow-y-auto rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+                            {% for cb in field %}
+                                {% with p=cb.data.value.instance %}
+                                <label class="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
+                                       data-cluster="{{ p.cluster_id|default:'' }}"
+                                       data-text="{{ p.name|lower }} {{ p.resort|default:''|lower }} {{ p.code|lower }} {{ p.cluster.name|default:''|lower }} {{ p.organization.name|lower }}"
+                                       x-show="shows($el.dataset)">
+                                    {{ cb.tag }}
+                                    <span class="min-w-0 flex-1 truncate">{{ p.name }}</span>
+                                    <span class="text-xs text-slate-400">{{ p.resort|default:p.code }}{% if p.cluster %} · {{ p.cluster.name }}{% endif %} · {{ p.organization.name }}</span>
+                                </label>
+                                {% endwith %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% else %}
+                    <label class="text-sm font-medium" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                {% endif %}
+                {% for error in field.errors %}<p class="mt-1 text-sm text-rose-600">{{ error }}</p>{% endfor %}
+            </div>
+        {% endfor %}
+        <div class="flex gap-3">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a href="{% url 'properties:portfolio-list' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

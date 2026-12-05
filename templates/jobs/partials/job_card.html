@@ -1,0 +1,28 @@
+{% comment %}One job: status, progress bar, message. Polls itself while the job is active.{% endcomment %}
+<div id="job-{{ job.pk }}" class="rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-700"
+     {% if job.is_active %}hx-get="{% url 'jobs:detail' job.pk %}" hx-trigger="every 3s [!document.querySelector('dialog.cf-dialog[open]')]" hx-swap="outerHTML"{% endif %}>
+    <div class="flex flex-wrap items-center gap-2">
+        {% if job.status == 'running' %}<i class="fas fa-circle-notch fa-spin text-brand-500"></i>
+        {% elif job.status == 'queued' %}<i class="far fa-clock text-slate-400"></i>
+        {% elif job.status == 'done' %}<i class="fas fa-check-circle text-emerald-500"></i>
+        {% elif job.status == 'failed' %}<i class="fas fa-times-circle text-rose-500"></i>
+        {% else %}<i class="fas fa-ban text-amber-500"></i>{% endif %}
+        <a href="{% url 'jobs:detail' job.pk %}" class="text-sm font-semibold hover:underline">{{ job.title }}</a>
+        <span class="badge">{{ job.get_status_display }}</span>
+        {% if job.progress_total %}<span class="text-xs text-slate-500">{{ job.progress_done }} of {{ job.progress_total }}</span>{% endif %}
+        {% if job.seconds is not None %}<span class="text-xs text-slate-400">{{ job.seconds }} s</span>{% endif %}
+        <span class="ml-auto text-xs text-slate-400" title="{{ job.created_at }}">{{ job.created_at|timesince }} ago{% if job.created_by %} · {{ job.created_by.get_full_name|default:job.created_by.email }}{% endif %}</span>
+        {% if job.is_active and not job.cancel_requested %}
+            <form id="job-stop-{{ job.pk }}" method="post" action="{% url 'jobs:cancel' job.pk %}" class="m-0">{% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.META.HTTP_HX_CURRENT_URL|default:request.get_full_path }}">
+                <button class="btn btn-ghost btn-sm" data-confirm="Stop this job? Properties already done are kept." data-confirm-ok="Stop" data-confirm-tone="warning">Stop</button>
+            </form>
+        {% elif job.cancel_requested and job.is_active %}<span class="text-xs text-amber-600">stopping…</span>{% endif %}
+    </div>
+    {% if job.is_active or job.progress_total %}
+        <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div class="h-full rounded-full {% if job.status == 'failed' %}bg-rose-500{% elif job.status == 'done' %}bg-emerald-500{% else %}bg-brand-500{% endif %} transition-all" style="width: {{ job.percent }}%"></div>
+        </div>
+    {% endif %}
+    {% if job.message %}<p class="mt-1.5 text-sm text-slate-600 dark:text-slate-300">{{ job.message }}</p>{% endif %}
+</div>

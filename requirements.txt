@@ -1,8 +1,18 @@
 Django>=5.2,<5.3
-requests>=2.32,<3.0
-dj-database-url>=2.2,<3.0
-python-dotenv>=1.0,<2.0
-whitenoise>=6.8,<7.0
-Pillow>=10.4,<12.0
-gunicorn>=22.0,<24.0
-django-browser-reload>=1.18,<2.0
+psycopg[binary]>=3.2,<4
+python-dotenv>=1.0,<2
+whitenoise>=6.8,<7
+Pillow>=11,<14
+requests>=2.32,<3
+gunicorn>=23,<24
+djangorestframework>=3.16,<4
+djangorestframework-simplejwt>=5.5,<6
+drf-spectacular>=0.28,<1
+django-filter>=25,<27
+django-cors-headers>=4.7,<5
+openpyxl>=3.1,<4
+# System forecast (apps/planning/forecast): machine learning
+numpy>=2,<2.4
+pandas>=2.2,<3
+scikit-learn>=1.5,<2
+lightgbm==4.6.0   # 4.7.0 crashes on Windows (access violation in LGBM_DatasetSetField)

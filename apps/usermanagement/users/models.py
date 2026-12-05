@@ -48,6 +48,8 @@ class User(AbstractUser):
         ordering = ['email']
 
     def save(self, *args, **kwargs):
+        # Staff (Django admin access) is never granted on its own: only the superuser has it.
+        self.is_staff = self.is_superuser
         if self.email:
             self.email = self.email.strip().lower()
         if self.username:
@@ -68,6 +70,38 @@ class User(AbstractUser):
         return self.display_name or self.get_full_name() or self.email
 
 
+class UserOrganizationAccess(TimeStampedModel, ActivatableModel):
+    """Access to every property of an organization, including properties added later."""
+
+    user = models.ForeignKey('usercore.User', on_delete=models.CASCADE, related_name='organization_assignments')
+    organization = models.ForeignKey('propertycore.Organization', on_delete=models.CASCADE, related_name='user_access')
+    assigned_by = models.ForeignKey('usercore.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        db_table = 'user_organization_access'
+        constraints = [models.UniqueConstraint(fields=['user', 'organization'], name='user_organization_access_uniq')]
+        ordering = ['user__email', 'organization__name']
+
+    def __str__(self):
+        return f'{self.user.email} -> {self.organization.name} (organization)'
+
+
+class UserClusterAccess(TimeStampedModel, ActivatableModel):
+    """Access to every property in a cluster, including properties added to it later."""
+
+    user = models.ForeignKey('usercore.User', on_delete=models.CASCADE, related_name='cluster_assignments')
+    cluster = models.ForeignKey('propertycore.Cluster', on_delete=models.CASCADE, related_name='user_access')
+    assigned_by = models.ForeignKey('usercore.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        db_table = 'user_cluster_access'
+        constraints = [models.UniqueConstraint(fields=['user', 'cluster'], name='user_cluster_access_uniq')]
+        ordering = ['user__email', 'cluster__name']
+
+    def __str__(self):
+        return f'{self.user.email} -> {self.cluster.name} (cluster)'
+
+
 class UserPropertyAccess(TimeStampedModel, ActivatableModel):
     user = models.ForeignKey('usercore.User', on_delete=models.CASCADE, related_name='property_assignments')
     property = models.ForeignKey('propertycore.Property', on_delete=models.CASCADE, related_name='assignments')
@@ -77,7 +111,7 @@ class UserPropertyAccess(TimeStampedModel, ActivatableModel):
 
     class Meta:
         db_table = 'user_property_access'
-        unique_together = ('user', 'property')
+        constraints = [models.UniqueConstraint(fields=['user', 'property'], name='user_property_access_uniq')]
         ordering = ['user__email', 'property__name']
 
     def __str__(self):

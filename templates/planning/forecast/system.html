@@ -1,0 +1,160 @@
+{% extends 'layouts/dashboard.html' %}
+{% load humanize %}
+{% block title %}System forecast · {{ APP_NAME }}{% endblock %}
+{% block page_title %}System forecast{% endblock %}
+{% block content %}
+<div class="db">
+    <div class="db-head">
+        <div class="db-head-text">
+            <p class="db-scope"><i class="fas fa-robot" aria-hidden="true"></i> System forecast · {% if prop %}{{ prop.resort }} · {{ prop.name }}{% else %}No property{% endif %}</p>
+            <p class="db-sub">{% if run %}As of {{ run.as_of|date:"j M Y" }} (last business date loaded), {{ run.horizon_days }} days ahead · calculated {{ run.created_at|date:"j M H:i" }} · {{ run.currency }}{% else %}Machine learning and pickup on the reservations on the books.{% endif %}</p>
+        </div>
+        <div class="db-periods">
+            {% if props|length > 1 %}
+            <nav class="db-seg" aria-label="Property">
+                {% for p in props %}<a href="?property={{ p.pk }}&amp;view={{ view }}&amp;by={{ by }}&amp;metric={{ metric }}" class="{% if prop and p.pk == prop.pk %}is-active{% endif %}">{{ p.resort }}</a>{% endfor %}
+            </nav>
+            {% endif %}
+            {% if can_run and prop %}
+            <form method="post" action="{% url 'forecast:system-run' %}" class="pl-inline">{% csrf_token %}
+                <input type="hidden" name="property" value="{{ prop.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="btn btn-primary btn-sm"{% if job %} disabled{% endif %}><i class="fas fa-play" aria-hidden="true"></i> {% if run %}Run again{% else %}Run system forecast{% endif %}</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+
+    {% if suspect %}
+    <div class="db-panel" style="border-left:3px solid #f59e0b;padding:.75rem 1rem">
+        <p class="db-small" style="margin:0;color:#b45309"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+            {{ suspect|join:", " }} {{ suspect|length|pluralize:"is,are" }} far below {{ prop.resort }}'s usual level. The forecast learns from them, and <em>last year</em> repeats them, unless they are marked:
+            add the dates under <a class="pl-link" href="{% url 'settings_mappings:domain-list' domain='special-days' %}">Special days › Disruptions</a> (closure or market disruption), then run again.</p>
+    </div>
+    {% endif %}
+
+    {% if not run %}
+        <div class="db-panel"><p class="db-empty">{% if prop %}No system forecast for {{ prop.resort }} yet.{% if can_run %} Use <strong>Run system forecast</strong>: about 2 minutes, in the background.{% endif %}{% else %}Choose a property with a PMS resort code in the switcher.{% endif %}</p></div>
+    {% else %}
+
+    {# ------------------------------------------------------------------ table #}
+    <section>
+        <div class="db-section-head" style="flex-wrap:wrap;gap:.5rem">
+            <h2>{% if view == 'day' %}{{ month|date:"F Y" }} by day{% else %}By month{% endif %}</h2>
+            <nav class="db-seg db-seg-sm" aria-label="View">
+                <a href="?property={{ prop.pk }}&amp;view=month&amp;by={{ by }}&amp;metric={{ metric }}" class="{% if view == 'month' %}is-active{% endif %}">Months</a>
+                <a href="?property={{ prop.pk }}&amp;view=day&amp;by={{ by }}&amp;metric={{ metric }}&amp;month={{ month|date:'Y-m' }}" class="{% if view == 'day' %}is-active{% endif %}">Days</a>
+            </nav>
+            <nav class="db-seg db-seg-sm" aria-label="Rows">
+                <a href="?property={{ prop.pk }}&amp;view={{ view }}&amp;by=segment&amp;metric={{ metric }}&amp;month={{ month|date:'Y-m' }}" class="{% if by == 'segment' %}is-active{% endif %}">Segments</a>
+                <a href="?property={{ prop.pk }}&amp;view={{ view }}&amp;by=market&amp;metric={{ metric }}&amp;month={{ month|date:'Y-m' }}" class="{% if by == 'market' %}is-active{% endif %}">Market codes</a>
+            </nav>
+            <nav class="db-seg db-seg-sm" aria-label="Measure">
+                {% for k, l in metric_choices %}<a href="?property={{ prop.pk }}&amp;view={{ view }}&amp;by={{ by }}&amp;metric={{ k }}&amp;month={{ month|date:'Y-m' }}" class="{% if metric == k %}is-active{% endif %}">{{ l }}</a>{% endfor %}
+            </nav>
+            {% if view == 'day' %}
+            <nav class="db-seg db-seg-sm" aria-label="Month">
+                {% for m in months %}<a href="?property={{ prop.pk }}&amp;view=day&amp;by={{ by }}&amp;metric={{ metric }}&amp;month={{ m|date:'Y-m' }}" class="{% if m == month %}is-active{% endif %}">{{ m|date:"M y" }}</a>{% endfor %}
+            </nav>
+            {% endif %}
+        </div>
+        <div class="db-panel pl-table-wrap">
+            <table class="pl-table fc-table">
+                <thead><tr>
+                    <th>{% if by == 'segment' %}Segment{% else %}Market code{% endif %}</th>
+                    {% for c in table.columns %}<th class="{% if c.past %}fc-past{% endif %}{% if c.weekend %} fc-weekend{% endif %}" {% if c.partial %}title="Actual up to {{ run.as_of|date:'j M' }}, forecast after"{% endif %}>{% if view == 'day' %}{{ c.dow }}<br>{{ c.label }}{% else %}{{ c.label }}{% if c.partial %}*{% endif %}{% endif %}</th>{% endfor %}
+                    {% if view == 'month' %}<th>Total</th>{% endif %}
+                </tr></thead>
+                <tbody>
+                {% for r in table.rows %}
+                    <tr><td>{{ r.label }}{% if by == 'segment' and r.key != r.label and r.key|first != '_' %} <span class="db-muted db-small">{{ r.key }}</span>{% endif %}</td>
+                        {% for c in r.cells %}<td>{% if metric == 'nights' %}{{ c.nights|floatformat:0|intcomma }}{% elif metric == 'revenue' %}{{ c.revenue|floatformat:0|intcomma }}{% elif c.adr %}{{ c.adr|floatformat:0|intcomma }}{% else %}–{% endif %}</td>{% endfor %}
+                        {% if view == 'month' %}<td><strong>{% if metric == 'nights' %}{{ r.nights|floatformat:0|intcomma }}{% elif metric == 'revenue' %}{{ r.revenue|floatformat:0|intcomma }}{% elif r.adr %}{{ r.adr|floatformat:0|intcomma }}{% else %}–{% endif %}</strong></td>{% endif %}
+                    </tr>
+                {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr><td>Forecast room nights</td>{% for t in table.totals %}<td>{{ t.nights|floatformat:0|intcomma }}</td>{% endfor %}{% if view == 'month' %}<td>{{ sums.nights|floatformat:0|intcomma }}</td>{% endif %}</tr>
+                    <tr class="fc-sub"><td>Range 10%–90%</td>{% for t in table.totals %}<td>{{ t.low|floatformat:0|intcomma }}–{{ t.high|floatformat:0|intcomma }}</td>{% endfor %}{% if view == 'month' %}<td></td>{% endif %}</tr>
+                    <tr class="fc-sub"><td>On the books</td>{% for t in table.totals %}<td>{{ t.otb|floatformat:0|intcomma }}</td>{% endfor %}{% if view == 'month' %}<td>{{ sums.otb|floatformat:0|intcomma }}</td>{% endif %}</tr>
+                    <tr class="fc-sub"><td>of which actual</td>{% for t in table.totals %}<td>{% if t.actual %}{{ t.actual|floatformat:0|intcomma }}{% else %}–{% endif %}</td>{% endfor %}{% if view == 'month' %}<td>{{ sums.actual|floatformat:0|intcomma }}</td>{% endif %}</tr>
+                    <tr class="fc-sub"><td title="What the machine-learning model says">ML</td>{% for t in table.totals %}<td>{% if t.ml %}{{ t.ml|floatformat:0|intcomma }}{% else %}–{% endif %}</td>{% endfor %}{% if view == 'month' %}<td></td>{% endif %}</tr>
+                    <tr class="fc-sub"><td title="On the books + the average pickup at that lead time over the last 91 days">Pickup</td>{% for t in table.totals %}<td>{% if t.pickup %}{{ t.pickup|floatformat:0|intcomma }}{% else %}–{% endif %}</td>{% endfor %}{% if view == 'month' %}<td></td>{% endif %}</tr>
+                    <tr class="fc-sub"><td title="Actual the same weekday 364 days before">Last year</td>{% for t in table.totals %}<td>{% if t.ly %}{{ t.ly|floatformat:0|intcomma }}{% else %}–{% endif %}</td>{% endfor %}{% if view == 'month' %}<td></td>{% endif %}</tr>
+                    <tr><td>Occupancy</td>{% for t in table.totals %}<td>{% if t.occupancy is not None %}{{ t.occupancy|floatformat:1 }}%{% else %}–{% endif %}</td>{% endfor %}{% if view == 'month' %}<td>{% if sums.occupancy is not None %}{{ sums.occupancy|floatformat:1 }}%{% endif %}</td>{% endif %}</tr>
+                    <tr><td>ADR</td>{% for t in table.totals %}<td>{% if t.adr %}{{ t.adr|floatformat:0|intcomma }}{% else %}–{% endif %}</td>{% endfor %}{% if view == 'month' %}<td>{% if sums.adr %}{{ sums.adr|floatformat:0|intcomma }}{% endif %}</td>{% endif %}</tr>
+                    <tr><td>Room revenue</td>{% for t in table.totals %}<td>{{ t.revenue|floatformat:0|intcomma }}</td>{% endfor %}{% if view == 'month' %}<td>{{ sums.revenue|floatformat:0|intcomma }}</td>{% endif %}</tr>
+                    <tr><td>RevPAR</td>{% for t in table.totals %}<td>{% if t.revpar %}{{ t.revpar|floatformat:0|intcomma }}{% else %}–{% endif %}</td>{% endfor %}{% if view == 'month' %}<td>{% if sums.revpar %}{{ sums.revpar|floatformat:0|intcomma }}{% endif %}</td>{% endif %}</tr>
+                </tfoot>
+            </table>
+            <p class="db-small db-muted">{% if view == 'month' %}* The current month: actual up to {{ run.as_of|date:"j M" }}, forecast after. The last month ends {{ table.end|date:"j M Y" }}, {{ run.horizon_days }} days after the as-of date.{% else %}Grey days are actual, the others forecast.{% endif %}
+                Revenue is room revenue in {{ run.currency }}. {% if by == 'segment' %}Segments come from Settings › Mappings › Segmentation; <em>Not mapped</em> holds market codes without a segment.{% else %}Market codes with less than 0.5% of the room nights are together in <em>Other</em>.{% endif %}</p>
+        </div>
+    </section>
+
+    <div class="pl-steps">
+        {# ------------------------------------------------------------------ apply #}
+        <article class="db-panel pl-step">
+            <header class="db-panel-head">
+                <span class="db-icon tone-ok"><i class="fas fa-file-import" aria-hidden="true"></i></span>
+                <div><h2>Apply to a forecast version</h2>
+                    <p>Copy this forecast into a draft forecast version: actuals up to {{ run.as_of|date:"j M" }}, the system forecast after, by segment, by month or by day as the property is in the version. Then adjust it in the editor.</p></div>
+            </header>
+            {% if drafts and can_run %}
+            <form method="post" action="{% url 'forecast:system-apply' %}" class="pl-form pl-form-grid">{% csrf_token %}
+                <input type="hidden" name="property" value="{{ prop.pk }}">
+                <label class="pl-wide">Version <select name="version">{% for v in drafts %}<option value="{{ v.pk }}">{{ v.name }} ({{ v.year }} · {{ v.scope_label }})</option>{% endfor %}</select></label>
+                <label>From month <select name="from_month">{% for m in month_options %}<option value="{{ m.0 }}"{% if m.0 == this_month %} selected{% endif %}>{{ m.1 }}</option>{% endfor %}</select></label>
+                <label>&nbsp;<button class="btn btn-primary btn-sm" data-confirm="The segment figures of {{ prop.resort }} from that month to December are replaced by the system forecast (in {{ run.currency }}; other currencies keep their ADR)." data-confirm-title="Apply the system forecast?">Apply</button></label>
+            </form>
+            {% elif can_run %}<p class="db-empty">No draft forecast version covers {{ prop.resort }}. Create one under <a class="pl-link" href="{% url 'forecast:home' %}#versions">Forecast › versions</a> (empty, or as a copy of a budget).</p>
+            {% else %}<p class="db-empty">Only an Owner, Admin or Manager can change forecasts.</p>{% endif %}
+        </article>
+
+        {# ------------------------------------------------------------------ backtest #}
+        <article class="db-panel pl-step">
+            <header class="db-panel-head">
+                <span class="db-icon tone-info"><i class="fas fa-bullseye" aria-hidden="true"></i></span>
+                <div><h2>How accurate it has been</h2>
+                    <p>Backtest: the forecast made 28, 63, 119 and 182 days ago against what happened. WAPE = total error ÷ actual room nights per day (lower is better). Each horizon uses its best method.</p></div>
+            </header>
+            <table class="pl-table">
+                <thead><tr><th>Days ahead</th>{% for m in method_heads %}<th>{{ m }}</th>{% endfor %}<th title="Room revenue, ML">Revenue</th></tr></thead>
+                <tbody>
+                {% for row in metrics_rows %}
+                    <tr><td>{{ row.bucket }}</td>
+                        {% for x in row.methods %}<td{% if x.key == row.chosen %} class="fc-best" title="Used"{% endif %}>{{ x.text }}</td>{% endfor %}
+                        <td>{{ row.revenue_text }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <p class="db-small db-muted">Highlighted: the method used. ML = LightGBM; Pickup = on the books + average pickup; Pickup × = on the books × pickup ratio; LY = last year.</p>
+        </article>
+
+        {# ------------------------------------------------------------------ what it looks at #}
+        <article class="db-panel pl-step">
+            <header class="db-panel-head">
+                <span class="db-icon tone-soft"><i class="fas fa-brain" aria-hidden="true"></i></span>
+                <div><h2>What the model looks at</h2>
+                    <p>Share of the ML model's learning per input. One model for every property ({{ run.info.training_rows|intcomma }} history rows, {{ run.info.features }} inputs).</p></div>
+            </header>
+            <ul class="fc-bars">
+                {% for f in importance %}<li><span>{{ f.label }}</span><span class="fc-bar"><i style="width: {{ f.width }}%"></i></span><em>{{ f.text }}</em></li>{% endfor %}
+            </ul>
+            <p class="db-small db-muted">Calendars: <a class="pl-link" href="{% url 'settings_mappings:domain-list' domain='special-days' %}">Special days</a> · <a class="pl-link" href="{% url 'settings_mappings:domain-list' domain='special-events' %}">Special events</a> · <a class="pl-link" href="{% url 'settings_mappings:calendar' %}?property={{ prop.pk }}">see them on a calendar</a>. Estimated dates are marked: check them.</p>
+        </article>
+
+        {# ------------------------------------------------------------------ history #}
+        <article class="db-panel pl-step">
+            <header class="db-panel-head">
+                <span class="db-icon tone-idle"><i class="fas fa-history" aria-hidden="true"></i></span>
+                <div><h2>Runs</h2><p>The latest {{ history|length }} runs of {{ prop.resort }}. Lines are kept for the last 10.</p></div>
+            </header>
+            <ul class="db-list">
+                {% for h in history %}<li><span>As of {{ h.as_of|date:"j M Y" }} <em>· {{ h.created_at|date:"j M H:i" }}{% if h.created_by %} · {{ h.created_by.get_full_name|default:h.created_by.email }}{% endif %}{% if h.info.seconds %} · {{ h.info.seconds|floatformat:0 }} s{% endif %}</em></span>{% if h.is_latest %}<span class="dm-chip tone-ok">Current</span>{% endif %}</li>{% endfor %}
+            </ul>
+        </article>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

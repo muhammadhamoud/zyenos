@@ -1,3 +1,4 @@
+{% load mapping_extras %}
 <td class="px-2 py-1 align-middle">
     {% if can_manage %}
         <div
@@ -58,9 +59,7 @@
                 >
                     <option value="">—</option>
                     {% for option in options %}
-                        <option value="{{ option.pk }}" {% if current_related_id == option.pk %}selected{% endif %}>
-                            {{ option.name }}
-                        </option>
+                        <option value="{{ option.pk }}" {% if current_related_id == option.pk %}selected{% endif %}>{{ option|choice_label }}</option>
                     {% endfor %}
                 </select>
             </div>

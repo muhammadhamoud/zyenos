@@ -1,0 +1,36 @@
+{# One attribute value of one property in the profiles table; click to edit (properties:profile-cell). #}
+{% with value=cell.value attribute=cell.attribute %}
+{% if can_manage and attribute %}
+<td class="profile-cell{% if cell.error %} has-error{% endif %}" title="{% if cell.error %}{{ cell.error }}{% elif value %}{{ cell.display }}{% endif %}"
+    x-data="{ editing: {% if cell.error %}true{% else %}false{% endif %} }" @keydown.escape="editing = false">
+    <button type="button" x-show="!editing" @click="editing = true; $nextTick(() => $refs.input.focus())" class="profile-cell-value">
+        {% if value %}{{ cell.display }}{% else %}<span class="text-slate-400">—</span>{% endif %}
+    </button>
+    <form x-show="editing" x-cloak class="m-0"
+          hx-post="{% url 'properties:profile-cell' cell.property_id attribute.id %}" hx-trigger="change" hx-target="closest td" hx-swap="outerHTML"
+          hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' @submit.prevent>
+        {% if attribute.data_type == 'boolean' %}
+            <select name="value" x-ref="input" class="profile-cell-input" @blur="editing = false">
+                <option value="">—</option>
+                <option value="true" {% if value == 'true' %}selected{% endif %}>Yes</option>
+                <option value="false" {% if value == 'false' %}selected{% endif %}>No</option>
+            </select>
+        {% elif attribute.data_type == 'choice' %}
+            <select name="value" x-ref="input" class="profile-cell-input" @blur="editing = false">
+                <option value="">—</option>
+                {% for choice in attribute.choices %}<option value="{{ choice }}" {% if value == choice %}selected{% endif %}>{{ choice }}</option>{% endfor %}
+            </select>
+        {% else %}
+            <input name="value" x-ref="input" value="{{ value|default:'' }}" class="profile-cell-input" autocomplete="off"
+                   type="{% if attribute.data_type == 'date' %}date{% elif attribute.data_type == 'number' %}text{% else %}text{% endif %}"
+                   {% if attribute.data_type == 'number' %}inputmode="decimal"{% endif %}
+                   @keydown.enter.prevent="$event.target.blur()" @blur="editing = false">
+        {% endif %}
+    </form>
+</td>
+{% elif value %}
+<td title="{{ cell.display }}">{{ cell.display }}</td>
+{% else %}
+<td class="text-slate-400">—</td>
+{% endif %}
+{% endwith %}

@@ -1,0 +1,32 @@
+{# PropertyMultiPicker: see apps/core/common/widgets.py. Logic in static/js/pickers.js (multiPicker). #}
+<div class="picker" x-data="multiPicker()" data-picker-name="{{ widget.name }}">
+    <div class="picker-toolbar">
+        <div class="toolbar-search picker-search">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="search" x-model="q" placeholder="{{ widget.search_placeholder }}" aria-label="{{ widget.search_placeholder }}" autocomplete="off"
+                   @keydown.enter.prevent="selectShown()">
+        </div>
+        <div class="flex flex-wrap items-center gap-1">
+            <button type="button" class="btn btn-ghost btn-sm" @click="selectShown()" :disabled="shown === 0">
+                <i class="fas fa-check-double text-xs"></i><span x-text="q ? 'Select ' + shown + ' shown' : 'Select all'">Select all</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="clearShown()" :disabled="selected === 0" x-text="q ? 'Unselect shown' : 'Clear'">Clear</button>
+            <button type="button" class="btn btn-ghost btn-sm" :class="onlySelected ? 'text-brand-600 dark:text-brand-300' : ''" @click="onlySelected = !onlySelected" :aria-pressed="onlySelected">
+                <i class="fas fa-filter text-xs"></i> Selected only
+            </button>
+        </div>
+        <span class="picker-count" x-text="selected + ' of ' + total + ' selected'"></span>
+    </div>
+    <div class="picker-list" x-ref="list">
+        {% for group, options, index in widget.optgroups %}{% for option in options %}
+            <label class="picker-option" data-label="{{ option.label|lower }}" x-show="visible($el)">
+                <input type="checkbox" name="{{ widget.name }}" value="{{ option.value|stringformat:'s' }}"{% if option.selected %} checked{% endif %}
+                       id="{{ option.attrs.id }}" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900" @change="count()">
+                <span class="truncate">{{ option.label }}</span>
+            </label>
+        {% endfor %}{% empty %}
+            <p class="px-2 py-3 text-sm text-slate-500">{{ widget.empty_text }}</p>
+        {% endfor %}
+        <p class="col-span-full px-2 py-3 text-sm text-slate-500" x-show="total && shown === 0" x-cloak>Nothing matches “<span x-text="q"></span>”.</p>
+    </div>
+</div>

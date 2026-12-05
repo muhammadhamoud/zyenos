@@ -39,6 +39,22 @@ DEFAULT_COMPETITOR_STRUCTURE = [
         "group_code": "COMP",
         "group_name": "Competitors",
     },
+    {
+        "mapping_code": "RETAIL_PRICE_SET",
+        "mapping_name": "Retail Pricing Competitive Set",
+        "category_code": "RETAIL",
+        "category_name": "Retail Pricing Competitors",
+        "group_code": "COMP",
+        "group_name": "Competitors",
+    },
+    {
+        "mapping_code": "PEER_GROUP_SET",
+        "mapping_name": "Peer Group Competitive Set",
+        "category_code": "PEER",
+        "category_name": "Peer Group Competitors",
+        "group_code": "PEER",
+        "group_name": "Peer Group",
+    },
 ]
 
 

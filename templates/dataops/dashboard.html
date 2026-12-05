@@ -1,16 +1,121 @@
 {% extends 'layouts/dashboard.html' %}
-{% block title %}DataOps · {{ APP_NAME }}{% endblock %}
+{% block title %}Data Management · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Data Management" page_subtitle="The daily PMS file of each property: received, loaded, missing and why." %}
+{% endblock %}
 {% block content %}
-<div class="space-y-6">
-  <div><h1 class="text-2xl font-semibold">Data Operations Dashboard</h1><p class="text-sm text-slate-500">Track expected, missing, received, loaded, and failed files across your property portfolio.</p></div>
-  <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-    {% for title, value in stats.items %}
-      <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-800 dark:bg-slate-900"><p class="text-sm text-slate-500">{{ title|title|cut:'_' }}</p><p class="mt-2 text-2xl font-semibold">{{ value }}</p></div>
-    {% endfor %}
-  </div>
-  <div class="grid gap-6 lg:grid-cols-2">
-    <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-800 dark:bg-slate-900"><h2 class="text-lg font-semibold">Quick Views</h2><div class="mt-4 space-y-2"><a href="{% url 'dataops:file-list' %}" class="block rounded-2xl border border-slate-200 px-4 py-3 dark:border-slate-800">All Files</a><a href="{% url 'dataops:missing-files' %}" class="block rounded-2xl border border-slate-200 px-4 py-3 dark:border-slate-800">Missing Files</a><a href="{% url 'dataops:loaded-files' %}" class="block rounded-2xl border border-slate-200 px-4 py-3 dark:border-slate-800">Loaded Files</a><a href="{% url 'dataops:downloaded-files' %}" class="block rounded-2xl border border-slate-200 px-4 py-3 dark:border-slate-800">Downloaded Files</a></div></div>
-    <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-800 dark:bg-slate-900"><h2 class="text-lg font-semibold">Recent Ingestion Errors</h2><div class="mt-4 space-y-3">{% for item in recent_errors %}<div class="rounded-2xl border border-slate-200 px-4 py-3 dark:border-slate-800"><p class="font-medium">{{ item.file_record.file_name }}</p><p class="text-sm text-slate-500 dark:text-slate-400">{{ item.message|default:item.event_type }}</p></div>{% empty %}{% include 'components/empty_state.html' with title='No recent errors' message='The ingestion pipeline has not surfaced new errors recently.' %}{% endfor %}</div></div>
-  </div>
+<div class="space-y-4">
+    {% include "dataops/_tabs.html" %}
+    {% if not etl and is_site_team %}
+        <p class="dm-note"><i class="fas fa-info-circle"></i> Per-part load detail and failure reasons are off: the portal login cannot read <code>etl.load_log</code>. Run <code>scripts/grant_etl_read.sql</code> once as the database owner. Until then, loaded days come from <code>config.extract_runs</code>.</p>
+    {% endif %}
+
+    {# ---- What needs attention ---- #}
+    {% if attention %}
+        <div class="dm-alert">
+            <div class="dm-alert-head"><i class="fas fa-exclamation-triangle"></i> {{ attention|length }} propert{{ attention|length|pluralize:"y needs,ies need" }} attention</div>
+            {% for row in attention %}
+                <div class="dm-alert-row">
+                    <span class="font-medium">{{ row.property.name }} <code class="text-xs text-slate-500">{{ row.property.resort }}</code></span>
+                    <span class="dm-alert-days">
+                        {% for c in row.attention %}
+                            <a class="dm-chip tone-{{ c.tone }}" href="{% url 'dataops:day' c.property.pk c.date|date:'Y-m-d' %}" title="{{ c.label }}: {{ c.reason }}"><i class="fas {{ c.icon }}"></i> {{ c.date|date:"d M" }} · {{ c.label }}{% if c.open_request %} · requested{% endif %}</a>
+                        {% endfor %}
+                    </span>
+                </div>
+            {% endfor %}
+        </div>
+    {% elif rows %}
+        <div class="dm-ok"><i class="fas fa-check-circle"></i> All files are in. Every day of the last {{ days }} days is loaded or covered by a later file.</div>
+    {% endif %}
+
+    {# ---- Tiles ---- #}
+    {% if rows %}
+    <div class="dm-tiles">
+        <div class="dm-tile"><span>Latest day ({{ latest_date|date:"D d M" }})</span><strong>{{ totals.latest_loaded }} / {{ totals.properties }}</strong><em>properties loaded</em></div>
+        <div class="dm-tile {% if totals.latest_missing %}is-bad{% endif %}"><span>Latest day</span><strong>{{ totals.latest_missing }}</strong><em>missing or failed</em></div>
+        <div class="dm-tile"><span>Latest day</span><strong>{{ totals.latest_waiting }}</strong><em>waiting (received or not due)</em></div>
+        <div class="dm-tile {% if totals.missing_days or totals.failed_days %}is-bad{% endif %}"><span>Last {{ days }} days</span><strong>{{ totals.missing_days|add:totals.failed_days }}</strong><em>days missing or failed</em></div>
+        <div class="dm-tile {% if totals.covered_days %}is-soft{% endif %}"><span>Last {{ days }} days</span><strong>{{ totals.covered_days }}</strong><em>days covered by a later file</em></div>
+        <div class="dm-tile {% if totals.warning_days %}is-warn{% endif %}"><span>Last {{ days }} days</span><strong>{{ totals.warning_days }}</strong><em>days loaded with warnings</em></div>
+    </div>
+    {% endif %}
+
+    {# ---- Property x day grid ---- #}
+    <div class="card">
+        <div class="toolbar">
+            <span class="font-semibold">Files by day</span>
+            <span class="toolbar-meta">{{ rows|length }} propert{{ rows|length|pluralize:"y,ies" }} in {{ scope.label }}</span>
+            <div class="toolbar-actions">
+                <div class="dm-window">
+                    {% for w in windows %}<a href="?days={{ w }}" class="{% if w == days %}is-on{% endif %}">{{ w }} days</a>{% endfor %}
+                </div>
+            </div>
+        </div>
+        {% if rows %}
+            <div class="table-wrap">
+                <table class="data-table dm-grid">
+                    <thead>
+                        <tr>
+                            <th class="col-sticky">Property</th>
+                            <th>Last loaded</th>
+                            {% for d in dates %}<th class="dm-date" title="{{ d|date:'l d M Y' }}"><span>{{ d|date:"D" }}</span>{{ d|date:"d" }}</th>{% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                            <tr>
+                                <td class="col-sticky font-medium" title="{{ row.property.name }}">{{ row.property.name }} <code class="text-xs text-slate-500">{{ row.property.resort }}</code></td>
+                                <td class="text-xs text-slate-500">{{ row.last_loaded|date:"d M"|default:"—" }}</td>
+                                {% for c in row.days %}
+                                    <td class="dm-cellwrap">
+                                        <a class="dm-cell tone-{% if c.stale %}warn{% else %}{{ c.tone }}{% endif %}" href="{% url 'dataops:day' c.property.pk c.date|date:'Y-m-d' %}"
+                                           title="{{ c.date|date:'D d M' }} · {{ c.label }}: {{ c.reason }}"><i class="fas {{ c.icon }}"></i>{% if c.open_request %}<b class="dm-flag"></b>{% endif %}</a>
+                                    </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="dm-legend">
+                {% for key, label, tone, icon in statuses %}<span><b class="dm-cell tone-{{ tone }}"><i class="fas {{ icon }}"></i></b> {{ label }}</span>{% endfor %}
+                <span><b class="dm-cell tone-idle"><b class="dm-flag"></b></b> Reload requested</span>
+            </div>
+            <p class="dm-foot">A day's file arrives the next morning (due {{ due_hour }}:00). A day without a file is covered when a file of one of the next {{ cover_days }} days loaded, because each file also carries the last {{ cover_days }} days. Click a day for its detail{% if can_send %}, to send its file or to ask for a reload{% endif %}.</p>
+        {% else %}
+            <p class="p-6 text-sm text-slate-500">No property in {{ scope.label }} sends PMS files yet.</p>
+        {% endif %}
+    </div>
+
+    <div class="dm-two">
+        <div class="card">
+            <div class="card-header"><h2 class="section-title">Open reload requests</h2><a class="link text-xs" href="{% url 'dataops:requests' %}">All requests</a></div>
+            <ul class="dm-list">
+                {% for r in open_requests %}
+                    <li><a class="link" href="{% url 'dataops:day' r.property.pk r.business_date|date:'Y-m-d' %}">{{ r.property.name }} · {{ r.business_date|date:"d M" }}</a>
+                        <span class="text-xs text-slate-500">by {{ r.requested_by.get_full_name|default:r.requested_by.email|default:"—" }}, {{ r.created_at|timesince }} ago</span></li>
+                {% empty %}
+                    <li class="text-slate-500">No open request.</li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="card">
+            <div class="card-header"><h2 class="section-title">Files sent from the portal</h2></div>
+            <ul class="dm-list">
+                {% for u in recent_uploads %}
+                    <li><a class="link" href="{% url 'dataops:day' u.property.pk u.business_date|date:'Y-m-d' %}">{{ u.file_name }}</a>
+                        {% if u.cell %}<span class="dm-chip tone-{{ u.cell.tone }}"><i class="fas {{ u.cell.icon }}"></i> {{ u.cell.label }}</span>{% endif %}
+                        <span class="text-xs text-slate-500">{{ u.uploaded_by.get_full_name|default:u.uploaded_by.email|default:"—" }}, {{ u.created_at|timesince }} ago</span></li>
+                {% empty %}
+                    <li class="text-slate-500">No file sent from the portal yet.{% if can_send %} Open a missing day to send its file.{% endif %}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    {% if not_connected %}
+        <p class="dm-foot">Not sending PMS files yet ({{ not_connected|length }}): {% for p in not_connected %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+    {% endif %}
 </div>
 {% endblock %}

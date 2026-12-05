@@ -1,13 +1,35 @@
 {% extends 'layouts/dashboard.html' %}
 {% block title %}{{ page_title }} · {{ APP_NAME }}{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-4xl rounded-3xl border border-slate-200 bg-white p-8 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-  <h1 class="text-2xl font-semibold">{{ page_title }}</h1>
-  <form method="post" class="mt-6 grid gap-4 md:grid-cols-2">{% csrf_token %}{% for field in form %}<div class="{% if field.name == 'body' or field.name == 'properties' or field.name == 'target_roles' %}md:col-span-2{% endif %}"><label class="mb-1 block text-sm font-medium">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}</div>{% endfor %}<div class="md:col-span-2 flex gap-3">
-    <button class="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700">Save</button>
-    <a href="{% url 'announcements:list' %}" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Cancel</a>
-  </div></form>
-</div>
+{% url 'announcements:list' as cancel_url %}
+{% load ui_tags %}
+<form method="post" class="card mx-auto max-w-4xl" x-data="{ audience: '{{ form.audience.value|default:'all' }}' }">
+    {% csrf_token %}
+    <div class="card-body grid gap-4 md:grid-cols-2">
+        {% if form.non_field_errors %}<div class="md:col-span-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+        {% include "announcements/_field.html" with field=form.title %}
+        {% include "announcements/_field.html" with field=form.body %}
+        {% include "announcements/_field.html" with field=form.level %}
+        {% include "announcements/_field.html" with field=form.is_published %}
+        {% include "announcements/_field.html" with field=form.starts_at %}
+        {% include "announcements/_field.html" with field=form.ends_at %}
+
+        <div class="md:col-span-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <p class="text-sm font-semibold">Who sees it</p>
+        </div>
+        <div class="md:col-span-2" @change="if ($event.target.name === 'audience') audience = $event.target.value">
+            {% include "announcements/_field.html" with field=form.audience bare=1 %}
+        </div>
+        <div class="md:col-span-2" x-show="audience === 'organizations'" x-cloak>{% include "announcements/_field.html" with field=form.organizations bare=1 %}</div>
+        <div class="md:col-span-2" x-show="audience === 'clusters'" x-cloak>{% include "announcements/_field.html" with field=form.clusters bare=1 %}</div>
+        <div class="md:col-span-2" x-show="audience === 'properties'" x-cloak>{% include "announcements/_field.html" with field=form.properties bare=1 %}</div>
+        <div class="md:col-span-2">{% include "announcements/_field.html" with field=form.target_roles bare=1 %}</div>
+        {% include "announcements/_field.html" with field=form.is_active %}
+    </div>
+    <div class="flex justify-end gap-2 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+        <a href="{{ cancel_url }}" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save</button>
+    </div>
+</form>
 {% endblock %}
-
-

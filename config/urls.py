@@ -1,34 +1,38 @@
+from django.apps import apps
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.shortcuts import redirect
 from django.urls import include, path
+from django.utils.functional import lazy
+
 
 def superuser_only_has_permission(request):
     user = request.user
-    return bool(
-        user.is_authenticated and
-        user.is_active and
-        user.is_superuser
-    )
+    return bool(user.is_authenticated and user.is_active and user.is_superuser)
 
 
 admin.site.has_permission = superuser_only_has_permission
-admin.site.site_header = 'Zyenos Administration'
-admin.site.site_title = 'Zyenos Admin'
+def _site_name():
+    from apps.core.siteinfo.services import get_site_info
+    return get_site_info().site_name
+
+
+admin.site.site_header = lazy(lambda: f'{_site_name()} Administration', str)()
+admin.site.site_title = lazy(lambda: f'{_site_name()} Admin', str)()
 admin.site.index_title = 'Platform administration'
 
 
 def root_redirect(request):
-    return redirect('dashboard:home')
+    return redirect('analytics:metrics')   # the Dashboard page
 
 
 urlpatterns = [
     path('', root_redirect, name='root'),
     path('admin/', admin.site.urls),
-    # path('admin/', admin_site.urls),
-     path('api/v1/', include(('apps.api.v1.urls', 'api-v1'), namespace='api-v1')),
+    path('api/v1/', include(('apps.api.v1.urls', 'api-v1'), namespace='api-v1')),
     path('accounts/', include('apps.usermanagement.users.auth_urls')),
+    path('legal/', include('apps.core.siteinfo.urls')),   # Terms of Use, Privacy Policy (Django admin > Site information)
     path('dashboard/', include(('apps.dashboard.home.urls', 'dashboardhome'), namespace='dashboard')),
     path('users/', include(('apps.usermanagement.users.urls', 'usercore'), namespace='users')),
     path('profile/', include(('apps.usermanagement.profiles.urls', 'profilecore'), namespace='profiles')),
@@ -38,14 +42,13 @@ urlpatterns = [
     path('analytics/', include(('apps.analytics.kpi.urls', 'analyticskpi'), namespace='analytics')),
     path('reports/', include(('apps.powerbi.embedded.urls', 'powerbiembedded'), namespace='powerbi')),
     path('dataops/', include(('apps.dataops.files.urls', 'dataopsfiles'), namespace='dataops')),
+    path('planning/budget/', include(('apps.planning.budget.urls', 'planningbudget'), namespace='budget')),
+    path('planning/forecast/', include(('apps.planning.forecast.urls', 'planningforecast'), namespace='forecast')),
+    path('jobs/', include(('apps.jobs.urls', 'jobs'), namespace='jobs')),
     path('settings/mappings/', include(('apps.settings.mappings.urls', 'settingsmappings'), namespace='settings_mappings')),
-
-    path("dataops/ingestion/", include("apps.ingestion.urls")),
 ]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-    urlpatterns += [
-    path("__reload__/", include("django_browser_reload.urls")),
-]
-    
+    if apps.is_installed('django_browser_reload'):
+        urlpatterns.append(path('__reload__/', include('django_browser_reload.urls')))

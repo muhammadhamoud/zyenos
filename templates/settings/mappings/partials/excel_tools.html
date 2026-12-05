@@ -1,0 +1,67 @@
+{# Export to Excel / Import from Excel (Settings > Mappings). Both run in the background: the card in the corner follows them. #}
+<div class="relative inline-flex gap-2" x-data="{ open: '' }" @keydown.escape.window="open = ''" @click.outside="open = ''">
+    {% if domain_key %}
+    <button type="button" class="btn btn-secondary" @click="open = open === 'export' ? '' : 'export'" :aria-expanded="open === 'export'"
+            title="This mapping type for every property of your working scope: standards and codes, with the property code on every row">
+        <i class="fas fa-file-excel text-xs" aria-hidden="true"></i> <span>Export to Excel</span> <i class="fas fa-chevron-down text-[10px]" aria-hidden="true"></i>
+    </button>
+    <form x-show="open === 'export'" x-cloak method="post" action="{% url 'settings_mappings:excel-export' %}" data-job-form="download"
+          class="xl-pop" @submit="open = ''">
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+        <input type="hidden" name="domain" value="{{ domain_key }}">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <p class="xl-pop-title">Export {{ domain_label|default:"this mapping type" }} to Excel</p>
+        <p class="xl-pop-text">Every property of your working scope, the property code on every row. Change mappings or add codes, then import the file.</p>
+        <div class="xl-filter">
+            <p class="xl-filter-title">Codes to include</p>
+            <label class="xl-check"><input type="checkbox" name="review" value="1" checked> Only codes that need review</label>
+            <label class="xl-check"><input type="checkbox" name="active" value="1" checked> Only active codes</label>
+            <p class="xl-filter-note">The standards are always complete. Codes left out are not changed by an import.</p>
+        </div>
+        <div class="xl-pop-foot"><button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-download text-xs" aria-hidden="true"></i> Export</button></div>
+    </form>
+    {% else %}
+    <button type="button" class="btn btn-secondary" @click="open = open === 'export' ? '' : 'export'" :aria-expanded="open === 'export'">
+        <i class="fas fa-file-excel text-xs" aria-hidden="true"></i> <span>Export to Excel</span> <i class="fas fa-chevron-down text-[10px]" aria-hidden="true"></i>
+    </button>
+    <form x-show="open === 'export'" x-cloak method="post" action="{% url 'settings_mappings:excel-export' %}" data-job-form="download"
+          class="xl-pop" @submit="open = ''">
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <p class="xl-pop-title">Export mappings to Excel</p>
+        <p class="xl-pop-text">Every property of your working scope, the property code on every row. Change mappings or add codes, then import the file.</p>
+        <div class="xl-pop-tools"><button type="button" class="link" @click="$root.querySelectorAll('.xl-dom input').forEach(i => i.checked = true)">All</button> · <button type="button" class="link" @click="$root.querySelectorAll('.xl-dom input').forEach(i => i.checked = false)">None</button></div>
+        <div class="xl-dom">
+            {% for key, label, on in domains %}
+            <label><input type="checkbox" name="domain" value="{{ key }}"{% if on %} checked{% endif %}> {{ label }}{% if not on %} <em>large</em>{% endif %}</label>
+            {% endfor %}
+        </div>
+        <div class="xl-filter">
+            <p class="xl-filter-title">Codes to include</p>
+            <label class="xl-check"><input type="checkbox" name="review" value="1" checked> Only codes that need review</label>
+            <label class="xl-check"><input type="checkbox" name="active" value="1" checked> Only active codes</label>
+            <p class="xl-filter-note">The standards are always complete. Codes left out are not changed by an import.</p>
+        </div>
+        <div class="xl-pop-foot"><button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-download text-xs" aria-hidden="true"></i> Export</button></div>
+    </form>
+    {% endif %}
+
+    {% if can_import %}
+    <button type="button" class="btn btn-secondary" @click="open = open === 'import' ? '' : 'import'" :aria-expanded="open === 'import'">
+        <i class="fas fa-file-upload text-xs" aria-hidden="true"></i> <span>Import from Excel</span> <i class="fas fa-chevron-down text-[10px]" aria-hidden="true"></i>
+    </button>
+    <form x-show="open === 'import'" x-cloak method="post" enctype="multipart/form-data" action="{% url 'settings_mappings:excel-import' %}" class="xl-pop">
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <p class="xl-pop-title">Import mappings from Excel</p>
+        <ul class="xl-pop-steps">
+            <li>Export the mappings first, so the file has the right sheets and columns.</li>
+            <li>Change the standard code of a source code, rename standards, or add rows for new codes, groups, categories and standard codes.</li>
+            <li>The whole file is checked first: any problem and nothing is saved. Nothing is ever deleted.</li>
+        </ul>
+        <input type="file" name="file" accept=".xlsx" required class="xl-file">
+        <label class="xl-check"><input type="checkbox" name="check_only" value="1"> Only check: show what would change, save nothing</label>
+        <div class="xl-pop-foot"><button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-file-upload text-xs" aria-hidden="true"></i> Import</button></div>
+    </form>
+    {% endif %}
+</div>

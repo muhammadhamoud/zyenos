@@ -1,0 +1,4 @@
+{% comment %}The site's logo: the one uploaded in Django admin > Site information (and its dark-mode version), else the
+built-in mark. include with img_class (size, e.g. "h-10 w-10").{% endcomment %}
+{% if SITE.logo_url %}<img src="{{ SITE.logo_url }}" alt="{{ APP_NAME }} logo" class="{{ img_class }} object-contain{% if SITE.logo_dark_url %} dark:hidden{% endif %}">{% if SITE.logo_dark_url %}<img src="{{ SITE.logo_dark_url }}" alt="{{ APP_NAME }} logo" class="{{ img_class }} hidden object-contain dark:block">{% endif %}
+{% else %}{% include 'partials/logo_mark.html' with mark_class=img_class %}{% endif %}

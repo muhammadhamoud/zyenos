@@ -1,0 +1,101 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{{ organization.name }} · {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% with o=organization %}
+<div class="profile-page">
+    <div class="profile-main">
+        {# ---- Details ---- #}
+        <div class="card">
+            <div class="card-body">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-lg font-semibold">{{ o.name }} <code class="text-sm font-normal text-slate-500">{{ o.code }}</code>{% if not o.is_active %} <span class="badge badge-warning">Inactive</span>{% endif %}</h1>
+                        {% if o.legal_name %}<p class="text-sm text-slate-500">{{ o.legal_name }}</p>{% endif %}
+                    </div>
+                    {% if can_edit %}<a class="btn btn-secondary btn-sm" href="{% url 'properties:organization-update' o.pk %}"><i class="fas fa-pen text-xs"></i> Edit</a>{% endif %}
+                </div>
+                <dl class="org-facts">
+                    <div><dt>Owner</dt><dd>{{ o.owner_name|default:"—" }}</dd></div>
+                    <div><dt>Signatory</dt><dd>{{ o.signatory_name|default:"—" }}{% if o.signatory_title %} · {{ o.signatory_title }}{% endif %}
+                        {% if o.signatory_email %}<br><a class="link" href="mailto:{{ o.signatory_email }}"><i class="fas fa-envelope text-[10px]"></i> {{ o.signatory_email }}</a>{% endif %}
+                        {% if o.signatory_phone %}<br><i class="fas fa-phone text-[10px] text-slate-400"></i> {{ o.signatory_phone }}{% endif %}</dd></div>
+                    <div><dt>Business type</dt><dd>{{ o.get_business_type_display }}</dd></div>
+                    <div><dt>Trade licence / registration</dt><dd>{{ o.registration_number|default:"—" }}</dd></div>
+                    <div><dt>TRN</dt><dd>{{ o.tax_number|default:"—" }}</dd></div>
+                    <div><dt>Contact</dt><dd>{% if o.contact_email %}<a class="link" href="mailto:{{ o.contact_email }}">{{ o.contact_email }}</a>{% else %}—{% endif %}{% if o.contact_phone %}<br>{{ o.contact_phone }}{% endif %}</dd></div>
+                    <div><dt>Location</dt><dd>{{ o.headquarters_city|default:"" }}{% if o.headquarters_city and o.headquarters_country %}, {% endif %}{{ o.headquarters_country|default:"" }}{% if not o.headquarters_city and not o.headquarters_country %}—{% endif %}</dd></div>
+                    <div class="span-2"><dt>Address</dt><dd>{{ o.address|default:"—"|linebreaksbr }}</dd></div>
+                </dl>
+                {% if o.description %}<p class="mt-3 text-sm text-slate-600 dark:text-slate-300">{{ o.description }}</p>{% endif %}
+            </div>
+        </div>
+
+        {# ---- Clusters ---- #}
+        <div class="card">
+            <div class="card-header">
+                <h2 class="section-title">Clusters</h2>
+                {% if can_edit %}<a class="btn btn-secondary btn-sm" href="{% url 'properties:cluster-create' %}?organization={{ o.pk }}"><i class="fas fa-plus text-xs"></i> Add cluster</a>{% endif %}
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead><tr><th>ID</th><th>Cluster</th><th>Properties</th><th class="col-actions"></th></tr></thead>
+                    <tbody>
+                        {% for c in clusters %}
+                            <tr class="{% if not c.is_active %}opacity-50{% endif %}">
+                                <td><code class="text-xs">{{ c.code }}</code></td>
+                                <td class="font-medium">{{ c.name }}{% if c.description %}<div class="text-xs font-normal text-slate-500">{{ c.description }}</div>{% endif %}</td>
+                                <td>{{ c.n }}</td>
+                                <td class="col-actions">{% if can_edit %}<a class="btn btn-ghost btn-sm btn-icon" title="Edit" href="{% url 'properties:cluster-update' c.pk %}"><i class="fas fa-pen text-xs"></i></a>{% endif %}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="py-6 text-center text-slate-500">No cluster yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {# ---- Properties ---- #}
+        <div class="card">
+            <div class="card-header"><h2 class="section-title">Properties</h2><span class="text-xs text-slate-500">{{ properties|length }}</span></div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead><tr><th>Property</th><th>Resort</th><th>Cluster</th><th class="col-actions"></th></tr></thead>
+                    <tbody>
+                        {% for p in properties %}
+                            <tr class="{% if not p.is_active %}opacity-50{% endif %}">
+                                <td class="font-medium">{{ p.name }}</td>
+                                <td><code class="text-xs">{{ p.resort }}</code></td>
+                                <td>{{ p.cluster.name|default:"—" }}</td>
+                                <td class="col-actions"><a class="btn btn-ghost btn-sm btn-icon" title="Open" href="{% url 'properties:profile-update' p.pk %}"><i class="fas fa-arrow-right text-xs"></i></a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="py-6 text-center text-slate-500">No property yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {# ---- Who manages it ---- #}
+    <aside class="card self-start">
+        <div class="card-body">
+            <h2 class="font-semibold">People</h2>
+            <p class="mt-1 text-xs text-slate-500">Users given the whole organization. <i class="fas fa-shield-halved text-[10px]"></i> Owners and Admins manage it: details, clusters, properties and users.</p>
+            <ul class="mt-3 space-y-2 text-sm">
+                {% for row in people %}
+                    <li class="flex items-center justify-between gap-2">
+                        <span class="min-w-0 truncate" title="{{ row.user.email }}">{% if row.manages %}<i class="fas fa-shield-halved text-[11px] text-blue-600"></i> {% endif %}{{ row.user.get_full_name|default:row.user.email }}</span>
+                        <span class="text-xs text-slate-500">{{ row.user.primary_role|default:"" }}</span>
+                    </li>
+                {% empty %}
+                    <li class="text-slate-500">Nobody has the whole organization yet.</li>
+                {% endfor %}
+            </ul>
+            {% if can_add_users %}<a class="btn btn-secondary btn-sm mt-4" href="{% url 'users:create' %}"><i class="fas fa-user-plus text-xs"></i> Add a user</a>{% endif %}
+        </div>
+    </aside>
+</div>
+{% endwith %}
+{% endblock %}

@@ -1,388 +1,276 @@
-from apps.settings.mappings.models import (
-    BookingSourceCategory,
-    BookingSourceDetail,
-    BookingSourceGroup,
-    BookingSourceMapping,
-    CompanyCategory,
-    CompanyDetail,
-    CompanyGroup,
-    CompanyMapping,
-    CompetitorCategory,
-    CompetitorDetail,
-    CompetitorGroup,
-    CompetitorMapping,
-    DayOfWeekGroup,
-    DayOfWeekMapping,
-    GuestCountryCategory,
-    GuestCountryDetail,
-    GuestCountryGroup,
-    GuestCountryMapping,
-    LoyaltyCategory,
-    LoyaltyDetail,
-    LoyaltyGroup,
-    LoyaltyMapping,
-    OriginCategory,
-    OriginDetail,
-    OriginGroup,
-    OriginMapping,
-    PackageCategory,
-    PackageDetail,
-    PackageGroup,
-    PackageMapping,
-    RateCodeDetail,
-    # RateCodeCategory,
-    # RateCodeGroup,
-    # RateCodeMapping,
-    RoomTypeCategory,
-    RoomTypeDetail,
-    RoomTypeGroup,
-    RoomTypeMapping,
-    SegmentMapping,
-    SegmentCategory,
-    SegmentDetail,
-    SegmentGroup,
-    TravelAgentCategory,
-    TravelAgentDetail,
-    TravelAgentGroup,
-    TravelAgentMapping,
-)
+"""
+Declarative registry of mapping domains.
+
+Each domain lists its models (group -> category -> mapping -> detail; missing levels are None),
+its forms (generated for the standard domains) and, where Opera has the codes, the
+opera.config source that `sync_opera_codes` reads to create the detail rows.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
 
 from apps.settings.mappings.forms.hierarchy import (
-    BookingSourceCategoryForm,
-    BookingSourceDetailForm,
-    BookingSourceGroupForm,
-    BookingSourceMappingForm,
-    CompanyCategoryForm,
-    CompanyDetailForm,
-    CompanyGroupForm,
-    CompanyMappingForm,
-    CompetitorCategoryForm,
-    CompetitorDetailForm,
-    CompetitorGroupForm,
-    CompetitorMappingForm,
     DayOfWeekGroupForm,
     DayOfWeekMappingForm,
-    GuestCountryCategoryForm,
-    GuestCountryDetailForm,
-    GuestCountryGroupForm,
-    GuestCountryMappingForm,
-    LoyaltyCategoryForm,
-    LoyaltyDetailForm,
-    LoyaltyGroupForm,
-    LoyaltyMappingForm,
-    OriginCategoryForm,
-    OriginDetailForm,
-    OriginGroupForm,
-    OriginMappingForm,
-    PackageCategoryForm,
-    PackageDetailForm,
-    PackageGroupForm,
-    PackageMappingForm,
     RateCodeDetailForm,
-    # RateCodeCategoryForm,
-    # RateCodeGroupForm,
-    # RateCodeMappingForm,
-    RoomTypeCategoryForm,
-    RoomTypeDetailForm,
-    RoomTypeGroupForm,
-    RoomTypeMappingForm,
-    SegmentCategoryForm,
-    SegmentDetailForm,
-    SegmentForm,
-    SegmentGroupForm,
-    TravelAgentCategoryForm,
-    TravelAgentDetailForm,
-    TravelAgentGroupForm,
-    TravelAgentMappingForm,
+    build_hierarchy_forms,
+    build_two_level_forms,
+)
+from apps.settings.mappings.models import (
+    BookingSourceCategory, BookingSourceDetail, BookingSourceGroup, BookingSourceMapping,
+    CompanyCategory, CompanyDetail, CompanyGroup, CompanyMapping,
+    CompetitorCategory, CompetitorDetail, CompetitorGroup, CompetitorMapping,
+    DayOfWeekGroup, DayOfWeekMapping,
+    EventCategory, EventDetail, EventMapping,
+    RevenueTypeCategory, RevenueTypeDetail, RevenueTypeMapping,
+    TransactionCodeCategory, TransactionCodeDetail, TransactionCodeMapping,
+    SpecialDayCategory, SpecialDayDetail, SpecialDayMapping,
+    SpecialEventCategory, SpecialEventDetail, SpecialEventMapping,
+    GuestCountryCategory, GuestCountryDetail, GuestCountryGroup, GuestCountryMapping,
+    LoyaltyCategory, LoyaltyDetail, LoyaltyGroup, LoyaltyMapping,
+    OriginCategory, OriginDetail, OriginGroup, OriginMapping,
+    PackageCategory, PackageDetail, PackageGroup, PackageMapping,
+    RateCodeDetail,
+    RoomTypeCategory, RoomTypeDetail, RoomTypeGroup, RoomTypeMapping,
+    SegmentCategory, SegmentDetail, SegmentGroup, SegmentMapping,
+    SourceCategory, SourceDetail, SourceGroup, SourceMapping,
+    TravelAgentCategory, TravelAgentDetail, TravelAgentGroup, TravelAgentMapping,
 )
 
-def build_domain_config(
-    *,
-    key,
-    label,
-    description,
-    color,
-    icon,
-    group_model,
-    category_model,
-    mapping_model,
-    detail_model,
-    group_form,
-    category_form,
-    mapping_form,
-    detail_form,
-    has_group=True,
-    has_category=True,
-    has_details=True,
-    has_mapping=True,
-    image=None,
-):
-    return {
-        'key': key,
-        'label': label,
-        'description': description,
-        'color': color,
-        'icon': icon,
-        'image': image,
-        'card_border_class': f'hover:border-{color}-300 dark:hover:border-{color}-700',
-        'card_ring_class': f'hover:ring-{color}-200 dark:hover:ring-{color}-800',
-        'top_bar_class': f'bg-{color}-500',
-        'icon_bg_class': f'bg-{color}-100 dark:bg-{color}-500/10',
-        'icon_text_class': f'text-{color}-600 dark:text-{color}-400',
-        'title_hover_class': f'group-hover:text-{color}-700 dark:group-hover:text-{color}-400',
-        'arrow_hover_class': (
-            f'group-hover:bg-{color}-50 '
-            f'group-hover:text-{color}-600 '
-            f'group-hover:border-{color}-300 '
-            f'dark:group-hover:bg-{color}-500/10 '
-            f'dark:group-hover:text-{color}-400 '
-            f'dark:group-hover:border-{color}-700'
-        ),
-        'button_class': f'bg-{color}-500 dark:bg-{color}-400',
-        'button_hover_class': f'hover:bg-{color}-600 dark:hover:bg-{color}-300',
-        'has_group': has_group,
-        'has_category': has_category,
-        'has_mapping': has_mapping,
-        'has_details': has_details,
-        'group_model': group_model,
-        'category_model': category_model,
-        'mapping_model': mapping_model,
-        'detail_model': detail_model,
-        'group_form': group_form,
-        'category_form': category_form,
-        'mapping_form': mapping_form,
-        'detail_form': detail_form,
-    }
+
+@dataclass(frozen=True)
+class OperaSource:
+    """
+    Where a domain's source codes live in the Opera database.
+
+    `table` is `schema.table`; `code` / `name` are row-level SQL expressions over its columns
+    (the sync aggregates them per code). `extra` maps names to SQL expressions: a name that is
+    a field of the detail model is written to that field (only when empty), any other name is
+    kept in `metadata['opera']`. Identifiers here are code, never user input.
+    """
+
+    table: str
+    code: str
+    name: str
+    extra: dict[str, str] = field(default_factory=dict)
+    where: str = ''
+    label: str = ''
+    system: str = ''   # source system slug (rms, crs, ...); empty = the property's PMS (Opera or PMS)
 
 
+@dataclass(frozen=True)
+class MappingDomain:
+    key: str
+    label: str
+    description: str
+    color: str
+    icon: str
+    group_model: type | None = None
+    category_model: type | None = None
+    mapping_model: type | None = None
+    detail_model: type | None = None
+    group_form: type | None = None
+    category_form: type | None = None
+    mapping_form: type | None = None
+    detail_form: type | None = None
+    opera_source: OperaSource | None = None
+    group_label: str = 'Group'   # what the top level is called on the pages ('Category' for two-level domains)
 
-MAPPING_DOMAIN_REGISTRY = {
-    'segmentations': build_domain_config(
-        key='segmentations',
-        label='Segmentation',
-        description='Organize segmentation into groups, categories, mappings, and source-level details.',
-        color='orange',
-        icon='fas fa-layer-group',
-        group_model=SegmentGroup,
-        category_model=SegmentCategory,
-        mapping_model=SegmentMapping,
-        detail_model=SegmentDetail,
-        group_form=SegmentGroupForm,
-        category_form=SegmentCategoryForm,
-        mapping_form=SegmentForm,
-        detail_form=SegmentDetailForm,
-    ),
-    'room-types': build_domain_config(
-        key='room-types',
-        label='Room Type',
-        description='Define room type structures through groups, categories, mappings, and source details.',
-        color='sky',
-        icon='fas fa-bed',
-        group_model=RoomTypeGroup,
-        category_model=RoomTypeCategory,
-        mapping_model=RoomTypeMapping,
-        detail_model=RoomTypeDetail,
-        group_form=RoomTypeGroupForm,
-        category_form=RoomTypeCategoryForm,
-        mapping_form=RoomTypeMappingForm,
-        detail_form=RoomTypeDetailForm,
-    ),
-    'packages': build_domain_config(
-        key='packages',
-        label='Package',
-        description='Organize packages into groups, categories, mappings, and source-level detail records.',
-        color='emerald',
-        icon='fas fa-box-open',
-        group_model=PackageGroup,
-        category_model=PackageCategory,
-        mapping_model=PackageMapping,
-        detail_model=PackageDetail,
-        group_form=PackageGroupForm,
-        category_form=PackageCategoryForm,
-        mapping_form=PackageMappingForm,
-        detail_form=PackageDetailForm,
-    ),
-    'rate-codes': build_domain_config(
-        key='rate-codes',
-        label='Rate Code',
-        description='Structure rate codes through hierarchy and source details for stronger pricing analysis.',
-        color='violet',
-        icon='fas fa-tags',
-        has_category=False,
-        has_group=False,
-        has_mapping=False,
-        # group_model=RateCodeGroup,
-        # category_model=RateCodeCategory,
-        # group_form=RateCodeGroupForm,
-        # category_form=RateCodeCategoryForm,
-        mapping_model=None,
-        mapping_form=None,
-        group_model=None,
-        category_model=None,
-        group_form=None,
-        category_form=None,
-        detail_model=RateCodeDetail,
-        detail_form=RateCodeDetailForm,
-    ),
-    'travel-agents': build_domain_config(
-        key='travel-agents',
-        label='Travel Agent',
-        description='Organize travel agent relationships using groups, categories, mappings, and raw detail values.',
-        color='cyan',
-        icon='fas fa-plane-departure',
-        group_model=TravelAgentGroup,
-        category_model=TravelAgentCategory,
-        mapping_model=TravelAgentMapping,
-        detail_model=TravelAgentDetail,
-        group_form=TravelAgentGroupForm,
-        category_form=TravelAgentCategoryForm,
-        mapping_form=TravelAgentMappingForm,
-        detail_form=TravelAgentDetailForm,
-    ),
-    'guest-countries': build_domain_config(
-        key='guest-countries',
-        label='Guest Country',
-        description='Map guest country data with a full hierarchy for cleaner market and source analysis.',
-        color='amber',
-        icon='fas fa-globe',
-        group_model=GuestCountryGroup,
-        category_model=GuestCountryCategory,
-        mapping_model=GuestCountryMapping,
-        detail_model=GuestCountryDetail,
-        group_form=GuestCountryGroupForm,
-        category_form=GuestCountryCategoryForm,
-        mapping_form=GuestCountryMappingForm,
-        detail_form=GuestCountryDetailForm,
-    ),
-    'companies': build_domain_config(
-        key='companies',
-        label='Company',
-        description='Classify company business with consistent hierarchy and detailed source-level mapping.',
-        color='blue',
-        icon='fas fa-building',
-        group_model=CompanyGroup,
-        category_model=CompanyCategory,
-        mapping_model=CompanyMapping,
-        detail_model=CompanyDetail,
-        group_form=CompanyGroupForm,
-        category_form=CompanyCategoryForm,
-        mapping_form=CompanyMappingForm,
-        detail_form=CompanyDetailForm,
-    ),
-    'day-of-week': build_domain_config(
-        key='day-of-week',
-        label='Day of Week',
-        description='Manage weekday structures using hierarchy-based mappings and source details.',
-        color='indigo',
-        icon='fas fa-calendar-day',
-        has_category=False,
-        has_details=False,
-        group_model=DayOfWeekGroup,
-        category_model=None,
-        mapping_model=DayOfWeekMapping,
-        detail_model=None,
-        group_form=DayOfWeekGroupForm,
-        category_form=None,
-        mapping_form=DayOfWeekMappingForm,
-        detail_form=None,
-    ),
-    'booking-sources': build_domain_config(
-        key='booking-sources',
-        label='Booking Source',
-        description='Organize booking channels into groups, categories, mappings, and source details.',
-        color='rose',
-        icon='fas fa-network-wired',
-        group_model=BookingSourceGroup,
-        category_model=BookingSourceCategory,
-        mapping_model=BookingSourceMapping,
-        detail_model=BookingSourceDetail,
-        group_form=BookingSourceGroupForm,
-        category_form=BookingSourceCategoryForm,
-        mapping_form=BookingSourceMappingForm,
-        detail_form=BookingSourceDetailForm,
-    ),
-    'origins': build_domain_config(
-        key='origins',
-        label='Origin',
-        description='Map reservation origins with a full hierarchy for better source attribution and reporting.',
-        color='teal',
-        icon='fas fa-route',
-        group_model=OriginGroup,
-        category_model=OriginCategory,
-        mapping_model=OriginMapping,
-        detail_model=OriginDetail,
-        group_form=OriginGroupForm,
-        category_form=OriginCategoryForm,
-        mapping_form=OriginMappingForm,
-        detail_form=OriginDetailForm,
-    ),
-    'competitors': build_domain_config(
-        key='competitors',
-        label='Competitor',
-        description='Track competitors using structured hierarchy and detailed source records.',
-        color='red',
-        icon='fas fa-trophy',
-        group_model=CompetitorGroup,
-        category_model=CompetitorCategory,
-        mapping_model=CompetitorMapping,
-        detail_model=CompetitorDetail,
-        group_form=CompetitorGroupForm,
-        category_form=CompetitorCategoryForm,
-        mapping_form=CompetitorMappingForm,
-        detail_form=CompetitorDetailForm,
-    ),
-    'loyalties': build_domain_config(
-        key='loyalties',
-        label='Loyalty',
-        description='Organize loyalty data into groups, categories, mappings, and source details.',
-        color='pink',
-        icon='fas fa-crown',
-        group_model=LoyaltyGroup,
-        category_model=LoyaltyCategory,
-        mapping_model=LoyaltyMapping,
-        detail_model=LoyaltyDetail,
-        group_form=LoyaltyGroupForm,
-        category_form=LoyaltyCategoryForm,
-        mapping_form=LoyaltyMappingForm,
-        detail_form=LoyaltyDetailForm,
-    ),
-}
+    @property
+    def two_level(self) -> bool:
+        """Category -> standard code <- Opera code (the category is the group_model)."""
+        return self.group_model is not None and self.category_model is None and self.detail_model is not None
+
+    def as_config(self) -> dict:
+        """The dict shape the views and templates use."""
+        c = self.color
+        return {
+            'key': self.key, 'label': self.label, 'description': self.description,
+            'color': c, 'icon': self.icon, 'image': None,
+            'has_group': self.group_model is not None,
+            'has_category': self.category_model is not None,
+            'has_mapping': self.mapping_model is not None,
+            'has_details': self.detail_model is not None,
+            'group_model': self.group_model, 'category_model': self.category_model,
+            'mapping_model': self.mapping_model, 'detail_model': self.detail_model,
+            'group_form': self.group_form, 'category_form': self.category_form,
+            'mapping_form': self.mapping_form, 'detail_form': self.detail_form,
+            'opera_source': self.opera_source,
+            'group_label': self.group_label,
+            'group_label_plural': 'Categories' if self.group_label == 'Category' else f'{self.group_label}s',
+            'two_level': self.two_level,
+            'card_border_class': f'hover:border-{c}-300 dark:hover:border-{c}-700',
+            'card_ring_class': f'hover:ring-{c}-200 dark:hover:ring-{c}-800',
+            'top_bar_class': f'bg-{c}-500',
+            'icon_bg_class': f'bg-{c}-100 dark:bg-{c}-500/10',
+            'icon_text_class': f'text-{c}-600 dark:text-{c}-400',
+            'title_hover_class': f'group-hover:text-{c}-700 dark:group-hover:text-{c}-400',
+            'arrow_hover_class': (
+                f'group-hover:bg-{c}-50 group-hover:text-{c}-600 group-hover:border-{c}-300 '
+                f'dark:group-hover:bg-{c}-500/10 dark:group-hover:text-{c}-400 dark:group-hover:border-{c}-700'
+            ),
+            'button_class': f'bg-{c}-500 dark:bg-{c}-400',
+            'button_hover_class': f'hover:bg-{c}-600 dark:hover:bg-{c}-300',
+        }
 
 
-def get_mapping_domain(domain_key):
-    config = MAPPING_DOMAIN_REGISTRY[domain_key].copy()
+# Profiles without an Opera code (NAME.NAME_CODE) are kept, keyed by name until the extract
+# carries the profile id everywhere: code 'NAME:<NAME IN CAPITALS>'.
+NAME_KEY_PREFIX = 'NAME:'
 
-    config.setdefault('has_group', True)
-    config.setdefault('has_category', True)
-    config.setdefault('has_details', True)
-    config.setdefault('has_mapping', True)
 
-    config.setdefault('group_model', None)
-    config.setdefault('category_model', None)
-    config.setdefault('mapping_model', None)
-    config.setdefault('detail_model', None)
-
-    config.setdefault('group_form', None)
-    config.setdefault('category_form', None)
-    config.setdefault('mapping_form', None)
-    config.setdefault('detail_form', None)
-
-    config.setdefault('color', 'orange')
-    config.setdefault('icon', 'fas fa-folder')
-    config.setdefault('image', None)
-    config.setdefault('card_border_class', 'hover:border-orange-300 dark:hover:border-orange-700')
-    config.setdefault('card_ring_class', 'hover:ring-orange-200 dark:hover:ring-orange-800')
-    config.setdefault('top_bar_class', 'bg-orange-500')
-    config.setdefault('icon_bg_class', 'bg-orange-100 dark:bg-orange-500/10')
-    config.setdefault('icon_text_class', 'text-orange-600 dark:text-orange-400')
-    config.setdefault('title_hover_class', 'group-hover:text-orange-700 dark:group-hover:text-orange-400')
-    config.setdefault(
-        'arrow_hover_class',
-        'group-hover:bg-orange-50 group-hover:text-orange-600 group-hover:border-orange-300 '
-        'dark:group-hover:bg-orange-500/10 dark:group-hover:text-orange-400 dark:group-hover:border-orange-700'
+def profile_source(prefix, *, label, extra=None):
+    """OperaSource for a profile on reservation_daily (<prefix>_code / _name / _id)."""
+    code, name = f'{prefix}_code', f'{prefix}_name'
+    return OperaSource(
+        'reservation.reservation_daily',
+        f"coalesce(nullif(trim({code}), ''), '{NAME_KEY_PREFIX}' || upper(trim({name})))",
+        name,
+        where=f"coalesce(nullif(trim({code}), ''), nullif(trim({name}), '')) is not null",
+        label=label,
+        extra={**(extra or {}), 'profile_id': f'{prefix}_id'},
     )
-    config.setdefault('button_class', 'bg-orange-600 dark:bg-orange-500')
-    config.setdefault('button_hover_class', 'hover:bg-orange-700 dark:hover:bg-orange-400')
 
-    return config
 
+def standard_domain(key, label, description, color, icon, models, *, opera_source=None, detail_extra_fields=()):
+    group, category, mapping, detail = models
+    forms = build_hierarchy_forms(group, category, mapping, detail, detail_extra_fields=detail_extra_fields)
+    return MappingDomain(
+        key=key, label=label, description=description, color=color, icon=icon,
+        group_model=group, category_model=category, mapping_model=mapping, detail_model=detail,
+        group_form=forms[0], category_form=forms[1], mapping_form=forms[2], detail_form=forms[3],
+        opera_source=opera_source,
+    )
+
+
+def two_level_domain(key, label, description, color, icon, models, *, opera_source=None):
+    """Category -> standard code <- Opera code (see models/operations.py)."""
+    category, mapping, detail = models
+    forms = build_two_level_forms(category, mapping, detail)
+    return MappingDomain(
+        key=key, label=label, description=description, color=color, icon=icon,
+        group_model=category, mapping_model=mapping, detail_model=detail,
+        group_form=forms[0], mapping_form=forms[2], detail_form=forms[3],
+        opera_source=opera_source, group_label='Category',
+    )
+
+
+DOMAINS: list[MappingDomain] = [
+    standard_domain(
+        'segmentations', 'Segmentation', 'Market codes grouped into standard segments, categories and groups.',
+        'orange', 'fas fa-layer-group', (SegmentGroup, SegmentCategory, SegmentMapping, SegmentDetail),
+        opera_source=OperaSource('config.market_codes', 'market_code', 'description', label='PMS market codes',
+                                 extra={'parent_market_code': 'parent_market_code'}),
+    ),
+    standard_domain(
+        'room-types', 'Room Type', 'PMS room categories mapped to standard room types.',
+        'sky', 'fas fa-bed', (RoomTypeGroup, RoomTypeCategory, RoomTypeMapping, RoomTypeDetail),
+        detail_extra_fields=('room_category', 'room_class', 'number_of_rooms'),
+        opera_source=OperaSource(
+            'config.room_category', "coalesce(nullif(label, ''), room_category)", "coalesce(short_description, long_description)",
+            label='PMS room categories',
+            extra={
+                'room_category': "case when room_category ~ '^[0-9]+$' then room_category::bigint end",
+                'room_class': 'room_class', 'number_of_rooms': 'number_rooms', 'description': 'long_description',
+            },
+        ),
+    ),
+    standard_domain(
+        'packages', 'Package', 'PMS products (packages) mapped to standard package types.',
+        'emerald', 'fas fa-box-open', (PackageGroup, PackageCategory, PackageMapping, PackageDetail),
+        opera_source=OperaSource('config.resort_products', 'product', 'description', label='PMS products'),
+    ),
+    MappingDomain(
+        key='rate-codes', label='Rate Code',
+        description='PMS rate codes linked to their market segment and origin.',
+        color='violet', icon='fas fa-tags',
+        detail_model=RateCodeDetail, detail_form=RateCodeDetailForm,
+        opera_source=OperaSource('config.rate_header', 'rate_code', 'description', label='PMS rate codes',
+                                 extra={'market_code': 'market_code', 'source_code': 'source_code', 'rate_category': 'rate_category'}),
+    ),
+    standard_domain(
+        'origins', 'Origin', 'Origins of booking mapped to standard origins.',
+        'teal', 'fas fa-route', (OriginGroup, OriginCategory, OriginMapping, OriginDetail),
+        opera_source=OperaSource('config.origins_of_booking', 'source_code', 'description', label='PMS origins of booking',
+                                 extra={'parent_source_code': 'parent_source_code'}),
+    ),
+    standard_domain(
+        'booking-sources', 'Booking Source', 'Booking channels mapped to standard booking sources.',
+        'rose', 'fas fa-network-wired', (BookingSourceGroup, BookingSourceCategory, BookingSourceMapping, BookingSourceDetail),
+        opera_source=OperaSource('config.channel_codes', 'channel_code', 'description', label='PMS channel codes'),
+    ),
+    standard_domain(
+        'guest-countries', 'Guest Country', 'Guest countries grouped into standard regions and markets.',
+        'amber', 'fas fa-globe', (GuestCountryGroup, GuestCountryCategory, GuestCountryMapping, GuestCountryDetail),
+        opera_source=OperaSource('config.country', 'country_code', 'country_name', label='PMS countries',
+                                 extra={'region_code': 'region_code'}),
+    ),
+    standard_domain(
+        'loyalties', 'Loyalty', 'Membership levels mapped to standard loyalty tiers.',
+        'pink', 'fas fa-crown', (LoyaltyGroup, LoyaltyCategory, LoyaltyMapping, LoyaltyDetail),
+        opera_source=OperaSource('config.membership_levels', "membership_type || '-' || membership_level", 'description',
+                                 label='PMS membership levels', extra={'membership_type': 'membership_type', 'membership_level': 'membership_level'}),
+    ),
+    standard_domain(
+        'travel-agents', 'Travel Agent', 'Travel agent profiles on reservations mapped to standard agents.',
+        'cyan', 'fas fa-plane-departure', (TravelAgentGroup, TravelAgentCategory, TravelAgentMapping, TravelAgentDetail),
+        opera_source=profile_source('travel_agent', label='Travel agent profiles on reservations (TRAVEL_AGENT_ID)',
+                                    extra={'industry_code': 'travel_agent_industry_code'}),
+    ),
+    standard_domain(
+        'sources', 'Source', 'Source profiles on reservations (wholesalers, tour operators) mapped to standard sources.',
+        'indigo', 'fas fa-handshake', (SourceGroup, SourceCategory, SourceMapping, SourceDetail),
+        opera_source=profile_source('source', label='Source profiles on reservations (SOURCE_ID)'),
+    ),
+    standard_domain(
+        'companies', 'Company', 'Company profiles on reservations mapped to standard accounts.',
+        'blue', 'fas fa-building', (CompanyGroup, CompanyCategory, CompanyMapping, CompanyDetail),
+        opera_source=OperaSource('reservation.reservation_daily', 'company_id', 'company_name',
+                                 where='company_id is not null', label='Companies on reservations (PMS profile id)'),
+    ),
+    standard_domain(
+        'competitors', 'Competitor', 'Competitor hotels (maintained manually).',
+        'red', 'fas fa-trophy', (CompetitorGroup, CompetitorCategory, CompetitorMapping, CompetitorDetail),
+    ),
+    two_level_domain(
+        'events', 'Event', 'Catering event types grouped into standard events and categories.',
+        'pink', 'fas fa-glass-cheers', (EventCategory, EventMapping, EventDetail),
+        opera_source=OperaSource('config.event_types', 'event_type', 'description', label='PMS event types',
+                                 extra={'meal_type': 'meal_type', 'coverable': 'coverable_yn'}),
+    ),
+    two_level_domain(
+        'revenue-types', 'Revenue Type', 'Catering revenue types grouped into standard revenue types and categories.',
+        'emerald', 'fas fa-coins', (RevenueTypeCategory, RevenueTypeMapping, RevenueTypeDetail),
+        opera_source=OperaSource('config.revenue_types', 'rev_type', 'description', label='PMS revenue types',
+                                 extra={'revenue_group': 'rev_group', 'fb_class': 'fb_class'}),
+    ),
+    two_level_domain(
+        'transaction-codes', 'Transaction Code', 'PMS transaction codes grouped into standard revenue, tax and payment codes.',
+        'blue', 'fas fa-receipt', (TransactionCodeCategory, TransactionCodeMapping, TransactionCodeDetail),
+        opera_source=OperaSource('config.trx_codes', 'trx_code', 'description', label='PMS transaction codes',
+                                 extra={'trx_code_type': 'trx_code_type', 'tax_inclusive': 'tax_inclusive_yn'}),
+    ),
+    two_level_domain(
+        'special-days', 'Special Day', 'Public holidays, religious days, school holidays and seasons, with their dates (maintained by hand). Used by the system forecast.',
+        'teal', 'fas fa-star', (SpecialDayCategory, SpecialDayMapping, SpecialDayDetail),
+    ),
+    two_level_domain(
+        'special-events', 'Special Event', 'City events (exhibitions, sports, festivals) with their dates (maintained by hand). Used by the system forecast.',
+        'violet', 'fas fa-calendar-check', (SpecialEventCategory, SpecialEventMapping, SpecialEventDetail),
+    ),
+    MappingDomain(
+        key='day-of-week', label='Day of Week', description='Weekday / weekend definitions (maintained manually).',
+        color='indigo', icon='fas fa-calendar-day',
+        group_model=DayOfWeekGroup, mapping_model=DayOfWeekMapping,
+        group_form=DayOfWeekGroupForm, mapping_form=DayOfWeekMappingForm,
+    ),
+]
+
+DOMAINS_BY_KEY: dict[str, MappingDomain] = {domain.key: domain for domain in DOMAINS}
+MAPPING_DOMAIN_REGISTRY: dict[str, dict] = {domain.key: domain.as_config() for domain in DOMAINS}
+
+
+def get_mapping_domain(domain_key: str) -> dict:
+    """Config dict for a domain; raises KeyError for an unknown key."""
+    return dict(MAPPING_DOMAIN_REGISTRY[domain_key])

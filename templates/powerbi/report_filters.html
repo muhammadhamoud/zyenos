@@ -12,7 +12,7 @@
         <button
             type="button"
             @click="searchOpen = !searchOpen"
-            class="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-white/70 text-slate-700 shadow-soft transition hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white/70 text-slate-700 shadow-soft transition hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
             aria-label="Search reports"
             :aria-expanded="searchOpen"
         >
@@ -41,9 +41,9 @@
         >
             <form
                 @submit.prevent
-                class="rounded-2xl border border-slate-200 bg-white shadow-panel dark:border-slate-700 dark:bg-slate-900"
+                class="rounded-xl border border-slate-200 bg-white shadow-panel dark:border-slate-700 dark:bg-slate-900"
             >
-                <div class="flex items-center gap-3 rounded-2xl px-4 py-3">
+                <div class="flex items-center gap-3 rounded-xl px-4 py-3">
                     <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m1.6-5.15a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 0 1 13.5 0Z"/>
                     </svg>
@@ -77,7 +77,7 @@
                 x-show="open"
                 x-transition
                 x-cloak
-                class="absolute left-0 right-0 top-full z-[60] mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+                class="absolute left-0 right-0 top-full z-[60] mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
             >
                 <div x-show="loading" class="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
                     Searching reports...

@@ -4,7 +4,7 @@ from typing import Callable, Optional
 
 from django.urls import NoReverseMatch, reverse
 
-from apps.core.common.access import can_manage_users, can_view_dataops, can_view_mappings, can_view_reports
+from apps.core.common.access import can_manage_users, can_view_mappings, can_view_reports
 
 
 def safe_reverse(url_name: str, **kwargs) -> str:
@@ -25,16 +25,17 @@ SIDEBAR_MENU = [
         "title": "Main",
         "items": [
             {
-                "label": "Overview",
-                "icon": "fas fa-chart-line",
-                "url_name": "dashboard:home",
-                "active_names": [("dashboard", "home")],
+                "label": "Dashboard",
+                "icon": "fas fa-tachometer-alt",
+                "url_name": "analytics:metrics",
+                "active_names": [("analytics", "metrics")],
                 "icon_classes": "bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400",
             },
             {
                 "label": "Report Groups",
                 "icon": "fas fa-file-alt",
                 "url_name": "powerbi:group-list",
+                "visible_if": can_view_reports,
                 "active_names": [
                     ("powerbi", "group-list"),
                     ("powerbi", "group-detail"),
@@ -71,11 +72,11 @@ SIDEBAR_MENU = [
         "title": "Analytics",
         "items": [
             {
-                "label": "Dashboard",
-                "icon": "fas fa-chart-bar",
-                "url_name": "analytics:metrics",
-                "active_names": [("analytics", "metrics")],
-                "icon_classes": "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400",
+                "label": "Overview",
+                "icon": "fas fa-chart-line",
+                "url_name": "dashboard:home",
+                "active_names": [("dashboard", "home")],
+                "icon_classes": "bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400",
             },
             {
                 "label": "Executive Overview",
@@ -103,7 +104,7 @@ SIDEBAR_MENU = [
                 "icon": "fas fa-building",
                 "url_name": "analytics:properties",
                 "active_names": [("analytics", "properties")],
-                "icon_classes": "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400",
+                "icon_classes": "bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400",
             },
             {
                 "label": "Goals & Scorecard",
@@ -116,29 +117,21 @@ SIDEBAR_MENU = [
         "card": True,
     },
     {
-        "title": "DataOps",
-        "visible_if": can_view_dataops,
+        "title": "Budget & Forecast",
         "items": [
             {
-                "label": "Data Management",
-                "icon": "fas fa-database",
-                "url_name": "dataops:dashboard",
-                "active_names": [("dataops", "dashboard")],
-                "icon_classes": "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300",
+                "label": "Forecast",
+                "icon": "fas fa-chart-line",
+                "url_name": "forecast:home",
+                "active_names": [("forecast", "home")],
+                "icon_classes": "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-400",
             },
             {
-                "label": "All Files",
-                "icon": "fas fa-folder-open",
-                "url_name": "dataops:file-list",
-                "active_names": [("dataops", "file-list")],
-                "icon_classes": "bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400",
-            },
-            {
-                "label": "Missing Files",
-                "icon": "fas fa-folder-close",
-                "url_name": "dataops:missing-files",
-                "active_names": [("dataops", "missing-files")],
-                "icon_classes": "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-400",
+                "label": "Budget",
+                "icon": "fas fa-wallet",
+                "url_name": "budget:home",
+                "active_names": [("budget", "home"), ("budget", "version"), ("budget", "editor")],
+                "icon_classes": "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400",
             },
         ],
         "card": True,
@@ -152,7 +145,7 @@ SIDEBAR_MENU = [
     #             "url_name": "users:list",
     #             "active_names": [("users", "list")],
     #             "visible_if": can_manage_users,
-    #             "icon_classes": "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400",
+    #             "icon_classes": "bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400",
     #         },
     #     ],
     # },

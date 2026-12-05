@@ -1,0 +1,23 @@
+{% extends 'layouts/auth.html' %}
+{% comment %}Built-in Terms of Use / Privacy Policy (text from Django admin > Site information, else the defaults).{% endcomment %}
+{% block title %}{{ page.title }} · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<article class="mx-auto w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-8 shadow-panel sm:p-10 dark:border-slate-800 dark:bg-slate-900">
+  <span class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-amber-400/10 dark:text-brand-accent">
+    <i class="fas {{ page.icon }}" aria-hidden="true"></i>
+  </span>
+  <h1 class="text-2xl font-semibold text-slate-900 dark:text-white">{{ page.title }}</h1>
+  <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ APP_NAME }}{% if SITE.company_name != APP_NAME %} · {{ SITE.company_name }}{% endif %}</p>
+  <div class="mt-6 space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+    {% for b in page.blocks %}
+      {% if b.type == 'h' %}<h2 class="pt-2 text-base font-semibold text-slate-900 dark:text-white">{{ b.text }}</h2>
+      {% elif b.type == 'ul' %}<ul class="list-disc space-y-1 pl-5">{% for item in b.items %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% else %}<p>{% for line in b.lines %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5 text-sm dark:border-slate-800">
+    {% if page.kind == 'terms' %}<a class="font-medium text-brand-700 hover:text-brand-800 dark:text-brand-accent" href="{{ SITE.privacy_link }}">Privacy Policy</a>{% else %}<a class="font-medium text-brand-700 hover:text-brand-800 dark:text-brand-accent" href="{{ SITE.terms_link }}">Terms of Use</a>{% endif %}
+    <a href="{% if user.is_authenticated %}{% url 'root' %}{% else %}{% url 'login' %}{% endif %}" class="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"><i class="fas fa-arrow-left mr-1 text-xs" aria-hidden="true"></i> {% if user.is_authenticated %}Back to {{ APP_NAME }}{% else %}Back to sign in{% endif %}</a>
+  </div>
+</article>
+{% endblock %}

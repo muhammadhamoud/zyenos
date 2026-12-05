@@ -1,0 +1,11 @@
+{% load ui_tags %}{% is_checkbox field as checkbox %}
+{% if not bare %}<div class="{% if field.field.widget.input_type == 'textarea' or field.name == 'body' %}md:col-span-2{% endif %}">{% endif %}
+    {% if checkbox %}
+        <label class="flex items-center gap-2 text-sm font-medium">{{ field }} {{ field.label }}</label>
+    {% else %}
+        <label {% if field.id_for_label %}for="{{ field.id_for_label }}"{% endif %} class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">{{ field.label }}{% if field.field.required %} <span class="text-rose-500">*</span>{% endif %}</label>
+        {{ field }}
+    {% endif %}
+    {% if field.help_text %}<p class="mt-1 text-xs text-slate-400">{{ field.help_text }}</p>{% endif %}
+    {% for error in field.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+{% if not bare %}</div>{% endif %}

@@ -1,10 +1,10 @@
 {% load static %}
-{% static APP_LOGO as app_logo_url %}
+{% static APP_LOGO as static_logo_url %}{% firstof SITE.logo_url static_logo_url as app_logo_url %}
 
 
 <meta name="application-name" content="{{ APP_NAME|default:'Zyenos' }}">
 <meta name="author" content="{{ APP_NAME|default:'Zyenos' }}">
-<meta name="description" content="Zyenos is a hospitality business intelligence and analytics platform.">
+<meta name="description" content="{{ APP_NAME }} is a hospitality business intelligence and analytics platform.">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#0f766e">
 <meta name="theme-color" content="#0f766e">
@@ -24,7 +24,6 @@
 <meta name="twitter:description" content="Hospitality business intelligence, analytics, reporting, data operations, and mapping management.">
 <meta name="twitter:image" content="{{ app_logo_url }}">
 
-<link rel="canonical" href=""{{ app_logo_url }}">
 
 <script type="application/ld+json">
 {
@@ -86,3 +85,4 @@
 
 
   
+{% if SITE.favicon_url %}<link rel="icon" href="{{ SITE.favicon_url }}">{% endif %}{# Django admin > Site information: last, so it wins #}

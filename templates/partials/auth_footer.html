@@ -1,0 +1,22 @@
+{% comment %}Footer of the sign-in and account pages: security notice, legal notice, monitoring notice, copyright and links.
+Texts from Django admin > Site information (SITE); empty fields use the defaults in apps/core/siteinfo/defaults.py.{% endcomment %}
+<footer class="border-t border-slate-200/80 bg-white/60 backdrop-blur dark:border-slate-800 dark:bg-slate-950/60">
+  <div class="px-4 sm:px-6"><div class="mx-auto max-w-6xl space-y-3 py-6 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+    {% if SITE.security_notice %}
+      <p class="flex items-start gap-2 font-semibold text-slate-700 dark:text-slate-200">
+        <i class="fas fa-lock mt-0.5 text-[11px] text-brand-700 dark:text-brand-accent" aria-hidden="true"></i>
+        <span>{{ SITE.security_notice|linebreaksbr }}</span>
+      </p>
+    {% endif %}
+    {% if SITE.legal_notice %}<p><strong class="font-semibold text-slate-700 dark:text-slate-200">Legal Notice:</strong> {{ SITE.legal_notice|linebreaksbr }}</p>{% endif %}
+    {% if SITE.monitoring_notice %}<p>{{ SITE.monitoring_notice|linebreaksbr }}</p>{% endif %}
+    <div class="flex flex-col gap-2 border-t border-slate-200/80 pt-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+      <p>{{ SITE.copyright_line }}</p>
+      <nav class="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legal">
+        <a class="hover:text-brand-700 dark:hover:text-brand-accent" href="{{ SITE.terms_link }}"{% if SITE.terms_url %} target="_blank" rel="noopener"{% endif %}>Terms of Use</a>
+        <a class="hover:text-brand-700 dark:hover:text-brand-accent" href="{{ SITE.privacy_link }}"{% if SITE.privacy_url %} target="_blank" rel="noopener"{% endif %}>Privacy Policy</a>
+        {% if SITE.support_email %}<a class="hover:text-brand-700 dark:hover:text-brand-accent" href="mailto:{{ SITE.support_email }}">{{ SITE.support_email }}</a>{% endif %}
+      </nav>
+    </div>
+  </div></div>
+</footer>

@@ -1,44 +1,164 @@
 {% extends 'layouts/dashboard.html' %}
-{% block title %}Goals & Achievements · {{ APP_NAME }}{% endblock %}
-{% load dashboard_extras %}
-{% block page_title %}Metrics Center{% endblock %}
+{% block title %}Dashboard · {{ APP_NAME }}{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
 {% block content %}
-<div class="space-y-6">
-    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div class="min-w-0">
-            <p class="text-sm font-medium text-slate-900 dark:text-white">
-                Metrics filtered by
-                {% if is_custom_range %}
-                    <span class="text-slate-600 dark:text-slate-300">{{ start_date }} to {{ end_date }}</span>
-                {% else %}
-                    <span class="text-slate-600 dark:text-slate-300">{{ active_period }}</span>
-                {% endif %}
-            </p>
+<div class="db">
 
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Applied to {{ current_group.label }} cards and their active metric tabs.
+    {# ---------------------------------------------------------------- scope on the left, filters on the right (no breadcrumb: this is the home page) #}
+    <div class="db-head">
+        <div class="db-head-text">
+            <p class="db-scope">{{ scope_label|default:"No property" }}{% if scope_count > 1 %} <span class="db-muted">· {{ scope_count }} properties</span>{% endif %}</p>
+            <p class="db-sub">
+                {{ period_label }}: {{ start_date|date:"j M Y" }} – {{ end_date|date:"j M Y" }}
+                {% if data_as_of %}· PMS data to {{ data_as_of|date:"j M Y" }}{% if data_as_of_latest != data_as_of %} (some properties to {{ data_as_of_latest|date:"j M" }}){% endif %}{% endif %}
+                · compared with the same dates last year
             </p>
         </div>
-
-        <div class="shrink-0">
-            {% include 'analytics/partials/period.html' %}
+        <div class="db-periods">
+            <nav class="db-seg" aria-label="Period">
+                {% for item in period_links %}
+                    <a href="?{{ item.querystring }}" title="{{ item.title }}" class="{% if item.is_active %}is-active{% endif %}">{{ item.label }}</a>
+                {% endfor %}
+            </nav>
+            <form method="get" class="db-range">
+                {% for k, v in period_state.items %}{% if k != 'period' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+                <i class="fas fa-calendar-alt" aria-hidden="true"></i>
+                <input type="date" name="start_date" value="{{ start_date|date:'Y-m-d' }}" aria-label="From">
+                <span>to</span>
+                <input type="date" name="end_date" value="{{ end_date|date:'Y-m-d' }}" aria-label="To">
+                <button type="submit" class="btn btn-secondary btn-sm{% if is_custom_range %} is-active{% endif %}">Apply</button>
+            </form>
         </div>
     </div>
 
+    {% if not perf.ready %}
+        <div class="dm-note">
+            <i class="fas fa-info-circle" aria-hidden="true"></i>
+            {% if is_site_owner %}
+                The performance feed isn't set up yet. Run <code>scripts/dashboard_views.sql</code> once on the <code>opera</code> database as its owner (e.g. postgres); the boxes fill in on the next visit.
+            {% else %}
+                Performance figures aren't available yet.
+            {% endif %}
+        </div>
+    {% elif perf.error %}
+        <div class="dm-note"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> The performance figures couldn't be read just now. Try again in a minute.</div>
+    {% elif not perf.has_data %}
+        <div class="dm-note">
+            <i class="fas fa-info-circle" aria-hidden="true"></i>
+            No PMS data for {{ scope_label|default:"this scope" }} in this period.
+            {% if no_resort %}{{ no_resort|length }} propert{{ no_resort|length|pluralize:"y has,ies have" }} no PMS resort code yet.{% endif %}
+        </div>
+    {% endif %}
+
+    {# ---------------------------------------------------------------- boxes #}
     <section class="grid gap-4 sm:grid-cols-1 xl:grid-cols-3">
-        {% for card in current_group.cards %}
-            {% include 'analytics/partials/finance_stat_card.html' with card_title=card.card_title card_key=card.card_key options=card.options active_option_key=card.active_option_key metric=card.active_option icon_svg=card.icon_svg active_group=active_group %}
+        {% for card in cards %}
+            {% include 'analytics/partials/kpi_box.html' %}
         {% endfor %}
     </section>
-    <section class="grid gap-4 sm:grid-cols-1 xl:grid-cols-2">
-        {% include 'analytics/partials/chart.html' %}
-        <div class="grid gap-4 sm:grid-cols-1 xl:grid-cols-2">
-            {% include 'analytics/partials/segmentations.html' %}
-            {% include 'analytics/partials/channels.html' %}
+
+    {# ---------------------------------------------------------------- apps #}
+    {% if apps %}
+    <section>
+        <div class="db-section-head">
+            <h2>Apps</h2>
+            <p>Analysis pages, your regular reports and connected applications</p>
+        </div>
+        <div class="db-apps">
+            {% for app in apps %}
+                <a href="{{ app.href }}" class="db-app">
+                    <span class="db-app-icon app-{{ app.tone }}"><i class="{{ app.icon }}" aria-hidden="true"></i></span>
+                    <span class="db-app-text">
+                        <strong>{{ app.label }}</strong>
+                        <em>{{ app.text }}</em>
+                    </span>
+                </a>
+            {% endfor %}
         </div>
     </section>
-    <!-- <section>
-            {% include 'analytics/partials/source_country.html' %}
-    </section> -->
+    {% endif %}
+
+    {# ---------------------------------------------------------------- mappings, data #}
+    {% if show_mappings or show_dataops %}
+    <section class="db-two">
+        {% if show_mappings %}
+        <article class="db-panel">
+            <header class="db-panel-head">
+                <span class="db-icon tone-info"><i class="fas fa-project-diagram" aria-hidden="true"></i></span>
+                <div>
+                    <h2>Mappings &amp; settings</h2>
+                    <p>How PMS codes are grouped for reporting in {{ scope_label|default:"your properties" }}</p>
+                </div>
+                <a href="{% url 'settings_mappings:overview' %}" class="btn btn-primary btn-sm">Open mappings</a>
+            </header>
+            {% if mapping and mapping.total %}
+                <div class="db-meter">
+                    <div class="db-meter-top">
+                        <strong>{{ mapping.pct }}%</strong> mapped
+                        <span class="db-muted">· {{ mapping.total }} codes in {{ mapping.domains }} areas</span>
+                    </div>
+                    <div class="db-bar"><span style="width: {{ mapping.pct }}%"></span></div>
+                    <div class="db-chips">
+                        <span class="dm-chip {% if mapping.unmapped %}tone-warn{% else %}tone-ok{% endif %}">{% if mapping.unmapped %}{{ mapping.unmapped }} to map{% else %}<i class="fas fa-check-circle" aria-hidden="true"></i> All mapped{% endif %}</span>
+                        {% if mapping.review %}<span class="dm-chip tone-info">{{ mapping.review }} to review</span>{% endif %}
+                    </div>
+                </div>
+                {% if mapping.todo %}
+                <ul class="db-list">
+                    {% for d in mapping.todo %}
+                        <li><a href="{{ d.url }}"><span>{{ d.label }}</span><em>{{ d.unmapped }} unmapped</em><i class="fas fa-chevron-right" aria-hidden="true"></i></a></li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            {% else %}
+                <p class="db-empty">No codes to map yet for this scope. They appear after the first PMS sync.</p>
+            {% endif %}
+            <footer class="db-links">
+                <a href="{% url 'settings_mappings:audit' %}"><i class="fas fa-th" aria-hidden="true"></i> Coverage by property</a>
+                <a href="{% url 'properties:profile-list' %}"><i class="fas fa-hotel" aria-hidden="true"></i> Properties</a>
+                {% if can_manage_users %}<a href="{% url 'users:list' %}"><i class="fas fa-users-cog" aria-hidden="true"></i> Users</a>{% endif %}
+                <a href="{% url 'announcements:list' %}"><i class="fas fa-bullhorn" aria-hidden="true"></i> Announcements</a>
+            </footer>
+        </article>
+        {% endif %}
+
+        {% if show_dataops %}
+        <article class="db-panel">
+            <header class="db-panel-head">
+                <span class="db-icon {% if dataops_attention.properties %}tone-bad{% else %}tone-ok{% endif %}"><i class="fas fa-database" aria-hidden="true"></i></span>
+                <div>
+                    <h2>Data management</h2>
+                    <p>Daily PMS files: what has been loaded and what is missing</p>
+                </div>
+                <a href="{% url 'dataops:dashboard' %}" class="btn btn-primary btn-sm">Open</a>
+            </header>
+            <div class="db-chips">
+                {% if dataops_attention.properties %}
+                    <a href="{% url 'dataops:dashboard' %}" class="dm-chip tone-bad"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> {{ dataops_attention.properties }} propert{{ dataops_attention.properties|pluralize:"y,ies" }} with missing or problem files</a>
+                {% else %}
+                    <span class="dm-chip tone-ok"><i class="fas fa-check-circle" aria-hidden="true"></i> No missing files in the last 14 days</span>
+                {% endif %}
+                <a href="{% url 'dataops:requests' %}" class="dm-chip {% if dataops_open_count %}tone-warn{% else %}tone-idle{% endif %}">{{ dataops_open_count|default:"No" }} open reload request{{ dataops_open_count|pluralize }}</a>
+            </div>
+            {% if freshness %}
+            <ul class="db-list">
+                {% for f in freshness %}
+                    <li><span class="db-row">
+                        <span>{{ f.resort }}</span>
+                        <em>PMS data to {{ f.data_as_of|date:"j M Y" }}</em>
+                        <span class="dm-chip tone-{{ f.tone }}">{% if f.behind is None %}No data{% elif f.behind <= 0 %}Up to date{% else %}{{ f.behind }} day{{ f.behind|pluralize }} behind{% endif %}</span>
+                    </span></li>
+                {% endfor %}
+            </ul>
+            {% if freshness_more %}<p class="db-muted db-small">and {{ freshness_more }} more{% if freshness_behind %}; {{ freshness_behind }} in total behind{% endif %}.</p>{% endif %}
+            {% endif %}
+            <footer class="db-links">
+                <a href="{% url 'dataops:dashboard' %}"><i class="fas fa-th" aria-hidden="true"></i> Files by day</a>
+                <a href="{% url 'dataops:requests' %}"><i class="fas fa-sync-alt" aria-hidden="true"></i> Reload requests</a>
+            </footer>
+        </article>
+        {% endif %}
+    </section>
+    {% endif %}
 </div>
 {% endblock %}

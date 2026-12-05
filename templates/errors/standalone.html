@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{# Shared frame for the 403 / 404 pages: centred card, no sidebar, works signed in or out. #}
+{% block title %}{{ error_title }} · {{ APP_NAME|default:'Zyenos' }}{% endblock %}
+{% block body %}
+<div class="flex min-h-full items-center justify-center p-6">
+  <div class="card w-full max-w-md">
+    <div class="card-body text-center">
+      <p class="text-4xl font-bold text-slate-300 dark:text-slate-600">{{ error_code }}</p>
+      <h1 class="mt-2 text-lg font-semibold">{{ error_title }}</h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% block message %}{% endblock %}</p>
+      <div class="mt-5 flex justify-center gap-2">
+        <button type="button" class="btn btn-secondary" onclick="history.length > 1 ? history.back() : location.assign('/')">Go back</button>
+        {% if user.is_authenticated %}
+          <a href="{% url 'analytics:metrics' %}" class="btn btn-primary">Dashboard</a>
+        {% else %}
+          <a href="{% url 'login' %}" class="btn btn-primary">Sign in</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

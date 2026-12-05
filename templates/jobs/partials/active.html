@@ -1,0 +1,39 @@
+{% comment %}
+The user's running and recently finished jobs, e.g. on the Mappings page:
+  <div hx-get="{% url 'jobs:active' %}?kind=opera_sync,standard_apply" hx-trigger="load" hx-swap="outerHTML"></div>
+Keeps polling while a job is active; stops (and stays put) when all are finished.
+{% endcomment %}
+<div id="active-jobs" class="space-y-2"
+     {% if any_active %}hx-get="{% url 'jobs:active' %}{% if kind %}?kind={{ kind }}{% endif %}" hx-trigger="every 3s [!document.querySelector('dialog.cf-dialog[open]')]" hx-swap="outerHTML"{% endif %}>
+    {% for job in jobs %}
+        <div class="card px-4 py-3" x-data="{ shown: true }" x-show="shown">
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+                {% if job.status == 'running' %}<i class="fas fa-circle-notch fa-spin text-brand-500"></i>
+                {% elif job.status == 'queued' %}<i class="far fa-clock text-slate-400"></i>
+                {% elif job.status == 'done' %}<i class="fas fa-check-circle text-emerald-500"></i>
+                {% elif job.status == 'failed' %}<i class="fas fa-times-circle text-rose-500"></i>
+                {% else %}<i class="fas fa-ban text-amber-500"></i>{% endif %}
+                <a href="{% url 'jobs:detail' job.pk %}" class="font-semibold hover:underline">{{ job.title }}</a>
+                <span class="text-slate-500">{% if job.is_active %}{% if job.progress_total %}{{ job.progress_done }} of {{ job.progress_total }}{% else %}{{ job.get_status_display }}{% endif %}{% else %}{{ job.get_status_display|lower }}{% if job.seconds is not None %} in {{ job.seconds }} s{% endif %}{% endif %}</span>
+                {% if not job.is_active %}
+                    <button type="button" class="btn btn-ghost btn-sm btn-icon ml-auto" title="Hide (the result stays in the bell and under Jobs)" @click="shown = false"><i class="fas fa-times text-xs"></i></button>
+                {% endif %}
+                {% if job.is_active %}
+                    <span class="ml-auto text-xs text-slate-400">runs in the background: you can leave this page, the bell tells you when it is done</span>
+                    {% if job.cancel_requested %}<span class="text-xs text-amber-600">stopping…</span>{% else %}
+                        <form id="job-stop-{{ job.pk }}" method="post" action="{% url 'jobs:cancel' job.pk %}" class="m-0">{% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.META.HTTP_HX_CURRENT_URL|default:request.get_full_path }}">
+                            <button class="btn btn-ghost btn-sm" data-confirm="Stop this job? Properties already done are kept." data-confirm-ok="Stop" data-confirm-tone="warning">Stop</button>
+                        </form>
+                    {% endif %}
+                {% endif %}
+            </div>
+            {% if job.is_active %}
+                <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div class="h-full rounded-full bg-brand-500 transition-all" style="width: {{ job.percent }}%"></div>
+                </div>
+            {% endif %}
+            {% if job.message %}<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ job.message }}</p>{% endif %}
+        </div>
+    {% endfor %}
+</div>

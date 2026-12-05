@@ -1,0 +1,35 @@
+{% comment %}
+Shared form page body. Include with:
+  form        the bound form
+  cancel_url  where Cancel goes
+  wide        space-separated field names that take the full row (textareas, checkbox lists)
+  submit_label  defaults to "Save"
+The page title comes from the header (page_title / breadcrumbs), so the card has no heading.
+{% endcomment %}
+{% load ui_tags %}
+{% with wide_fields=wide|split %}
+<form method="post" enctype="multipart/form-data" class="card mx-auto max-w-4xl">
+    {% csrf_token %}
+    <div class="card-body grid gap-4 md:grid-cols-2">
+        {% if form.non_field_errors %}<div class="md:col-span-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+        {% for field in form.visible_fields %}
+            {% is_checkbox field as checkbox %}
+            <div class="{% if field.name in wide_fields or field.field.widget.allow_multiple_selected or field.field.widget.input_type == 'textarea' %}md:col-span-2{% endif %}">
+                {% if checkbox %}
+                    <label class="flex items-center gap-2 text-sm font-medium">{{ field }} {{ field.label }}</label>
+                {% else %}
+                    <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">{{ field.label }}{% if field.field.required %} <span class="text-rose-500">*</span>{% endif %}</label>
+                    {{ field }}
+                {% endif %}
+                {% if field.help_text %}<p class="mt-1 text-xs text-slate-400">{{ field.help_text }}</p>{% endif %}
+                {% for error in field.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+            </div>
+        {% endfor %}
+    </div>
+    <div class="flex justify-end gap-2 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+        <a href="{{ cancel_url }}" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">{{ submit_label|default:"Save" }}</button>
+    </div>
+</form>
+{% endwith %}

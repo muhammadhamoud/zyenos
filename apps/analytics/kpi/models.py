@@ -15,7 +15,7 @@ class PropertyDailyMetric(TimeStampedModel):
 
     class Meta:
         db_table = 'analytics_property_daily_metrics'
-        unique_together = ('property', 'metric_date')
+        constraints = [models.UniqueConstraint(fields=['property', 'metric_date'], name='property_daily_metric_uniq')]
         ordering = ['property__name', '-metric_date']
         verbose_name = 'Property daily metric'
         verbose_name_plural = 'Property daily metrics'

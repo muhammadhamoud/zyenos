@@ -1,0 +1,130 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{{ page_title }} · {{ APP_NAME }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block content %}
+<div class="db">
+    <div class="db-head">
+        <div class="db-head-text">
+            <p class="db-scope"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Special days &amp; events · {% if prop %}{{ prop.resort|default:"" }} · {{ prop.name }}{% else %}No property{% endif %}</p>
+            <p class="db-sub">{% if prop %}{{ count }} occurrence{{ count|pluralize }} in {% if view == 'year' %}{{ year }}{% else %}{{ month_date|date:"F Y" }}{% endif %}{% if estimated %} · {{ estimated }} with estimated dates (dashed){% endif %}. Click one to open it.{% else %}Choose a property in the switcher.{% endif %}</p>
+        </div>
+        <div class="db-periods">
+            {% if props|length > 1 %}
+            <nav class="db-seg" aria-label="Property">
+                {% for p in props %}<a href="?property={{ p.pk }}&amp;year={{ year }}&amp;view={{ view }}&amp;month={{ month }}&amp;show={{ show }}" class="{% if prop and p.pk == prop.pk %}is-active{% endif %}">{{ p.resort|default:p.name }}</a>{% endfor %}
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if prop %}
+    <div class="db-section-head" style="flex-wrap:wrap;gap:.5rem">
+        <nav class="db-seg db-seg-sm" aria-label="View">
+            <a href="?property={{ prop.pk }}&amp;year={{ year }}&amp;view=year&amp;show={{ show }}" class="{% if view == 'year' %}is-active{% endif %}">Year</a>
+            <a href="?property={{ prop.pk }}&amp;year={{ year }}&amp;view=month&amp;month={{ month }}&amp;show={{ show }}" class="{% if view == 'month' %}is-active{% endif %}">Month</a>
+        </nav>
+        <nav class="db-seg db-seg-sm" aria-label="Show">
+            {% for k, l in show_options %}<a href="?property={{ prop.pk }}&amp;year={{ year }}&amp;view={{ view }}&amp;month={{ month }}&amp;show={{ k }}" class="{% if show == k %}is-active{% endif %}">{{ l }}</a>{% endfor %}
+        </nav>
+        <nav class="db-seg db-seg-sm" aria-label="Year">
+            {% if view == 'year' %}
+                <a href="?property={{ prop.pk }}&amp;year={{ years.0 }}&amp;view=year&amp;show={{ show }}" title="Previous year"><i class="fas fa-chevron-left" aria-hidden="true"></i> {{ years.0 }}</a>
+                <a class="is-active">{{ year }}</a>
+                <a href="?property={{ prop.pk }}&amp;year={{ years.1 }}&amp;view=year&amp;show={{ show }}" title="Next year">{{ years.1 }} <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+            {% else %}
+                <a href="?property={{ prop.pk }}&amp;year={{ prev.year }}&amp;view=month&amp;month={{ prev.month }}&amp;show={{ show }}" title="Previous month"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>
+                <a class="is-active">{{ month_date|date:"F Y" }}</a>
+                <a href="?property={{ prop.pk }}&amp;year={{ next.year }}&amp;view=month&amp;month={{ next.month }}&amp;show={{ show }}" title="Next month"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+            {% endif %}
+        </nav>
+        <span class="db-small">
+            <a class="pl-link" href="{% url 'settings_mappings:domain-list' domain='special-days' %}">Special days</a> ·
+            <a class="pl-link" href="{% url 'settings_mappings:domain-list' domain='special-events' %}">Special events</a>
+        </span>
+    </div>
+
+    {% if legend %}
+    <div class="cal-legend">
+        {% for dom, cat, color in legend %}<span><i style="background:{{ color }}"></i>{{ cat }} <em>{{ dom }}</em></span>{% endfor %}
+        {% if estimated %}<span><i class="cal-est-swatch"></i>Estimated date</span>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if view == 'year' %}
+    {# ------------------------------------------------------------ year timeline #}
+    <div class="db-panel cal-year">
+        <div class="cal-row cal-head">
+            <div class="cal-label"></div>
+            <div class="cal-track">
+                {% for m in months %}<a class="cal-month" style="left:{{ m.left }}%;width:{{ m.width }}%" href="?property={{ prop.pk }}&amp;year={{ year }}&amp;view=month&amp;month={{ m.n }}&amp;show={{ show }}" title="Open {{ m.label }} {{ year }}">{{ m.label }}</a>{% endfor %}
+            </div>
+        </div>
+        <div class="cal-row cal-density-row">
+            <div class="cal-label"><strong>All together</strong><span class="db-muted"> · up to {{ top }} a day</span></div>
+            <div class="cal-track">
+                {% for m in months %}<span class="cal-grid" style="left:{{ m.left }}%"></span>{% endfor %}
+                {% for d in density %}<span class="cal-dens" style="left:{{ d.left }}%;width:{{ d.width }}%;opacity:{{ d.alpha }}" title="{{ d.date|date:'D j M' }}: {{ d.k }} · {{ d.names }}"></span>{% endfor %}
+                {% if today_left is not None %}<span class="cal-today" style="left:{{ today_left }}%" title="Today"></span>{% endif %}
+            </div>
+        </div>
+        {% for g in groups %}
+            <div class="cal-domain">{{ g.label }}</div>
+            {% for c in g.categories %}
+                <div class="cal-cat"><i style="background:{{ c.color }}"></i>{{ c.label }}</div>
+                {% for r in c.rows %}
+                <div class="cal-row">
+                    <div class="cal-label" title="{{ r.label }}">{{ r.label }}</div>
+                    <div class="cal-track">
+                        {% for m in months %}<span class="cal-grid" style="left:{{ m.left }}%"></span>{% endfor %}
+                        {% if today_left is not None %}<span class="cal-today" style="left:{{ today_left }}%"></span>{% endif %}
+                        {% for it in r.items %}
+                        <a href="{{ it.url }}" class="cal-bar{% if it.estimated %} is-est{% endif %}{% if it.disruption %} is-disruption{% endif %}" style="left:{{ it.left }}%;width:{{ it.width }}%;--c:{{ it.color }}"
+                           title="{{ it.name }} ({{ it.code }}){% if it.estimated %} · estimated{% endif %}&#10;{{ it.start|date:'D j M Y' }}{% if it.days > 1 %} – {{ it.end|date:'D j M Y' }} · {{ it.days }} days{% endif %}&#10;{{ it.category }} › {{ it.standard }}">{% if it.width > 3 %}<span>{{ it.name }}</span>{% endif %}</a>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% endfor %}
+        {% empty %}
+            <p class="db-empty">No dated special days or events{% if show != 'all' %} of this kind{% endif %} in {{ year }} for {{ prop.resort|default:prop.name }}. They are added with the first system forecast, or by hand under Special days / Special events (a detail with <em>effective from</em> and <em>to</em>).</p>
+        {% endfor %}
+    </div>
+
+    {% if busiest %}
+    <section>
+        <div class="db-section-head"><h2>Where they overlap most</h2><p>Days with more than one special day or event at the same time</p></div>
+        <div class="db-panel pl-table-wrap">
+            <table class="pl-table">
+                <thead><tr><th>Day</th><th>How many</th><th>What</th></tr></thead>
+                <tbody>
+                {% for b in busiest %}
+                    <tr><td><a class="pl-link" href="?property={{ prop.pk }}&amp;year={{ b.date.year }}&amp;view=month&amp;month={{ b.date.month }}&amp;show={{ show }}">{{ b.date|date:"D j M Y" }}</a></td>
+                        <td>{{ b.items|length }}</td>
+                        <td style="text-align:left;white-space:normal">{% for it in b.items %}<a href="{{ it.url }}" class="cal-chip{% if it.estimated %} is-est{% endif %}" style="--c:{{ it.color }}">{{ it.name }}</a>{% endfor %}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    {% else %}
+    {# ------------------------------------------------------------ month grid #}
+    <div class="db-panel cal-month-grid">
+        {% for w in weekdays %}<div class="cal-wd">{{ w }}</div>{% endfor %}
+        {% for week in weeks %}{% for d in week %}
+            <div class="cal-day{% if d.out %} is-out{% endif %}{% if d.today %} is-today{% endif %}{% if d.weekend %} is-weekend{% endif %}">
+                <div class="cal-day-n">{{ d.date.day }}{% if d.items|length > 1 %} <span class="cal-count" title="{{ d.items|length }} at the same time">{{ d.items|length }}</span>{% endif %}</div>
+                {% for it in d.items %}
+                    <a href="{{ it.url }}" class="cal-chip{% if it.estimated %} is-est{% endif %}{% if it.disruption %} is-disruption{% endif %}" style="--c:{{ it.color }}"
+                       title="{{ it.name }} ({{ it.code }}){% if it.estimated %} · estimated{% endif %}&#10;{{ it.start|date:'j M' }}{% if it.days > 1 %} – {{ it.end|date:'j M Y' }} · {{ it.days }} days{% endif %}&#10;{{ it.domain_label }} › {{ it.category }} › {{ it.standard }}">{{ it.name }}</a>
+                {% endfor %}
+            </div>
+        {% endfor %}{% endfor %}
+    </div>
+    {% endif %}
+    {% elif others %}
+    <div class="db-panel"><p class="db-empty">None of the {{ others }} properties in the scope has dated special days or events yet.</p></div>
+    {% endif %}
+</div>
+{% endblock %}

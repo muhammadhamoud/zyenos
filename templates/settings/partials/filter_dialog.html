@@ -11,8 +11,8 @@
     ></div>
 
     <div class="flex min-h-full items-start justify-center pt-6 px-4">
-        <div class="relative w-full {{ dialog_width|default:'max-w-3xl' }} rounded-3xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+        <div class="relative w-full {{ dialog_width|default:'max-w-3xl' }} rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
                 <div>
                     <h2
                         id="{{ dialog_id|default:'filter-dialog' }}-title"
@@ -28,13 +28,13 @@
                 <button
                     type="button"
                     id="{{ dialog_id|default:'filter-dialog' }}-close"
-                    class="rounded-2xl px-3 py-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                    class="btn btn-ghost"
                 >
                     Close
                 </button>
             </div>
 
-            <form method="get" class="p-6">
+            <form method="get" class="p-4">
                 <div class="grid gap-4 {{ dialog_grid_classes|default:'md:grid-cols-2 xl:grid-cols-3' }}">
                     {% for field in filter_form %}
                         <div>
@@ -49,14 +49,14 @@
                 <div class="mt-6 flex flex-wrap gap-3">
                     <button
                         type="submit"
-                        class="rounded-xl bg-brand-primary px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
+                        class="btn btn-primary"
                     >
                         Apply Filters
                     </button>
 
                     <a
                         href="{{ request.path }}"
-                        class="rounded-xl border border-brand-primary px-3.5 py-2 text-sm font-medium text-brand-primary transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                        class="btn btn-secondary"
                     >
                         Reset
                     </a>
@@ -64,7 +64,7 @@
                     <button
                         type="button"
                         id="{{ dialog_id|default:'filter-dialog' }}-close-footer"
-                        class="rounded-xl border border-slate-300 px-3.5 py-2 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        class="btn btn-secondary"
                     >
                         Cancel
                     </button>

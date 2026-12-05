@@ -1,20 +1,11 @@
 (function () {
-  const stored = localStorage.getItem('theme');
-  const preferred = stored || window.__themePreference || 'system';
-  const shouldDark = preferred === 'dark' || (preferred === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  if (shouldDark) {
-    document.documentElement.classList.add('dark');
-  } else {
-    document.documentElement.classList.remove('dark');
-  }
-  document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
-      button.addEventListener('click', function () {
-        const currentlyDark = document.documentElement.classList.contains('dark');
-        const nextTheme = currentlyDark ? 'light' : 'dark';
-        localStorage.setItem('theme', nextTheme);
-        document.documentElement.classList.toggle('dark', nextTheme === 'dark');
-      });
-    });
-  });
+  // Signed-in users: the theme saved on their profile wins (base.html sets __themeSaveUrl).
+  // Signed-out pages (login etc.) fall back to the last theme used in this browser.
+  const signedIn = !!window.__themeSaveUrl;
+  const preferred = signedIn
+    ? (window.__themePreference || 'system')
+    : (localStorage.getItem('theme') || 'system');
+  if (signedIn) localStorage.setItem('theme', preferred);
+  const shouldDark = preferred === 'dark' || ((preferred === 'system' || preferred === 'auto') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', shouldDark);
 })();

@@ -1,0 +1,55 @@
+<div
+    x-data="{ open: false }"
+    @click.outside="open = false"
+    @keydown.escape.window="open = false"
+    class="group relative"
+>
+    <a
+        href="{% url 'dataops:dashboard' %}"
+        @click.prevent="open = !open"
+        :aria-expanded="open"
+        class="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        aria-label="Data operations"
+        title="Data operations"
+    >
+        <i class="fas fa-database text-base"></i>
+        {% if dataops_attention.properties %}
+            <span class="dm-count dm-count-bad absolute -right-1 -top-1" title="{{ dataops_attention.properties }} propert{{ dataops_attention.properties|pluralize:'y,ies' }} with file problems in the last 14 days ({{ dataops_attention.days }} day{{ dataops_attention.days|pluralize }} missing, failed or loaded with warnings)">{{ dataops_attention.properties }}</span>
+        {% elif dataops_open_count %}
+            <span class="dm-count absolute -right-1 -top-1" title="{{ dataops_open_count }} open reload request{{ dataops_open_count|pluralize }}">{{ dataops_open_count }}</span>
+        {% endif %}
+    </a>
+
+    <div
+        x-show="open"
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0 translate-y-2 scale-95"
+        x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+        x-transition:leave-end="opacity-0 translate-y-2 scale-95"
+        x-cloak
+        class="dm-menu absolute right-0 top-12 z-50 rounded-xl border border-slate-200 bg-white p-2 shadow-panel dark:border-slate-700 dark:bg-slate-900"
+    >
+        <p class="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Data operations</p>
+        <a href="{% url 'dataops:dashboard' %}" class="dm-menu-item">
+            <span class="dm-menu-icon"><i class="fas fa-database"></i></span>
+            <span><strong>Data Management</strong><em>{% if dataops_attention.properties %}<span class="text-rose-600 dark:text-rose-400">{{ dataops_attention.properties }} propert{{ dataops_attention.properties|pluralize:'y,ies' }} with missing or problem files</span>{% else %}Daily files by property: loaded, missing and why{% endif %}</em></span>
+            {% if dataops_attention.properties %}<b class="dm-count dm-count-bad" title="{{ dataops_attention.properties }} propert{{ dataops_attention.properties|pluralize:'y,ies' }} with file problems in the last 14 days ({{ dataops_attention.days }} day{{ dataops_attention.days|pluralize }} missing, failed or loaded with warnings)"><i class="fas fa-exclamation-triangle"></i> {{ dataops_attention.properties }}</b>{% endif %}
+        </a>
+        <a href="{% url 'dataops:requests' %}" class="dm-menu-item">
+            <span class="dm-menu-icon"><i class="fas fa-sync-alt"></i></span>
+            <span><strong>Reload requests</strong><em>{% if dataops_open_count %}{{ dataops_open_count }} open{% else %}None open{% endif %}</em></span>
+            {% if dataops_open_count %}<b class="dm-count">{{ dataops_open_count }}</b>{% endif %}
+        </a>
+        {% if dataops_open_latest %}
+            <p class="mt-2 border-t border-slate-100 px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800">Open requests</p>
+            {% for r in dataops_open_latest %}
+                <a href="{% url 'dataops:day' r.property.pk r.business_date|date:'Y-m-d' %}" class="block rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
+                    <span class="font-medium">{{ r.property.name }} · {{ r.business_date|date:"d M" }}</span>
+                    <span class="block text-xs text-slate-500">{{ r.requested_by.get_full_name|default:r.requested_by.email|default:"—" }}, {{ r.created_at|timesince }} ago</span>
+                </a>
+            {% endfor %}
+        {% endif %}
+    </div>
+</div>

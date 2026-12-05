@@ -1,5 +1,73 @@
 {% extends 'layouts/dashboard.html' %}
+{% load ui_tags %}
 {% block title %}{{ file_record.file_name }} · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title=file_record.file_name page_subtitle=file_record.property.name %}
+{% endblock %}
+
 {% block content %}
-<div class="space-y-6"><div class="flex items-center justify-between"><div><h1 class="text-2xl font-semibold">{{ file_record.file_name }}</h1><p class="text-sm text-slate-500">{{ file_record.property.name }} · {{ file_record.source_system.name }}</p></div><a href="{% url 'dataops:file-download' pk=file_record.pk %}" class="rounded-2xl bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700">Download Snapshot</a></div><div class="grid gap-6 lg:grid-cols-3"><div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900 lg:col-span-1"><h2 class="text-lg font-semibold">Metadata</h2><dl class="mt-4 space-y-3 text-sm"><div><dt class="text-slate-500">Status</dt><dd>{{ file_record.get_status_display }}</dd></div><div><dt class="text-slate-500">Expected Date</dt><dd>{{ file_record.expected_for_date|default:'—' }}</dd></div><div><dt class="text-slate-500">Checksum</dt><dd>{{ file_record.checksum|default:'—' }}</dd></div><div><dt class="text-slate-500">Size</dt><dd>{{ file_record.size_bytes }} bytes</dd></div><div><dt class="text-slate-500">Notes</dt><dd>{{ file_record.notes|default:'—' }}</dd></div></dl></div><div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900 lg:col-span-2"><h2 class="text-lg font-semibold">Lifecycle Timeline</h2><div class="mt-4 space-y-4">{% for item in file_record.event_logs.all %}<div class="rounded-2xl border border-slate-200 px-4 py-3 dark:border-slate-800"><p class="font-medium">{{ item.event_type }}</p><p class="text-sm text-slate-500 dark:text-slate-400">{{ item.message|default:'Lifecycle event recorded.' }}</p><p class="mt-2 text-xs text-slate-400">{{ item.created_at }}</p></div>{% empty %}{% include 'components/empty_state.html' with title='No events yet' message='Lifecycle events will appear after processing starts.' %}{% endfor %}</div></div></div><div class="grid gap-6 lg:grid-cols-2"><div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900"><h2 class="text-lg font-semibold">Validation & Load</h2><div class="mt-4 space-y-4 text-sm"><div><p class="font-medium">Validation</p><p>{{ file_record.validation_result.summary|default:'No validation summary recorded.' }}</p></div><div><p class="font-medium">Load Result</p><p>{{ file_record.load_result.summary|default:'No load result recorded.' }}</p></div></div></div><div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900"><h2 class="text-lg font-semibold">Download History</h2><div class="mt-4 space-y-3">{% for item in file_record.download_history.all %}<div class="rounded-2xl border border-slate-200 px-4 py-3 text-sm dark:border-slate-800">{{ item.user|default:'System' }} · {{ item.reason|default:'—' }} · {{ item.created_at }}</div>{% empty %}<p class="text-sm text-slate-500">No downloads recorded yet.</p>{% endfor %}</div></div></div></div>
+<div class="space-y-4">
+    <div class="toolbar">
+        <span class="toolbar-meta"><span class="badge {{ file_record.status|status_badge }}">{{ file_record.get_status_display }}</span> {{ file_record.source_system.name }}</span>
+        <div class="toolbar-actions">
+            <a href="{% url 'dataops:file-list' %}" class="btn btn-secondary">Back to files</a>
+            {% if can_download %}<a href="{% url 'dataops:file-download' pk=file_record.pk %}" class="btn btn-primary"><i class="fas fa-download text-xs"></i> Download snapshot</a>{% endif %}
+        </div>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-3">
+        <div class="card">
+            <div class="card-header"><h2 class="section-title">Details</h2></div>
+            <dl class="card-body grid grid-cols-3 gap-x-3 gap-y-2 text-sm">
+                <dt class="text-slate-500">Property</dt><dd class="col-span-2">{{ file_record.property.name }}</dd>
+                <dt class="text-slate-500">Source</dt><dd class="col-span-2">{{ file_record.source_system.name|default:'—' }}</dd>
+                <dt class="text-slate-500">Expected for</dt><dd class="col-span-2">{{ file_record.expected_for_date|date:"d M Y"|default:'—' }}</dd>
+                <dt class="text-slate-500">Size</dt><dd class="col-span-2">{{ file_record.size_bytes|filesizeformat }}</dd>
+                <dt class="text-slate-500">Checksum</dt><dd class="col-span-2 break-all font-mono text-xs">{{ file_record.checksum|default:'—' }}</dd>
+                <dt class="text-slate-500">Notes</dt><dd class="col-span-2">{{ file_record.notes|default:'—' }}</dd>
+            </dl>
+        </div>
+
+        <div class="card lg:col-span-2">
+            <div class="card-header"><h2 class="section-title">Lifecycle</h2></div>
+            {% with events=file_record.event_logs.all %}
+            {% if events %}
+                <div class="table-wrap"><table class="data-table">
+                    <thead><tr><th>Event</th><th>Message</th><th class="col-nowrap">When</th></tr></thead>
+                    <tbody>{% for item in events %}
+                        <tr><td class="col-nowrap font-medium">{{ item.event_type }}</td><td class="text-slate-600 dark:text-slate-300">{{ item.message|default:'—' }}</td><td class="col-nowrap text-xs text-slate-500">{{ item.created_at|date:"d M Y H:i" }}</td></tr>
+                    {% endfor %}</tbody>
+                </table></div>
+            {% else %}
+                <div class="card-body">{% include 'components/empty_state.html' with title='No events yet' message='Lifecycle events appear once processing starts.' %}</div>
+            {% endif %}
+            {% endwith %}
+        </div>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-2">
+        <div class="card">
+            <div class="card-header"><h2 class="section-title">Validation and load</h2></div>
+            <dl class="card-body grid grid-cols-3 gap-x-3 gap-y-2 text-sm">
+                <dt class="text-slate-500">Validation</dt><dd class="col-span-2">{{ file_record.validation_result.summary|default:'No validation summary recorded.' }}</dd>
+                <dt class="text-slate-500">Load</dt><dd class="col-span-2">{{ file_record.load_result.summary|default:'No load result recorded.' }}</dd>
+            </dl>
+        </div>
+        <div class="card">
+            <div class="card-header"><h2 class="section-title">Downloads</h2></div>
+            {% with downloads=file_record.download_history.all %}
+            {% if downloads %}
+                <div class="table-wrap"><table class="data-table">
+                    <thead><tr><th>User</th><th>Reason</th><th class="col-nowrap">When</th></tr></thead>
+                    <tbody>{% for item in downloads %}
+                        <tr><td>{{ item.user|default:'System' }}</td><td>{{ item.reason|default:'—' }}</td><td class="col-nowrap text-xs text-slate-500">{{ item.created_at|date:"d M Y H:i" }}</td></tr>
+                    {% endfor %}</tbody>
+                </table></div>
+            {% else %}
+                <p class="card-body text-sm text-slate-500">No downloads recorded yet.</p>
+            {% endif %}
+            {% endwith %}
+        </div>
+    </div>
+</div>
 {% endblock %}

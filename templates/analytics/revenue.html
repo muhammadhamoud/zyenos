@@ -5,13 +5,13 @@
 {% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-4">
     
     {% include 'analytics/partials/chart_samples.html' %}
     
     <form
         method="get"
-        class="grid gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-soft md:grid-cols-3 dark:border-slate-800 dark:bg-slate-900"
+        class="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-soft md:grid-cols-3 dark:border-slate-800 dark:bg-slate-900"
     >
         {% for field in filter_form %}
             <div>
@@ -27,7 +27,7 @@
                 Apply Filters
             </button>
 
-            <a href="{{ request.path }}" class="btn btn-outline">
+            <a href="{{ request.path }}" class="btn btn-secondary">
                 Reset
             </a>
         </div>

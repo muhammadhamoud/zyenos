@@ -1,0 +1,29 @@
+{% comment %}One card for the account pages (password reset steps, signed out): icon, title, text, then the form or the
+buttons. include with icon, tone (brand|ok|warn), title, text, primary_url / primary_label, no_back; the form is shown when `form` is set.{% endcomment %}
+{% load ui_tags %}
+<div class="mx-auto w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-panel dark:border-slate-800 dark:bg-slate-900">
+  <span class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl {% if tone == 'ok' %}bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400{% elif tone == 'warn' %}bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400{% else %}bg-brand-50 text-brand-700 dark:bg-amber-400/10 dark:text-brand-accent{% endif %}">
+    <i class="fas {{ icon }}" aria-hidden="true"></i>
+  </span>
+  <h1 class="text-xl font-semibold text-slate-900 dark:text-white">{{ title }}</h1>
+  {% if text %}<p class="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{{ text }}</p>{% endif %}
+  {% if form %}
+    <form method="post" class="mt-6 space-y-4">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:bg-rose-950 dark:text-rose-200">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      {% for field in form %}
+        <div>
+          <label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="mt-1 text-xs text-slate-500 [&_ul]:list-disc [&_ul]:pl-4">{{ field.help_text|safe }}</div>{% endif %}
+          {% for error in field.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="btn btn-primary w-full">{{ submit|default:"Continue" }}</button>
+    </form>
+  {% endif %}
+  <div class="mt-6 flex items-center justify-between gap-3 text-sm">
+    {% if primary_url %}<a href="{{ primary_url }}" class="btn btn-primary">{{ primary_label }}</a>{% endif %}
+    {% if not no_back %}<a href="{% url 'login' %}" class="{% if primary_url %}text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200{% else %}font-medium text-brand-700 hover:text-brand-800 dark:text-brand-accent dark:hover:text-amber-300{% endif %}"><i class="fas fa-arrow-left mr-1 text-xs" aria-hidden="true"></i> Back to sign in</a>{% endif %}
+  </div>
+</div>

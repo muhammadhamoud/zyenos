@@ -1,29 +1,51 @@
 {% extends 'layouts/dashboard.html' %}
 {% block title %}Announcements · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Announcements" page_subtitle="Operational notices, release updates and management messages." %}
+{% endblock %}
+
 {% block content %}
-<div class="space-y-6">
-  <div class="flex items-center justify-between">
-    <div><h1 class="text-2xl font-semibold">Announcements</h1><p class="text-sm text-slate-500">Published operational notices, release updates, and management communications.</p></div>
-    {% if can_manage %}<a href="{% url 'announcements:create' %}" class="rounded-2xl bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700">Publish Announcement</a>{% endif %}
-  </div>
-  <div class="space-y-4">
-    {% for announcement in announcements %}
-      <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <p class="text-xs uppercase tracking-wide text-slate-500">{{ announcement.level }}</p>
-            <h2 class="mt-1 text-xl {% if announcement.pk in dismissed_announcement_ids %}font-medium text-slate-400 dark:text-slate-500{% else %}font-semibold{% endif %}">{{ announcement.title }}</h2>
-            <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">{{ announcement.body }}</p>
-          </div>
-          <div class="flex gap-2">
-            {% if can_manage %}<a href="{% url 'announcements:update' pk=announcement.pk %}" class="rounded-2xl border border-slate-300 px-3 py-2 text-sm">Edit</a>{% endif %}
-            <form method="post" action="{% url 'announcements:dismiss' pk=announcement.pk %}">{% csrf_token %}<button class="rounded-2xl border border-slate-300 px-3 py-2 text-sm">Dismiss</button></form>
-          </div>
+<div class="space-y-4">
+    <div class="toolbar">
+        <span class="toolbar-meta">{{ paginator.count|default:announcements|length }} announcement{{ paginator.count|pluralize }}</span>
+        <div class="toolbar-actions">
+            {% if can_manage %}<a href="{% url 'announcements:create' %}" class="btn btn-primary"><i class="fas fa-plus text-xs"></i> New announcement</a>{% endif %}
         </div>
-      </div>
-    {% empty %}
-      {% include 'components/empty_state.html' with title='No announcements' message='Admins can publish announcements from this page.' %}
-    {% endfor %}
-  </div>
+    </div>
+
+    <div class="space-y-3">
+        {% for announcement in announcements %}
+            <div class="card">
+                <div class="card-body flex items-start gap-3">
+                    <span class="badge {% if announcement.level == 'critical' %}badge-danger{% elif announcement.level == 'warning' %}badge-warning{% else %}badge-info{% endif %} shrink-0">{{ announcement.get_level_display }}</span>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="text-sm {% if announcement.pk in dismissed_announcement_ids %}font-medium text-slate-400 dark:text-slate-500{% else %}font-semibold{% endif %}">{{ announcement.title }}</h2>
+                        <p class="mt-1 whitespace-pre-line text-sm text-slate-600 dark:text-slate-300">{{ announcement.body }}</p>
+                        <p class="mt-2 text-xs text-slate-400">
+                            {% if announcement.starts_at %}From {{ announcement.starts_at|date:"d M Y H:i" }}{% endif %}
+                            {% if announcement.ends_at %} until {{ announcement.ends_at|date:"d M Y H:i" }}{% endif %}
+                            {% if can_manage and not announcement.is_published %} · <span class="badge badge-warning">Draft</span>{% endif %}
+                        </p>
+                        {% if can_manage %}
+                            <p class="mt-1 text-xs text-slate-500"><i class="fas fa-users text-[10px]"></i>
+                                {{ announcement.get_audience_display }}{% with names=announcement.audience_names %}{% if names %}: {{ names|join:", "|truncatechars:160 }}{% endif %}{% endwith %}
+                                · {% if announcement.target_role_list %}{{ announcement.target_role_list|join:", " }}{% else %}every role{% endif %}</p>
+                        {% endif %}
+                    </div>
+                    <div class="flex shrink-0 gap-1">
+                        {% if can_manage %}<a href="{% url 'announcements:update' pk=announcement.pk %}" class="btn btn-ghost btn-sm btn-icon" title="Edit"><i class="fas fa-pen text-xs"></i></a>{% endif %}
+                        {% if announcement.pk not in dismissed_announcement_ids %}
+                            <form method="post" action="{% url 'announcements:dismiss' pk=announcement.pk %}">{% csrf_token %}
+                                <button class="btn btn-ghost btn-sm btn-icon" title="Dismiss"><i class="fas fa-times text-xs"></i></button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            {% include 'components/empty_state.html' with title='No announcements' message='There is nothing to read right now.' %}
+        {% endfor %}
+    </div>
+    {% include 'components/pagination.html' %}
 </div>
 {% endblock %}

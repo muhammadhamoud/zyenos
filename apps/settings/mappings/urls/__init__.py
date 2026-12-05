@@ -1,4 +1,4 @@
-from django.urls import include, path
+from django.urls import path
 
 from apps.settings.mappings.views.common import (
     DetailBulkMappingUpdateView,
@@ -11,6 +11,7 @@ from apps.settings.mappings.views.common import (
     DomainDetailCreateView,
     DomainDetailDetailView,
     DomainDetailInlineMappingUpdateView,
+    DomainDetailInlineOriginUpdateView,
     DomainDetailInlineNameUpdateView,
     DomainDetailListView,
     DomainDetailUpdateView,
@@ -28,14 +29,24 @@ from apps.settings.mappings.views.common import (
     DomainMappingListView,
     DomainMappingOptionsView,
     DomainMappingUpdateView,
+    MappingAuditView,
     MappingOverviewView,
+    OperaSyncView,
 )
 from apps.settings.mappings.views.hierarchy import DomainHierarchyTreeDataView, DomainHierarchyTreeView
-from apps.settings.mappings.views.bulk_copy import BulkMappingCopyView, MappingCopyView
+from apps.settings.mappings.views.bulk_copy import BulkMappingCopyView
+from apps.settings.mappings.views.standard import StandardMappingView
+from apps.settings.mappings.views.calendar import SpecialCalendarView
+from apps.settings.mappings.views.workbook import MappingExportView, MappingImportView
 
 urlpatterns = [
     path('', MappingOverviewView.as_view(), name='overview'),
-    # path('segmentations/', include('apps.settings.mappings.urls.segmentations')),
+    path('audit/', MappingAuditView.as_view(), name='audit'),
+    path('sync-opera/', OperaSyncView.as_view(), name='opera-sync'),
+    path('standard/', StandardMappingView.as_view(), name='standard'),
+    path('calendar/', SpecialCalendarView.as_view(), name='calendar'),
+    path('excel/export/', MappingExportView.as_view(), name='excel-export'),
+    path('excel/import/', MappingImportView.as_view(), name='excel-import'),
 
     path( "copy-between-properties/", BulkMappingCopyView.as_view(), name="mapping_bulk_copy"),
     
@@ -59,6 +70,7 @@ urlpatterns = [
     path('<slug:domain>/categories/<int:pk>/inline/group/', DomainCategoryInlineGroupUpdateView.as_view(), name='category-inline-group-update'),
     path('<slug:domain>/<int:pk>/inline/category/', DomainMappingInlineCategoryUpdateView.as_view(), name='mapping-inline-category-update'),
     path('<slug:domain>/details/<int:pk>/inline/mapping/', DomainDetailInlineMappingUpdateView.as_view(), name='detail-inline-mapping-update'),
+    path('<slug:domain>/details/<int:pk>/inline/origin/', DomainDetailInlineOriginUpdateView.as_view(), name='detail-inline-origin-update'),
 
     path('<str:domain>/detail/<int:pk>/inline-name-update/',DomainDetailInlineNameUpdateView.as_view(),name='detail-inline-name-update'),
 
@@ -79,32 +91,6 @@ urlpatterns = [
     path('<slug:domain>/categories/<int:pk>/delete/', DomainCategoryDeleteView.as_view(), name='category-delete'),
     path('<slug:domain>/<int:pk>/delete/', DomainMappingDeleteView.as_view(), name='domain-delete'),
 
-    path( "<str:domain_key>/property/<uuid:property_id>/copy/", MappingCopyView.as_view(), name="mapping_copy"),    
 
 ]
 
-
-# from django.urls import include, path
-
-# from apps.settings.mappings.views.common import (
-#     DomainGroupCreateView,
-#     DomainGroupListView,
-#     DomainGroupUpdateView,
-#     DomainMappingCreateView,
-#     DomainMappingDetailView,
-#     DomainMappingListView,
-#     DomainMappingUpdateView,
-#     MappingOverviewView,
-# )
-
-# urlpatterns = [
-#     path('', MappingOverviewView.as_view(), name='overview'),
-#     path('segmentations/', include('apps.settings.mappings.urls.segmentations')),
-#     path('<slug:domain>/groups/new/', DomainGroupCreateView.as_view(), name='group-create'),
-#     path('<slug:domain>/groups/<int:pk>/edit/', DomainGroupUpdateView.as_view(), name='group-update'),
-#     path('<slug:domain>/groups/', DomainGroupListView.as_view(), name='group-list'),
-#     path('<slug:domain>/new/', DomainMappingCreateView.as_view(), name='domain-create'),
-#     path('<slug:domain>/<int:pk>/edit/', DomainMappingUpdateView.as_view(), name='domain-update'),
-#     path('<slug:domain>/<int:pk>/', DomainMappingDetailView.as_view(), name='domain-detail'),
-#     path('<slug:domain>/', DomainMappingListView.as_view(), name='domain-list'),
-# ]

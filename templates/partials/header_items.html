@@ -2,7 +2,7 @@
     {% if item.type == "icon_link" %}
         <div class="relative">
             <a href="{{ item.url }}"
-               class="relative inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-white/70 text-slate-700 shadow-soft transition hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+               class="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white/70 text-slate-700 shadow-soft transition hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
                aria-label="{{ item.label }}"
                title="{{ item.label }}">
                 <i class="{{ item.icon }} text-base"></i>
@@ -35,6 +35,8 @@
     {% elif item.type == "custom" %}
         {% if item.component == "announcements_icon" %}
             {% include "partials/nav_items/announcements.html" %}
+        {% elif item.component == "dataops_menu" %}
+            {% include "partials/nav_items/dataops.html" %}
         {% elif item.component == "notifications_menu" %}
             {% include "partials/nav_items/notifications.html" %}
         {% elif item.component == "property_switcher" %}

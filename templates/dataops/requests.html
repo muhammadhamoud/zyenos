@@ -1,0 +1,36 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}Reload requests · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Reload requests" page_subtitle="Days an Owner or Admin asked the site team to load." %}
+{% endblock %}
+{% block content %}
+{% include "dataops/_tabs.html" %}
+<div class="card mt-4">
+    <div class="toolbar">
+        <div class="dm-window">
+            {% for value, label in statuses %}<a href="?status={{ value }}" class="{% if status == value %}is-on{% endif %}">{{ label }}</a>{% endfor %}
+            <a href="?status=all" class="{% if status == 'all' %}is-on{% endif %}">All</a>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead><tr><th>Property</th><th>Day</th><th>Status</th><th>Requested</th><th>Message</th><th>Outcome</th></tr></thead>
+            <tbody>
+                {% for r in requests %}
+                    <tr>
+                        <td class="font-medium">{{ r.property.name }}</td>
+                        <td><a class="link" href="{% url 'dataops:day' r.property.pk r.business_date|date:'Y-m-d' %}">{{ r.business_date|date:"D d M Y" }}</a></td>
+                        <td><span class="badge {% if r.status == 'open' %}badge-warning{% elif r.status == 'done' %}badge-success{% else %}badge-info{% endif %}">{{ r.get_status_display }}</span></td>
+                        <td class="text-xs">{{ r.requested_by.get_full_name|default:r.requested_by.email|default:"—" }}<br>{{ r.created_at|date:"d M H:i" }}</td>
+                        <td class="text-sm">{{ r.message|default:"—" }}</td>
+                        <td class="text-xs">{% if r.resolved_at %}{{ r.resolved_by.get_full_name|default:r.resolved_by.email }}, {{ r.resolved_at|date:"d M H:i" }}{% if r.resolution_note %}<br>{{ r.resolution_note }}{% endif %}{% else %}—{% endif %}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="py-8 text-center text-slate-500">No request.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% include 'components/pagination.html' %}
+{% endblock %}

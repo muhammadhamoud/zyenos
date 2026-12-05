@@ -29,7 +29,7 @@ class PropertyReportGroupSubscription(TimeStampedModel, ActivatableModel):
 
     class Meta:
         db_table = 'powerbi_property_report_group_subscriptions'
-        unique_together = ('property', 'report_group')
+        constraints = [models.UniqueConstraint(fields=['property', 'report_group'], name='property_report_group_uniq')]
 
     def __str__(self):
         return f'{self.property.name} / {self.report_group.name}'
@@ -76,3 +76,4 @@ class ReportViewAuditLog(TimeStampedModel):
     class Meta:
         db_table = 'powerbi_report_view_audit_logs'
         ordering = ['-created_at']
+

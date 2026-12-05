@@ -1,13 +1,13 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, ListView, UpdateView
 
-from apps.core.common.access import user_is_admin
+from apps.core.common.access import deny_access, user_is_site_owner
+from apps.core.common.http import safe_next_url
 from apps.core.common.mixins import AuditFormMixin
 from apps.core.common.mixins import BreadcrumbMixin
 from apps.notifications.inbox.forms import NotificationForm
@@ -21,21 +21,21 @@ class NotificationListView(LoginRequiredMixin, BreadcrumbMixin, ListView):
 
     def get_queryset(self):
         queryset = Notification.objects.select_related('recipient').order_by('-created_at')
-        if user_is_admin(self.request.user):
+        if user_is_site_owner(self.request.user):
             return queryset
         return queryset.filter(recipient=self.request.user)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['breadcrumbs'] = [('Dashboard', reverse('dashboard:home')), ('Notifications', '')]
-        context['can_manage'] = user_is_admin(self.request.user)
+        context['breadcrumbs'] = [('Dashboard', reverse('analytics:metrics')), ('Notifications', '')]
+        context['can_manage'] = user_is_site_owner(self.request.user)
         return context
 
 
 class NotificationAdminRequiredMixin(LoginRequiredMixin):
     def dispatch(self, request, *args, **kwargs):
-        if not user_is_admin(request.user):
-            return HttpResponseForbidden('Only admins can manage notifications.')
+        if not user_is_site_owner(request.user):
+            return deny_access(request, 'Only the site owner can manage notifications.')
         return super().dispatch(request, *args, **kwargs)
 
 
@@ -53,7 +53,7 @@ class NotificationCreateView(NotificationAdminRequiredMixin, AuditFormMixin, Bre
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['page_title'] = 'Create notification'
-        context['breadcrumbs'] = [('Dashboard', reverse('dashboard:home')), ('Notifications', reverse('notifications:list')), ('Create', '')]
+        context['breadcrumbs'] = [('Dashboard', reverse('analytics:metrics')), ('Notifications', reverse('notifications:list')), ('Create', '')]
         return context
 
 
@@ -72,7 +72,7 @@ class NotificationUpdateView(NotificationAdminRequiredMixin, AuditFormMixin, Bre
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['page_title'] = f'Edit {self.object.title}'
-        context['breadcrumbs'] = [('Dashboard', reverse('dashboard:home')), ('Notifications', reverse('notifications:list')), ('Edit', '')]
+        context['breadcrumbs'] = [('Dashboard', reverse('analytics:metrics')), ('Notifications', reverse('notifications:list')), ('Edit', '')]
         return context
 
 
@@ -82,11 +82,26 @@ class NotificationMarkReadView(LoginRequiredMixin, View):
         if not notification.read_at:
             notification.read_at = timezone.now()
             notification.save(update_fields=['read_at'])
-        return redirect(request.POST.get('next') or 'notifications:list')
+        return redirect(safe_next_url(request, 'notifications:list', use_referer=False))
+
+
+class NotificationOpenView(LoginRequiredMixin, View):
+    """Open a notification from the bell: mark it read and go to its page (or the list when it has none)."""
+
+    def get(self, request, *args, **kwargs):
+        from django.utils.http import url_has_allowed_host_and_scheme
+        notification = get_object_or_404(Notification, recipient=request.user, pk=kwargs['pk'])
+        if not notification.read_at:
+            notification.read_at = timezone.now()
+            notification.save(update_fields=['read_at'])
+        target = notification.link_url
+        if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+            return redirect(target)
+        return redirect('notifications:list')
 
 
 class NotificationMarkAllReadView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         Notification.objects.filter(recipient=request.user, read_at__isnull=True).update(read_at=timezone.now())
         messages.success(request, 'All notifications marked as read.')
-        return redirect(request.POST.get('next') or 'notifications:list')
+        return redirect(safe_next_url(request, 'notifications:list', use_referer=False))

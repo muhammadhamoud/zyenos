@@ -1,0 +1,133 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{{ property.name }} · {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% comment %}
+One page per property: details, attribute values and the read-only PMS property_def.
+Owners and Admins click a value (pen) to change it and save details and attributes together;
+everyone else sees the same page without pens. PMS fields (lock) never change here.
+{% endcomment %}
+<div class="profile-page">
+    <div class="profile-main">
+        {% if step == '3' %}
+            <ol class="property-steps">
+                <li class="done"><i class="fas fa-check"></i> PMS resort</li>
+                <li class="done"><i class="fas fa-check"></i> Details</li>
+                <li class="current"><span>3</span> Attributes</li>
+            </ol>
+        {% endif %}
+
+        <form method="post" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.GET.next }}">
+
+            {# ---- Details ---- #}
+            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+                <h1 class="text-lg font-semibold">{{ property.name }}</h1>
+                <p class="mt-1 text-xs text-slate-500"><i class="fas fa-building"></i> {{ property.organization.name }}{% if property.cluster %} · <i class="fas fa-layer-group"></i> {{ property.cluster.name }}{% endif %} · resort <code>{{ property.resort }}</code></p>
+                <p class="mt-1 text-sm text-slate-500">
+                    {% if can_edit %}Click a value to change it. <i class="fas fa-lock text-[11px]"></i> values come from the PMS and are changed in the PMS{% if details_form.site_owner_locked %}, or are set by the site owner (organization, code, resort, rooms, active){% endif %}.
+                    {% else %}You can view this property; only an Owner or Admin can change it.{% endif %}
+                </p>
+                {% if not property.is_active %}
+                    <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                        <i class="fas fa-power-off text-xs"></i> This property is deactivated: nobody else sees it. Set <em>Active</em> to Yes and save to reactivate it.
+                    </p>
+                {% endif %}
+                {% if details_form.non_field_errors %}<p class="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ details_form.non_field_errors|join:" " }}</p>{% endif %}
+
+                <h2 class="mt-4 text-sm font-semibold uppercase tracking-wide text-slate-500">Details</h2>
+                <div class="mapping-form cols-3 mt-2">
+                    {% for row in details_form.rows %}
+                        {% include 'properties/partials/pen_field.html' with label=row.label display=row.display fields=row.fields locked=row.locked open=row.errors add=row.add org_id=property.organization_id %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            {# ---- Attributes ---- #}
+            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+                <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Attributes</h2>
+                <p class="mt-1 text-xs text-slate-500">Columns defined for {{ property.organization.name }}. Leave one empty to use the PMS value (when it has one).</p>
+                <div class="mapping-form cols-3 mt-3">
+                    {% for row in form.rows %}
+                        {% with field=row.field %}
+                            {% include 'properties/partials/pen_field.html' with label=field.label display=row.display opera=row.opera opera_column=row.attribute.opera_column single=field locked=False open=field.errors focus=open_attribute %}
+                        {% endwith %}
+                    {% empty %}
+                        <p class="span-all text-sm text-slate-500">{{ property.organization.name }} has no attributes yet.{% if can_edit %} Add the first one below.{% endif %}</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {# ---- Reports: what this property subscribes to; everyone with access to it sees these ---- #}
+            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+                <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Reports</h2>
+                <p class="mt-1 text-xs text-slate-500">Report groups this property subscribes to. Everyone with access to {{ property.name }} can open them (within each report's roles).{% if not reports_form %} Changed by the site team.{% endif %}</p>
+                {% if reports_form %}
+                    <div class="mt-3">{{ reports_form.report_groups }}</div>
+                    {% for error in reports_form.report_groups.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+                {% elif report_subscriptions %}
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        {% for row in report_subscriptions %}
+                            <span class="badge {% if row.current %}badge-info{% else %}badge-warning{% endif %}" title="{% if row.sub.starts_on %}From {{ row.sub.starts_on }} {% endif %}{% if row.sub.ends_on %}until {{ row.sub.ends_on }}{% endif %}">
+                                <i class="fas fa-chart-line text-[10px]"></i> {{ row.sub.report_group.name }} · {{ row.sub.n }}{% if not row.current %} (not current){% endif %}
+                            </span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="mt-3 text-sm text-slate-500">No reports yet.</p>
+                {% endif %}
+            </div>
+
+            {% if can_edit %}
+                <div class="flex items-center justify-end gap-3">
+                    <a href="{% url 'properties:profile-list' %}" class="btn btn-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            {% endif %}
+        </form>
+
+        {% if can_edit %}
+        {# ---- Add a column (attribute) for this property's organization ---- #}
+        <form method="post" class="rounded-xl border border-dashed border-slate-300 bg-white p-4 shadow-soft dark:border-slate-700 dark:bg-slate-900"
+              x-data="{ type: '{{ attribute_form.data_type.value|default:'text' }}' }">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.GET.next }}">
+            <input type="hidden" name="add_attribute" value="1">
+            <p class="text-sm font-semibold"><i class="fas fa-plus-circle mr-1 text-slate-400"></i> Add an attribute</p>
+            <p class="mt-0.5 text-xs text-slate-500">A new column for every property of {{ property.organization.name }}. Manage all of them under <a class="link" href="{% url 'properties:attribute-list' %}">Attributes</a>.</p>
+            <div class="add-attribute-row">
+                <div class="grow">
+                    <label for="{{ attribute_form.label.id_for_label }}" class="mb-1 block text-sm font-medium">Name</label>
+                    {{ attribute_form.label }}
+                    {% for error in attribute_form.label.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="type">
+                    <label for="{{ attribute_form.data_type.id_for_label }}" class="mb-1 block text-sm font-medium">Type</label>
+                    <div @change="type = $event.target.value">{{ attribute_form.data_type }}</div>
+                </div>
+                <div class="grow" x-show="type === 'choice'" x-cloak>
+                    <label for="{{ attribute_form.choices_text.id_for_label }}" class="mb-1 block text-sm font-medium">Choices</label>
+                    {{ attribute_form.choices_text }}
+                    {% for error in attribute_form.choices_text.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+                </div>
+                <button type="submit" class="btn btn-secondary whitespace-nowrap"><i class="fas fa-plus text-xs"></i> Add</button>
+            </div>
+        </form>
+        {% endif %}
+    </div>
+
+    <aside class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+        <h2 class="font-semibold"><i class="fas fa-lock mr-1 text-xs text-slate-400"></i> PMS property_def</h2>
+        <p class="mt-1 text-xs text-slate-500">Read-only, from the ROI loader (<code>config.property_def</code>). Changed in the PMS only.</p>
+        {% if opera %}
+            <dl class="mt-4 space-y-2 text-sm">
+                {% for key, value in opera %}
+                    <div><dt class="text-xs text-slate-500">{{ key }}</dt><dd class="break-words">{{ value }}</dd></div>
+                {% endfor %}
+            </dl>
+        {% else %}
+            <p class="mt-4 text-sm text-slate-500">No PMS data for resort <code>{{ property.resort }}</code>.</p>
+        {% endif %}
+    </aside>
+</div>
+{% endblock %}

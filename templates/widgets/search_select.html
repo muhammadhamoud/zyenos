@@ -1,0 +1,29 @@
+{# SearchSelect / PropertySelect: see apps/core/common/widgets.py. Logic in static/js/pickers.js (selectPicker). #}
+<div class="picker-select" x-data="selectPicker()" @click.outside="open = false" @keydown.escape="open = false">
+    {% include "django/forms/widgets/select.html" %}
+    <button type="button" x-ref="button" @click="toggle()" :disabled="disabled" {% if widget.attrs.disabled %}disabled{% endif %} :aria-expanded="open" aria-haspopup="listbox"
+            class="{{ widget.attrs.class|default:'' }} picker-select-button" @keydown.arrow-down.prevent="toggle(true)">
+        <span class="truncate" x-text="label">{% for group, options, index in widget.optgroups %}{% for option in options %}{% if option.selected %}{{ option.label }}{% endif %}{% endfor %}{% endfor %}</span>
+        <i class="fas fa-chevron-down text-xs text-slate-400 transition" :class="open ? 'rotate-180' : ''"></i>
+    </button>
+    <div class="picker-select-panel" x-show="open" x-cloak x-transition.opacity.duration.100ms>
+        <div class="p-2">
+            <input type="search" x-ref="search" x-model="q" placeholder="{{ widget.search_placeholder }}" autocomplete="off" aria-label="{{ widget.search_placeholder }}"
+                   class="block w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+                   @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter.prevent="chooseActive()">
+        </div>
+        <ul class="picker-select-list" role="listbox">
+            <template x-for="(opt, i) in filtered" :key="opt.value + '|' + i">
+                <li>
+                    <button type="button" @click="choose(opt)" @mouseenter="active = i"
+                            class="picker-select-option"
+                            :class="{ 'is-active': active === i, 'is-selected': opt.value === value }">
+                        <span class="truncate" x-text="opt.label"></span>
+                        <i class="fas fa-check text-xs" x-show="opt.value === value"></i>
+                    </button>
+                </li>
+            </template>
+            <li class="px-3 py-2 text-sm text-slate-500" x-show="!filtered.length">No match.</li>
+        </ul>
+    </div>
+</div>

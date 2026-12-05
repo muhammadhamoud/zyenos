@@ -1,3 +1,4 @@
+{% load ui_tags %}
 <style>
 @layer utilities {
   .guardian-glow-bar {
@@ -71,11 +72,11 @@
 }
 </style>
 <header id="top-header"
-      class="fixed top-0 right-0 z-20 border-b border-slate-200/70 bg-white/70 glass dark:border-white/10 dark:bg-slate-950/60">  
+      class="relative z-20 shrink-0 border-b border-slate-200/70 bg-white/70 glass dark:border-white/10 dark:bg-slate-950/60">  
     <div class="flex h-20 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <div class="flex items-center gap-3">
             <button @click="mobileSidebarOpen = true"
-                class="inline-flex rounded-2xl border border-slate-200 bg-white/70 p-2.5 text-slate-700 lg:hidden dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                class="btn btn-secondary btn-icon lg:hidden">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round"
                         d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
@@ -84,11 +85,13 @@
 
             <div class="hidden md:block">
                 <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
-                    {{ page_title|default:APP_NAME }}
+                    {% page_heading %}
                 </h2>
                 <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
                     {% if page_subtitle %}
                       {{ page_subtitle|truncatechars:80 }}
+                    {% elif property_scope and not property_scope.is_single %}
+                      {{ property_scope.label|truncatechars:60 }} · {{ property_scope.properties|length }} propert{{ property_scope.properties|length|pluralize:"y,ies" }}
                     {% elif current_property %}
                       {{ current_property.name|truncatechars:80 }}
                     {% else %}
@@ -104,14 +107,14 @@
     </div>
 
     <div class="absolute bottom-0 left-0 z-50 h-[3px] w-full pointer-events-none overflow-hidden bg-transparent">
-        <div id="top-loader-track" class="relative h-full w-full opacity-0 transition-opacity duration-00">
+        <div id="top-loader-track" class="relative h-full w-full opacity-0 transition-opacity duration-200">
             <div class="guardian-glow-bar"></div>
         </div>
     </div>
 
     <!-- Moving progress line -->
     <div class="absolute bottom-0 left-0 h-[3px] w-full overflow-hidden bg-transparent pointer-events-none z-50">
-    <div id="top-loader-track" class="relative h-full w-full opacity-0 transition-opacity duration-00">
+    <div id="top-loader-track" class="relative h-full w-full opacity-0 transition-opacity duration-200">
         <div class="guardian-glow-bar"></div>
     </div>
     </div>
@@ -207,7 +210,25 @@
       document.body.addEventListener("htmx:sendError", endRequest);
     }
 
-    window.addEventListener("beforeunload", showLoader);
+    // A file download fires beforeunload but never loads a page (no pageshow): the server stamps
+    // a download_done cookie on every attachment (DownloadDoneCookieMiddleware); when it changes,
+    // the response was a file, so stop the loader.
+    const downloadCookie = () => (document.cookie.match(/(?:^|;\s*)download_done=([^;]*)/) || [])[1] || "";
+    let downloadWatch = null;
+
+    window.addEventListener("beforeunload", () => {
+      showLoader();
+      const before = downloadCookie();
+      const started = Date.now();
+      clearInterval(downloadWatch);
+      downloadWatch = setInterval(() => {
+        if (downloadCookie() !== before || Date.now() - started > 300000) {
+          clearInterval(downloadWatch);
+          activeRequests = 0;
+          hideLoader();
+        }
+      }, 250);
+    });
     window.addEventListener("pageshow", () => {
       activeRequests = 0;
       hideLoader();

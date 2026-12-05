@@ -1,5 +1,5 @@
 # apps/powerbi/embedded/context_processors.py
-from apps.powerbi.embedded.selectors import get_accessible_report_groups, get_accessible_reports
+from apps.powerbi.embedded.selectors import get_accessible_report_groups, get_accessible_reports, scope_property_ids
 
 DEFAULT_GROUP_ICON = "fa-folder"
 DEFAULT_GROUP_COLOR = "sky"
@@ -17,12 +17,12 @@ def report_menu(request):
 
     groups = getattr(request, "_accessible_report_groups", None)
     if groups is None:
-        groups = list(get_accessible_report_groups(user))
+        groups = list(get_accessible_report_groups(user, property_ids=scope_property_ids(request)))
         request._accessible_report_groups = groups
 
     reports = getattr(request, "_accessible_reports", None)
     if reports is None:
-        reports = list(get_accessible_reports(user))
+        reports = list(get_accessible_reports(user, property_ids=scope_property_ids(request)))
         request._accessible_reports = reports
 
     reports_by_group = {}

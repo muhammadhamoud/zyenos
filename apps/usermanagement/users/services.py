@@ -1,12 +1,17 @@
+import re
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.db import transaction
 
-from apps.usermanagement.users.models import UserPropertyAccess
+from apps.core.common.access import get_user_property_ids
+from apps.usermanagement.users.models import UserClusterAccess, UserOrganizationAccess, UserPropertyAccess
 
 User = get_user_model()
 
 
 def sync_user_role(user: User, role_name: str | None):
+    """Give the user exactly one role group (or none)."""
     if not role_name:
         user.groups.clear()
         return user
@@ -16,27 +21,74 @@ def sync_user_role(user: User, role_name: str | None):
     return user
 
 
+@transaction.atomic
 def sync_user_properties(user: User, properties, assigned_by=None):
-    properties = list(properties)
-    property_ids = {prop.id for prop in properties}
-    existing = {assignment.property_id: assignment for assignment in user.property_assignments.all()}
+    """
+    Make the user's assignments match `properties`, but only within the properties the
+    acting user controls: assignments to properties outside the actor's scope are kept.
+    """
+    wanted_ids = {prop.id for prop in properties}
+    actor_scope = set(get_user_property_ids(assigned_by)) if assigned_by else None
 
-    for property_id, assignment in existing.items():
-        if property_id not in property_ids:
-            assignment.delete()
+    removable = user.property_assignments.exclude(property_id__in=wanted_ids)
+    if actor_scope is not None:
+        removable = removable.filter(property_id__in=actor_scope)
+    removable.delete()
 
-    for property_obj in properties:
-        assignment, created = UserPropertyAccess.objects.get_or_create(
-            user=user,
-            property=property_obj,
-            defaults={'assigned_by': assigned_by, 'is_primary': False},
-        )
-        if created and assigned_by:
-            assignment.assigned_by = assigned_by
-            assignment.save(update_fields=['assigned_by'])
+    existing_ids = set(user.property_assignments.values_list('property_id', flat=True))
+    UserPropertyAccess.objects.bulk_create(
+        [
+            UserPropertyAccess(user=user, property_id=prop_id, assigned_by=assigned_by)
+            for prop_id in wanted_ids - existing_ids
+        ]
+    )
 
-    primary_assignment = user.property_assignments.order_by('-is_primary', 'created_at').first()
-    if primary_assignment and not user.property_assignments.filter(is_primary=True).exists():
-        primary_assignment.is_primary = True
-        primary_assignment.save(update_fields=['is_primary'])
+    if not user.property_assignments.filter(is_primary=True).exists():
+        first = user.property_assignments.order_by('created_at').first()
+        if first:
+            first.is_primary = True
+            first.save(update_fields=['is_primary'])
     return user
+
+
+def _sync_grants(user, related, model, field, wanted, allowed_ids, assigned_by):
+    """Make user's `model` grants match `wanted`, touching only grants the actor may manage (`allowed_ids`)."""
+    wanted_ids = {obj.id for obj in wanted}
+    current = getattr(user, related)
+    removable = current.exclude(**{f'{field}_id__in': wanted_ids})
+    if allowed_ids is not None:
+        removable = removable.filter(**{f'{field}_id__in': allowed_ids})
+    removable.delete()
+    existing = set(current.values_list(f'{field}_id', flat=True))
+    model.objects.bulk_create([model(user=user, assigned_by=assigned_by, **{f'{field}_id': i}) for i in wanted_ids - existing])
+
+
+@transaction.atomic
+def sync_user_organizations(user, organizations, assigned_by=None, allowed=None):
+    allowed_ids = None if allowed is None else list(allowed.values_list('id', flat=True))
+    _sync_grants(user, 'organization_assignments', UserOrganizationAccess, 'organization', organizations, allowed_ids, assigned_by)
+
+
+@transaction.atomic
+def sync_user_clusters(user, clusters, assigned_by=None, allowed=None):
+    allowed_ids = None if allowed is None else list(allowed.values_list('id', flat=True))
+    _sync_grants(user, 'cluster_assignments', UserClusterAccess, 'cluster', clusters, allowed_ids, assigned_by)
+
+
+def suggest_username(email: str, exclude_pk=None) -> str:
+    """
+    A free username from an e-mail address: 'muhammad.hamoud@gmail.com' -> 'muhammad.hamoud',
+    or 'muhammad.hamoud1', 'muhammad.hamoud2', ... when taken. Usernames are stored lower-case.
+    """
+    local = (email or '').split('@', 1)[0].strip().lower()
+    base = re.sub(r'[^a-z0-9._+-]', '', local).strip('.-_+')[:140] or 'user'
+    taken_qs = User.objects.filter(username__iregex=r'^' + re.escape(base) + r'[0-9]*$')
+    if exclude_pk:
+        taken_qs = taken_qs.exclude(pk=exclude_pk)
+    taken = {name.lower() for name in taken_qs.values_list('username', flat=True)}
+    if base not in taken:
+        return base
+    n = 1
+    while f'{base}{n}' in taken:
+        n += 1
+    return f'{base}{n}'

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{% block title %}{{ app_name }}{% endblock %}</title>
+{% comment %}
+  The portal's theme for e-mails (static/js/tailwind-cdn.js, static/css/components.css):
+    brand #1A237E (hover #111C4E), accent #FBBF24, brand-50 #EEF2FF, brand-200 #C7D2FE,
+    slate 50 #F8FAFC / 100 #F1F5F9 / 200 #E2E8F0 / 400 #94A3B8 / 500 #64748B / 600 #475569 / 700 #334155 / 900 #0F172A.
+  Light theme inline (many clients drop <style>); the dark theme below for the clients that follow the
+  reader's dark mode (Apple Mail, Outlook apps), as in the portal: slate-950 page, slate-900 card,
+  accent (amber) primary button with dark text.
+  Buttons are "bulletproof": colour and padding sit on the table cell, which every client keeps
+  (Outlook ignores padding on links).
+{% endcomment %}
+<style>
+  a { text-decoration: none; }
+  @media (max-width: 480px) {
+    .em-card { padding: 22px !important; }
+    .em-btn-cell { display: block !important; width: 100% !important; text-align: left !important; padding-bottom: 10px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .em-page { background-color: #020617 !important; }
+    .em-card { background-color: #0f172a !important; border-color: #1e293b !important; }
+    .em-bar { background-color: #111c4e !important; }
+    .em-h { color: #f1f5f9 !important; }
+    .em-text { color: #cbd5e1 !important; }
+    .em-muted { color: #94a3b8 !important; }
+    .em-box { border-color: #1e293b !important; }
+    .em-row { border-color: #1e293b !important; }
+    .em-val, .em-val a { color: #f1f5f9 !important; }
+    .em-chip { background-color: #1e293b !important; color: #e2e8f0 !important; }
+    .em-chip-brand { background-color: rgba(251,191,36,0.15) !important; color: #fbbf24 !important; }
+    .em-btn-primary { background-color: #fbbf24 !important; }
+    .em-btn-primary a { color: #020617 !important; }
+    .em-btn-secondary { background-color: #1e293b !important; border-color: #334155 !important; }
+    .em-btn-secondary a { color: #f1f5f9 !important; }
+    .em-link { color: #fbbf24 !important; }
+    .em-rule { border-color: #1e293b !important; }
+  }
+</style>
+</head>
+<body class="em-page" style="margin:0;padding:0;background-color:#f1f5f9;font-family:Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;-webkit-text-size-adjust:100%;">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">{% block preheader %}{% endblock %}</span>
+<table role="presentation" class="em-page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f5f9" style="background-color:#f1f5f9;">
+  <tr>
+    <td align="center" style="padding:32px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+
+        {# Brand bar, with the accent line underneath (as the portal's header) #}
+        <tr>
+          <td class="em-bar" bgcolor="#1a237e" style="background-color:#1a237e;border-radius:12px 12px 0 0;padding:20px 28px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="font-size:18px;font-weight:700;color:#ffffff;letter-spacing:0.2px;">{{ app_name }}</td>
+                <td align="right" style="font-size:12px;color:#c7d2fe;">{{ app_slogan }}</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr><td bgcolor="#fbbf24" style="background-color:#fbbf24;height:3px;line-height:3px;font-size:0;">&nbsp;</td></tr>
+
+        {# Card #}
+        <tr>
+          <td class="em-card" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;padding:28px;">
+            {% block content %}{% endblock %}
+          </td>
+        </tr>
+
+        <tr>
+          <td class="em-muted" align="center" style="padding:16px 8px;font-size:11px;line-height:16px;color:#94a3b8;">
+            &copy; {% now "Y" %} {{ app_name }}.{% block footer %}{% endblock %}
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

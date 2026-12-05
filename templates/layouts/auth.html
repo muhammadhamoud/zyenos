@@ -1,9 +1,33 @@
 {% extends 'base.html' %}
-
+{% comment %}
+Sign-in and account pages (login, signed out, password reset): the site's logo, name and subtitle on top, the page in
+the middle, the notices and copyright in the footer. All of it from Django admin > Site information (SITE), with defaults.
+{% endcomment %}
 {% block body %}
-<main class="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-white to-blue-50 px-4 py-12 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-  <div class="w-full max-w-6xl">
-    {% block content %}{% endblock %}
-  </div>
-</main>
+<div class="flex min-h-screen flex-col bg-gradient-to-br from-slate-100 via-white to-blue-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+  <header class="px-4 pt-6 sm:px-6"><div class="mx-auto flex max-w-6xl items-center justify-between gap-4">
+    <a href="{% url 'login' %}" class="flex min-w-0 items-center gap-3" aria-label="{{ APP_NAME }}">
+      <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[1.1rem] border border-slate-200/80 bg-white text-slate-900 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.35)] dark:border-slate-700/80 dark:bg-slate-900 dark:text-white">
+        {% if SITE.logo_url %}{% include 'partials/site_logo.html' with img_class='h-10 w-10 rounded-lg' %}{% else %}{% include 'partials/site_logo.html' with img_class='h-12 w-12' %}{% endif %}
+      </span>
+      <span class="min-w-0">
+        <span class="block truncate text-lg font-semibold text-slate-900 dark:text-white">{{ APP_NAME }}</span>
+        {% if APP_SLOGAN %}<span class="block truncate text-xs font-medium tracking-[0.08em] text-slate-500 dark:text-slate-400">{{ APP_SLOGAN }}</span>{% endif %}
+      </span>
+    </a>
+    {% if SITE.support_email %}
+      <a href="mailto:{{ SITE.support_email }}" class="hidden shrink-0 text-sm text-slate-500 hover:text-brand-700 sm:inline dark:text-slate-400 dark:hover:text-brand-accent">
+        <i class="fas fa-life-ring mr-1 text-xs" aria-hidden="true"></i> Need help?
+      </a>
+    {% endif %}
+  </div></header>
+
+  <main class="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
+    <div class="w-full max-w-6xl">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  {% include 'partials/auth_footer.html' %}
+</div>
 {% endblock %}

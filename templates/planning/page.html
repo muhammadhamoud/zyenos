@@ -1,0 +1,67 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{{ page_title }} · {{ APP_NAME }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block content %}
+{# Budget / Forecast page shell: scope + year, a dashboard band, then the setup sections (placeholders for now). #}
+<div class="db">
+    <div class="db-head">
+        <div class="db-head-text">
+            <p class="db-scope"><i class="{{ icon }}" aria-hidden="true"></i> {{ page_title }} · {{ scope_label|default:"No property" }}{% if scope_count > 1 %} <span class="db-muted">· {{ scope_count }} properties</span>{% endif %}</p>
+            <p class="db-sub">{{ intro }}</p>
+        </div>
+        <div class="db-periods">
+            <nav class="db-seg" aria-label="Year">
+                {% for y in years %}<a href="?year={{ y }}" class="{% if y == year %}is-active{% endif %}">{{ y }}</a>{% endfor %}
+            </nav>
+        </div>
+    </div>
+
+    <div class="dm-note"><i class="fas fa-info-circle" aria-hidden="true"></i> This page is being set up. The sections below show what will go where; each one is built and connected in turn.</div>
+
+    {# ---------------------------------------------------------------- dashboard #}
+    <section>
+        <div class="db-section-head">
+            <h2>Dashboard</h2>
+            <p>{{ page_title }} {{ year }} for {{ scope_label|default:"this scope" }}</p>
+        </div>
+        <div class="pl-kpis">
+            {% for k in dashboard %}
+                <div class="pl-kpi">
+                    <span>{{ k.label }}</span>
+                    <strong>–</strong>
+                    <em>{{ k.hint }}</em>
+                </div>
+            {% endfor %}
+        </div>
+        <div class="pl-chart">
+            <i class="fas fa-chart-area" aria-hidden="true"></i>
+            <span>Month-by-month chart: {{ page_title|lower }} against actual and last year</span>
+        </div>
+    </section>
+
+    {# ---------------------------------------------------------------- setup #}
+    <section>
+        <div class="db-section-head">
+            <h2>Setup</h2>
+            <p>Steps to prepare the {{ page_title|lower }}, in order</p>
+        </div>
+        <div class="pl-steps">
+            {% for s in sections %}
+                <article class="db-panel pl-step" id="{{ s.key }}">
+                    <header class="db-panel-head">
+                        <span class="db-icon tone-idle"><i class="{{ s.icon }}" aria-hidden="true"></i></span>
+                        <div>
+                            <h2><span class="pl-num">{{ forloop.counter }}</span> {{ s.title }}</h2>
+                            <p>{{ s.text }}</p>
+                        </div>
+                    </header>
+                    <ul class="pl-items">
+                        {% for item in s.items %}<li>{{ item }}</li>{% endfor %}
+                    </ul>
+                    <footer><span class="dm-chip tone-idle"><i class="fas fa-hourglass-half" aria-hidden="true"></i> Coming next</span></footer>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

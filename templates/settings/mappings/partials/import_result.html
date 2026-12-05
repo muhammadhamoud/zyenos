@@ -1,0 +1,25 @@
+{% load humanize %}
+{% if running %}<div hidden data-job-reload="{{ running|join:',' }}"></div>{% endif %}
+{% if result %}
+<div class="xl-result {% if result.ok %}is-ok{% else %}is-err{% endif %}" x-data="{ show: true }" x-show="show">
+    <div class="xl-result-head">
+        <i class="fas {% if result.ok %}fa-check-circle{% else %}fa-exclamation-triangle{% endif %}" aria-hidden="true"></i>
+        <span>
+        {% if not result.ok %}
+            {{ result.file }} was not {% if result.check_only %}checked clean{% else %}imported{% endif %}: {{ result.error_count|intcomma }} problem{{ result.error_count|pluralize }} to fix. Nothing was saved.
+        {% elif result.check_only %}
+            {{ result.file }} checked: {{ result.updated }} propert{{ result.updated|pluralize:"y,ies" }} would change, {{ result.unchanged }} unchanged. Nothing was saved; import it without <em>Only check</em> to save.
+        {% else %}
+            {{ result.file }} imported: {{ result.updated }} propert{{ result.updated|pluralize:"y,ies" }} changed, {{ result.unchanged }} unchanged.
+        {% endif %}
+        </span>
+        <button type="button" class="xl-result-x" @click="show = false" aria-label="Close"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </div>
+    {% if result.errors %}
+    <ol class="xl-result-list">{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ol>
+    {% if result.error_count > result.errors|length %}<p class="xl-result-more">… and {{ result.error_count|add:0|intcomma }} in all; fix these first.</p>{% endif %}
+    {% elif result.lines %}
+    <ul class="xl-result-list">{% for line in result.lines %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% endif %}
+</div>
+{% endif %}

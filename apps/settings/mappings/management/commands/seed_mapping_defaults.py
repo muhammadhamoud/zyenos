@@ -22,6 +22,7 @@ class Command(BaseCommand):
         "package",
         "room_type",
         "segment",
+        "source",
         "travel_agency",
     ]
 

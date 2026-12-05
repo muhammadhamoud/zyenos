@@ -1,53 +1,92 @@
+{% comment %}
+Working-scope switcher (header). Opens on click and stays open until the user picks a scope,
+clicks outside or presses Esc. Each choice is a submit button of the switch form.
+{% endcomment %}
 {% if available_properties %}
-    {% if available_properties|length > 1 %}
+    {% if available_properties|length > 1 or available_portfolios %}
         <div
-            x-data="{ showPropertyForm: false, closeTimer: null }"
-            @mouseenter="clearTimeout(closeTimer); showPropertyForm = true"
-            @mouseleave="closeTimer = setTimeout(() => showPropertyForm = false, 120)"
+            x-data="{ open: false, q: '' }"
+            @click.outside="open = false"
+            @keydown.escape.window="open = false"
             class="relative hidden md:block"
         >
             <button
                 type="button"
-                class="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-soft transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                title="Select property"
+                @click="open = !open; if (open) $nextTick(() => $refs.search && $refs.search.focus())"
+                :aria-expanded="open"
+                aria-haspopup="true"
+                class="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-soft transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                :class="open ? 'ring-2 ring-brand-200 dark:ring-brand-800' : ''"
+                title="Working scope"
             >
-                <i class="fas fa-building"></i>
+                {% if property_scope.kind == 'portfolio' %}<i class="fas fa-layer-group"></i>
+                {% elif property_scope.kind == 'cluster' %}<i class="fas fa-sitemap"></i>
+                {% elif property_scope.kind == 'all' %}<i class="fas fa-city"></i>
+                {% else %}<i class="fas fa-building"></i>{% endif %}
+                <span class="max-w-[160px] truncate">{{ property_scope.label|default:"Select property" }}</span>
+                {% if not property_scope.is_single %}
+                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{{ property_scope.properties|length }}</span>
+                {% endif %}
+                <i class="fas fa-chevron-down text-xs text-slate-400 transition" :class="open ? 'rotate-180' : ''"></i>
             </button>
 
             <div
-                x-show="showPropertyForm"
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 translate-y-2 scale-95"
-                x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-                x-transition:leave-end="opacity-0 translate-y-2 scale-95"
+                x-show="open"
+                x-transition:enter="transition ease-out duration-150"
+                x-transition:enter-start="opacity-0 translate-y-1"
+                x-transition:enter-end="opacity-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-100"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
                 x-cloak
-                class="absolute right-0 z-50 mt-3"
+                class="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900"
             >
-                <div class="rounded-2xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                    <form method="post" action="{% url 'properties:switch' %}">
-                        {% csrf_token %}
-                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                        <select
-                            name="property_id"
-                            onchange="this.form.submit()"
-                            class="min-w-[240px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                        >
-                            {% for property in available_properties %}
-                                <option value="{{ property.id }}" {% if current_property and property.id == current_property.id %}selected{% endif %}>
-                                    {{ property.name }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </form>
+                <form method="post" action="{% url 'properties:switch' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+
+                    {% if available_properties|length > 6 or not switcher_client_filter %}
+                        <div class="border-b border-slate-100 p-2 dark:border-slate-800">
+                            <input x-ref="search" x-model="q" type="search" name="q" placeholder="Find a property, cluster or portfolio…" autocomplete="off"
+                                   {% if not switcher_client_filter %}hx-get="{% url 'properties:switch-options' %}" hx-trigger="input changed delay:250ms, search"
+                                   hx-target="#switcher-options" hx-swap="innerHTML" hx-sync="this:replace"{% endif %}
+                                   @keydown.enter.prevent
+                                   class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                        </div>
+                    {% endif %}
+
+                    <div class="overflow-y-auto p-1.5" style="max-height: min(70vh, 32rem)">
+                        {% if available_properties|length > 1 %}
+                            <button type="submit" name="scope" value="all" x-show="!q"
+                                    class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 {% if property_scope.kind == 'all' %}bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300{% else %}text-slate-700 dark:text-slate-200{% endif %}">
+                                <i class="fas fa-city w-4 text-center text-xs text-slate-400"></i>
+                                <span class="flex-1">All properties</span>
+                                <span class="text-xs text-slate-400">{{ available_properties|length }}</span>
+                                {% if property_scope.kind == 'all' %}<i class="fas fa-check text-xs"></i>{% endif %}
+                            </button>
+                        {% endif %}
+
+                        <div id="switcher-options">
+                            {% include 'partials/nav_items/property_options.html' with client_filter=switcher_client_filter %}
+                        </div>
+
+
+                    </div>
+                </form>
+
+                <div class="flex gap-1 border-t border-slate-100 p-1.5 dark:border-slate-800">
+                    <a href="{% url 'properties:portfolio-list' %}" class="flex flex-1 items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+                        <i class="fas fa-layer-group"></i> Portfolios</a>
+                    <a href="{% url 'properties:profile-list' %}" class="flex flex-1 items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+                        <i class="fas fa-id-card"></i> Property profiles</a>
                 </div>
+
             </div>
         </div>
     {% else %}
         <div class="relative hidden md:block">
             <div
-                class="inline-flex h-11 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-soft dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                class="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-soft dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 title="{{ available_properties.0.name }}"
             >
                 <i class="fas fa-building text-sm"></i>

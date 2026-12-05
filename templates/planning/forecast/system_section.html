@@ -1,0 +1,56 @@
+{% load humanize %}
+{# Forecast home: the system (machine-learning) forecast of the scope's properties. Included by planning/budget/home.html when plan.is_forecast. #}
+<section id="system">
+    <div class="db-section-head">
+        <h2>System forecast</h2>
+        <p>Machine learning (LightGBM) and pickup, from the reservations on the books, last year, the special days and the special events: 365 days ahead, by segment</p>
+    </div>
+    <div class="db-panel pl-table-wrap">
+        {% if system_rows %}
+        <table class="pl-table">
+            <thead><tr><th>Property</th><th>As of</th><th>Next 30 days: on the books</th><th>Forecast</th><th>Next 90 days: on the books</th><th>Forecast</th><th>Room revenue, 90 days</th><th>Method</th><th></th></tr></thead>
+            <tbody>
+            {% for r in system_rows %}
+                <tr>
+                    <td><a href="{% url 'forecast:system' %}?property={{ r.property.pk }}" class="pl-link">{{ r.property.resort }}</a> <span class="db-muted">{{ r.property.name }}</span></td>
+                    {% if r.run %}
+                    <td>{{ r.run.as_of|date:"j M Y" }}{% if r.stale %} <span class="dm-chip tone-warn" title="Newer data was loaded after this forecast: run it again">newer data</span>{% endif %}</td>
+                    <td>{{ r.d30.otb_occupancy|floatformat:1 }}%</td>
+                    <td><strong>{{ r.d30.occupancy|floatformat:1 }}%</strong> <span class="db-muted">{{ r.d30.nights|floatformat:0|intcomma }} RN</span></td>
+                    <td>{{ r.d90.otb_occupancy|floatformat:1 }}%</td>
+                    <td><strong>{{ r.d90.occupancy|floatformat:1 }}%</strong> <span class="db-muted">{{ r.d90.nights|floatformat:0|intcomma }} RN</span></td>
+                    <td>{{ r.d90.revenue|floatformat:0|intcomma }} <span class="db-muted">{{ r.run.currency }}</span></td>
+                    <td class="db-small">{% for b, m in r.run.methods.items %}<span title="Days {{ b }}: {{ m }}">{% if m == 'ml' %}ML{% elif m == 'pickup' %}Pickup{% elif m == 'pickup_mult' %}Pickup ×{% else %}LY{% endif %}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</td>
+                    <td><a href="{% url 'forecast:system' %}?property={{ r.property.pk }}" class="pl-link">Open <i class="fas fa-chevron-right" aria-hidden="true"></i></a></td>
+                    {% else %}
+                    <td colspan="7" class="db-muted">No system forecast yet{% if can_run %}: use Run below{% endif %}.</td>
+                    <td></td>
+                    {% endif %}
+                </tr>
+                {% if r.suspect %}
+                <tr><td colspan="9" class="db-small" style="text-align:left;white-space:normal;color:#b45309">
+                    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+                    {{ r.property.resort }}: {{ r.suspect|join:", " }} {{ r.suspect|length|pluralize:"is,are" }} far below the usual level. If that was a closure or a market disruption, add it under
+                    <a class="pl-link" href="{% url 'settings_mappings:domain-list' domain='special-days' %}">Special days › Disruptions</a> so the forecast does not learn from it, then run again.
+                </td></tr>
+                {% endif %}
+            {% endfor %}
+            </tbody>
+        </table>
+        {% if system_without %}<p class="db-small db-muted">{{ system_without|intcomma }} other propert{{ system_without|pluralize:"y,ies" }} in the scope {{ system_without|pluralize:"has,have" }} no reservations loaded yet.</p>{% endif %}
+        {% else %}<p class="db-empty">{% if system_without %}None of the {{ system_without|intcomma }} properties in the scope has reservations loaded yet.{% else %}Choose properties with a PMS resort code in the switcher.{% endif %}</p>{% endif %}
+        <div class="pl-form" style="justify-content:space-between">
+            <span class="db-small db-muted">Runs after each daily load for the properties just loaded (<code>forecast_system --changed</code>). Calendars it uses:
+                <a class="pl-link" href="{% url 'settings_mappings:domain-list' domain='special-days' %}">Special days</a> ·
+                <a class="pl-link" href="{% url 'settings_mappings:domain-list' domain='special-events' %}">Special events</a> ·
+                <a class="pl-link" href="{% url 'settings_mappings:calendar' %}"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Calendar</a>.</span>
+            {% if can_run %}
+            <form method="post" action="{% url 'forecast:system-run' %}" class="pl-inline">{% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="btn btn-secondary btn-sm"{% if system_job %} disabled title="Running"{% endif %}><i class="fas fa-play" aria-hidden="true"></i> Run system forecast{% if system_rows|length > 1 %} ({{ system_rows|length }} properties){% endif %}</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</section>
+

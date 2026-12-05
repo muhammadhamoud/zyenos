@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
+
+from apps.core.common.access import get_accessible_properties
 
 from apps.core.security.services import log_security_event
 from apps.powerbi.embedded.models import PowerBIReport
@@ -35,8 +37,13 @@ class PowerBIEmbedService:
             settings.POWERBI_CLIENT_SECRET,
         ])
 
+    AAD_TOKEN_CACHE_KEY = 'powerbi:aad-token'
+
     @classmethod
     def acquire_aad_token(cls) -> str:
+        cached = cache.get(cls.AAD_TOKEN_CACHE_KEY)
+        if cached:
+            return cached
         if not cls.is_configured():
             raise PowerBIServiceError('Power BI environment variables are not configured.')
         token_endpoint = cls.token_endpoint_template.format(
@@ -55,10 +62,34 @@ class PowerBIEmbedService:
         )
         response.raise_for_status()
         payload = response.json()
+        # Keep a safety margin so a cached token never expires mid-request.
+        cache.set(cls.AAD_TOKEN_CACHE_KEY, payload['access_token'], max(int(payload.get('expires_in', 3600)) - 300, 60))
         return payload['access_token']
 
     @classmethod
-    def generate_embed_token(cls, report: PowerBIReport, aad_token: str) -> dict:
+    def effective_identity(cls, report: PowerBIReport, user) -> list[dict]:
+        """
+        Row-level security: pass the user's resort codes so the dataset's RLS role can filter
+        (DAX: PATHCONTAINS(CUSTOMDATA(), [resort]) after SUBSTITUTE(CUSTOMDATA(), ",", "|")).
+        Without POWERBI_RLS_ROLE every viewer sees all properties in the dataset.
+        """
+        role = settings.POWERBI_RLS_ROLE
+        if not role or not report.dataset_id or user is None:
+            return []
+        resorts = sorted(get_accessible_properties(user).values_list('resort', flat=True))
+        return [{
+            'username': user.email,
+            'roles': [role],
+            'datasets': [report.dataset_id],
+            'customData': ','.join(resorts),
+        }]
+
+    @classmethod
+    def generate_embed_token(cls, report: PowerBIReport, aad_token: str, user=None) -> dict:
+        body = {'accessLevel': 'View'}
+        identities = cls.effective_identity(report, user)
+        if identities:
+            body['identities'] = identities
         url = f"{settings.POWERBI_API_BASE_URL}/groups/{report.workspace_id}/reports/{report.powerbi_report_id}/GenerateToken"
         response = requests.post(
             url,
@@ -66,7 +97,7 @@ class PowerBIEmbedService:
                 'Authorization': f'Bearer {aad_token}',
                 'Content-Type': 'application/json',
             },
-            json={'accessLevel': 'View'},
+            json=body,
             timeout=20,
         )
         response.raise_for_status()
@@ -76,7 +107,7 @@ class PowerBIEmbedService:
     def build_embed_config(cls, report: PowerBIReport, *, user=None, property_obj=None) -> EmbedConfig:
         try:
             aad_token = cls.acquire_aad_token()
-            token_payload = cls.generate_embed_token(report, aad_token)
+            token_payload = cls.generate_embed_token(report, aad_token, user=user)
             return EmbedConfig(
                 type='report',
                 token_type='Embed',
@@ -95,4 +126,4 @@ class PowerBIEmbedService:
                 object_repr=report.name,
                 details={'error': str(exc)},
             )
-            raise PowerBIServiceError(str(exc)) from exc
+            raise PowerBIServiceError('Could not generate the report token. The error was logged.') from exc

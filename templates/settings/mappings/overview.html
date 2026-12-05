@@ -1,156 +1,128 @@
 {% extends 'layouts/dashboard.html' %}
-{% load number_format %}
+{% load number_format mapping_extras %}
 {% block title %}Mappings · {{ APP_NAME }}{% endblock %}
 {% block navbar %}
-    {% include 'partials/navbar.html' with page_title="Mappings Overview" page_subtitle="Review classification coverage, unmapped source codes, and recently updated mapping records." %}
+    {% include 'partials/navbar.html' with page_title="Mappings" page_subtitle="Map each property's PMS codes to your standard codes." %}
 {% endblock %}
 {% block content %}
-<div class="space-y-6">
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-lg dark:border-slate-800 dark:bg-slate-900">
-            <p class="text-sm text-slate-500">Total Domains</p>
-            <p class="mt-2 text-2xl font-semibold">{{ total_domains }}</p>
+<div class="space-y-4">
+
+    {# ---- Background jobs show in the progress card (corner); the last import's result here ---- #}
+    {% mapping_import_result %}
+
+    {# ---- Scope bar ---------------------------------------------------- #}
+    <div class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-soft md:flex-row md:items-center md:justify-between dark:border-slate-800 dark:bg-slate-900">
+        <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Working on</p>
+            <p class="mt-1 text-lg font-semibold">
+                {{ scope.label }}
+                <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium dark:bg-slate-800">{{ scope.properties|length }} propert{{ scope.properties|length|pluralize:"y,ies" }}</span>
+            </p>
+            <p class="mt-1 text-sm text-slate-500">Switch scope at the top · <a class="link" href="{% url 'properties:portfolio-list' %}">Portfolios</a> · <a class="link" href="{% url 'properties:profile-list' %}">Profiles</a></p>
         </div>
-        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-lg dark:border-slate-800 dark:bg-slate-900">
-            <p class="text-sm text-slate-500">Mapped Codes</p>
-            <p class="mt-2 text-2xl font-semibold">{{ total_mapped }}</p>
-        </div>
-        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-lg dark:border-slate-800 dark:bg-slate-900">
-            <p class="text-sm text-slate-500">Unmapped Codes</p>
-            <p class="mt-2 text-2xl font-semibold">{{ total_unmapped }}</p>
-        </div>
-        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-lg dark:border-slate-800 dark:bg-slate-900">
-            <p class="text-sm text-slate-500">Inactive Mappings</p>
-            <p class="mt-2 text-2xl font-semibold">{{ total_inactive }}</p>
-        </div>
-    </div>
-    <div class="grid gap-6 xl:grid-cols-3">
-{% if has_multiple_properties %}
-<div class="group relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-soft ring-1 ring-transparent transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl dark:border-slate-800 dark:bg-slate-900 hover:border-blue-500 hover:ring-blue-500/10">
-    <div class="absolute inset-x-0 top-0 h-1 bg-blue-500 transition-all duration-300 group-hover:h-1.5"></div>
-
-    <a href="{% url 'settings_mappings:mapping_bulk_copy' %}" class="block p-5">
-        <div class="flex items-start justify-between gap-4">
-            <div class="flex items-start gap-3">
-                <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-500 text-2xl text-white shadow-soft transition-all duration-300 group-hover:scale-110 dark:bg-blue-500 dark:text-white">
-                    <i class="fas fa-copy"></i>
-                </div>
-
-                <div>
-                    <h2 class="text-lg font-semibold text-slate-900 transition-colors duration-300 group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">
-                        Bulk Property Mapping | Copy
-                    </h2>
-
-                    <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
-                        Copy mappings between multiple properties from one place.
-                    </p>
-                </div>
-            </div>
-
-
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition-all duration-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-300 dark:group-hover:bg-blue-500/10 dark:group-hover:text-blue-400 dark:group-hover:border-blue-700">
-                <svg class="h-5 w-5 transition-transform duration-300 group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-                </svg>
-            </div>
-
-        </div>
-    </a>
-
-    <div class="border-t border-slate-200 px-5 py-4 dark:border-slate-800">
-        <div class="flex justify-end">
-            <a href="{% url 'settings_mappings:mapping_bulk_copy' %}"
-               class="inline-flex items-center gap-2 rounded-xl bg-blue-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-600 dark:bg-blue-400 dark:text-slate-950 dark:hover:bg-blue-300">
-                Open Tool
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-                </svg>
+        <div class="flex flex-wrap items-center gap-2 md:flex-nowrap" style="flex-shrink: 0">
+            <a href="{% url 'settings_mappings:audit' %}" class="btn btn-secondary">
+                <i class="fas fa-clipboard-check text-xs"></i> Mapping audit
             </a>
+            {% mapping_excel_tools %}
+        {% if can_sync %}
+            <a href="{% url 'settings_mappings:standard' %}" class="btn btn-secondary" title="Copy the standard groups, categories and standard codes to properties and map their codes like the others">
+                <i class="fas fa-clone text-xs"></i> Standard mappings
+            </a>
+            <form method="post" action="{% url 'settings_mappings:opera-sync' %}" class="m-0 flex items-center">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="btn btn-primary" title="Pulls new codes for the {{ scope.properties|length }} propert{{ scope.properties|length|pluralize:'y,ies' }} in your working scope ({{ scope.label }}) only">
+                    <i class="fas fa-sync-alt"></i> Sync codes from Database
+                </button>
+            </form>
+        {% endif %}
         </div>
     </div>
-</div>
-{% endif %}
+
+    {# ---- KPIs ---------------------------------------------------------- #}
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+            <p class="text-sm text-slate-500">Mapped codes</p>
+            <p class="mt-2 text-2xl font-semibold">{{ total_mapped|compact_number }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+            <p class="text-sm text-slate-500">Unmapped codes</p>
+            <p class="mt-2 text-2xl font-semibold {% if total_unmapped %}text-amber-600 dark:text-amber-400{% endif %}">{{ total_unmapped|compact_number }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+            <p class="text-sm text-slate-500">New from PMS, needs review</p>
+            <p class="mt-2 text-2xl font-semibold">{{ total_review|compact_number }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+            <p class="text-sm text-slate-500">Inactive</p>
+            <p class="mt-2 text-2xl font-semibold">{{ total_inactive|compact_number }}</p>
+        </div>
+    </div>
+
+    {# ---- Domains ------------------------------------------------------- #}
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {% for domain in domains %}
-            {% load static %}
-            <div class="group relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-soft ring-1 ring-transparent transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl dark:border-slate-800 dark:bg-slate-900 {{ domain.card_border_class }} {{ domain.card_ring_class }}">
-                <div class="absolute inset-x-0 top-0 h-1 {{ domain.top_bar_class }} transition-all duration-300 group-hover:h-1.5"></div>
-                {% if domain.slug == 'day-of-week' %}
-                    {% url 'settings_mappings:domain-list' domain=domain.slug as detail_or_category_url %}
-                {% else %}
-                    {% url 'settings_mappings:detail-list' domain=domain.slug as detail_or_category_url %}
-                {% endif %}
-                <a href="{{ detail_or_category_url }}" class="block p-5">
-                    {% if domain.image %}
-                        <div class="mb-4 overflow-hidden rounded-2xl">
-                            <img src="{% static domain.image %}"
-                                alt="{{ domain.label }}"
-                                class="h-40 w-full object-cover transition-transform duration-300 group-hover:scale-105">
+            {% url domain.list_url_name domain=domain.slug as list_url %}
+            <div class="group relative flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-soft ring-1 ring-transparent transition hover:shadow-xl dark:border-slate-800 dark:bg-slate-900 {{ domain.card_border_class }} {{ domain.card_ring_class }}">
+                <div class="absolute inset-x-0 top-0 h-1 {{ domain.top_bar_class }}"></div>
+                <a href="{{ list_url }}" class="flex flex-1 flex-col p-4">
+                    <div class="flex items-start gap-3">
+                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl {{ domain.icon_bg_class }} {{ domain.icon_text_class }}">
+                            <i class="{{ domain.icon }}"></i>
                         </div>
-                    {% endif %}
-
-                    <div class="flex items-start justify-between gap-4">
-                        <div class="flex items-start gap-3">
-                            {% if domain.icon %}
-                                <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl shadow-soft transition-all duration-300 group-hover:scale-110 {{ domain.icon_bg_class }} {{ domain.icon_text_class }}">
-                                    <i class="{{ domain.icon }}"></i>
-                                </div>
-                            {% endif %}
-
-                            <div>
-                                <h2 class="text-lg font-semibold text-slate-900 transition-colors duration-300 dark:text-slate-100 {{ domain.title_hover_class }}">
-                                    {{ domain.label }}
-                                </h2>
-
-                                {% if domain.description %}
-                                    <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
-                                        {{ domain.description }}
-                                    </p>
-                                {% endif %}
-                            </div>
+                        <div class="min-w-0">
+                            <h2 class="text-lg font-semibold {{ domain.title_hover_class }}">{{ domain.label }}</h2>
+                            <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">{{ domain.description }}</p>
                         </div>
-
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition-all duration-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 {{ domain.arrow_hover_class }}">
-                            <svg class="h-5 w-5 transition-transform duration-300 group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-                            </svg>
+                    </div>
+                    {# source and sync first, then the progress: pushed to the bottom so the bars line up across a row #}
+                    <div class="mt-auto pt-4">
+                        <p class="text-xs text-slate-500">
+                            <i class="fas fa-database mr-1"></i>{{ domain.source_label|cut:"PMS "|capfirst }}
+                            {% if domain.last_synced %} · synced {{ domain.last_synced|timesince }} ago{% endif %}
+                        </p>
+                        <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+                            <span>{{ domain.mapped|compact_number }} of {{ domain.total|compact_number }} mapped</span>
+                            <span class="font-semibold">{% if domain.pct is not None %}{{ domain.pct }}%{% else %}—{% endif %}</span>
+                        </div>
+                        <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                            <div class="h-full {{ domain.top_bar_class }}" style="width: {{ domain.pct|default:0 }}%"></div>
                         </div>
                     </div>
                 </a>
-
-                <div class="border-t border-slate-200 px-5 py-4 dark:border-slate-800">
-                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div class="flex flex-wrap gap-2 text-xs">
-                            <span class="rounded-full bg-slate-100 px-2 py-1 dark:bg-slate-800">
-                                Total {{ domain.total|compact_number }}
-                            </span>
-                            <span class="rounded-full bg-amber-50 px-2 py-1 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                                Unmapped {{ domain.unmapped|compact_number }}
-                            </span>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2">
-                            <a href="{% url 'settings_mappings:domain-hierarchy-tree' domain=domain.slug %}"
-                            class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-brand-600 transition hover:bg-blue-50 hover:text-blue-700 dark:text-brand-400 dark:hover:bg-brand-500/10 dark:hover:text-brand-300">
-                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h10M7 12h6m-6 5h10M5 7v.01M5 12v.01M5 17v.01"/>
-                                </svg>
-                                Hierarchy
-                            </a>
-                            <!-- <a href="{% url 'settings_mappings:domain-hierarchy-tree' domain=domain.slug %}" class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-blue-600 transition hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"> <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"> <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h10M7 12h6m-6 5h10M5 7v.01M5 12v.01M5 17v.01"/> </svg> Hierarchy </a> -->
-                            
-                            <a href="{{ detail_or_category_url }}"
-                            class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-white transition {{ domain.button_class }} {{ domain.button_hover_class }}">
-                                Mapping
-                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-                                </svg>
-                            </a>
-                        </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-3 dark:border-slate-800">
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        {% if domain.unmapped %}
+                            <a href="{{ list_url }}?unmapped=on" class="rounded-full bg-amber-50 px-2 py-1 font-medium text-amber-700 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-300">{{ domain.unmapped|compact_number }} unmapped</a>
+                        {% endif %}
+                        {% if domain.review %}
+                            <a href="{{ list_url }}?review_required=yes" class="rounded-full bg-sky-50 px-2 py-1 font-medium text-sky-700 hover:bg-sky-100 dark:bg-sky-950 dark:text-sky-300">{{ domain.review|compact_number }} to review</a>
+                        {% endif %}
+                    </div>
+                    <div class="flex items-center gap-1">
+                        {% if can_sync and domain.syncable %}
+                            <form method="post" action="{% url 'settings_mappings:opera-sync' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="domain" value="{{ domain.slug }}">
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button type="submit" title="Sync {{ domain.label }} codes from the database for {{ scope.label }}" class="btn btn-ghost btn-sm btn-icon"><i class="fas fa-sync-alt"></i></button>
+                            </form>
+                        {% endif %}
+                        <a href="{% url 'settings_mappings:domain-hierarchy-tree' domain=domain.slug %}" class="btn btn-ghost btn-sm">Hierarchy</a>
+                        <a href="{{ list_url }}" class="btn btn-primary btn-sm">Map codes</a>
                     </div>
                 </div>
             </div>
         {% endfor %}
+
+        {% if has_multiple_properties and can_manage_mappings %}
+            <a href="{% url 'settings_mappings:mapping_bulk_copy' %}" class="flex flex-col justify-center rounded-xl border border-dashed border-slate-300 p-4 text-center transition hover:border-blue-400 hover:bg-blue-50/40 dark:border-slate-700 dark:hover:bg-blue-500/5">
+                <i class="fas fa-copy text-2xl text-blue-500"></i>
+                <span class="mt-2 font-semibold">Copy mappings between properties</span>
+                <span class="mt-1 text-sm text-slate-500">Reuse one property's standard codes and mappings for another.</span>
+            </a>
+        {% endif %}
     </div>
 </div>
 {% endblock %}
-

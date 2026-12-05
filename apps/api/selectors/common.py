@@ -8,7 +8,9 @@ def active(qs: QuerySet) -> QuerySet:
 def for_user_properties(qs: QuerySet, user, property_field='property') -> QuerySet:
     if not user.is_authenticated:
         return qs.none()
-    if user.is_staff or user.is_superuser:
+    if user.is_superuser:
         return qs
-    property_ids = user.property_assignments.filter(is_active=True).values_list('property_id', flat=True)
+    from apps.core.common.access import get_user_property_ids
+
+    property_ids = get_user_property_ids(user)  # organization, cluster and property grants
     return qs.filter(**{f'{property_field}_id__in': property_ids})

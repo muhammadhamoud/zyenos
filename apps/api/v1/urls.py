@@ -39,6 +39,6 @@ urlpatterns = [
     path('search/', SearchAPIView.as_view(), name='api-search'),
     path('settings/', SettingsAPIView.as_view(), name='api-settings'),
     path('schema/', SpectacularAPIView.as_view(), name='schema'),
-    path('docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
-    path('redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+    path('docs/', SpectacularSwaggerView.as_view(url_name='api-v1:schema'), name='swagger-ui'),
+    path('redoc/', SpectacularRedocView.as_view(url_name='api-v1:schema'), name='redoc'),
 ]

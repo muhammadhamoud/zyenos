@@ -1,33 +1,33 @@
 {% extends 'layouts/dashboard.html' %}
 {% block title %}{{ managed_user.name_or_email }} · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title=managed_user.name_or_email page_subtitle=managed_user.email %}
+{% endblock %}
 {% block content %}
-<div class="grid gap-6 lg:grid-cols-3">
-  <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft lg:col-span-1 dark:border-slate-800 dark:bg-slate-900">
-    <h1 class="text-2xl font-semibold">{{ managed_user.name_or_email }}</h1>
-    <p class="mt-1 text-slate-500 dark:text-slate-400">{{ managed_user.email }}</p>
-    <div class="mt-6 space-y-3 text-sm">
-      <div><span class="font-medium">Role:</span> {{ managed_user.primary_role }}</div>
-      <div><span class="font-medium">Username:</span> {{ managed_user.username }}</div>
-      <div><span class="font-medium">Phone:</span> {{ managed_user.phone_number|default:'—' }}</div>
-      <div><span class="font-medium">Title:</span> {{ managed_user.job_title|default:'—' }}</div>
+<div class="grid gap-4 lg:grid-cols-3">
+    <div class="card lg:col-span-1">
+        <div class="card-header">
+            <h2 class="section-title">Account</h2>
+            {% if managed_user.is_active %}<span class="badge badge-success">Active</span>{% else %}<span class="badge badge-danger">Inactive</span>{% endif %}
+        </div>
+        <dl class="card-body grid grid-cols-3 gap-x-3 gap-y-2 text-sm">
+            <dt class="text-slate-500">Role</dt><dd class="col-span-2 font-medium">{{ managed_user.primary_role }}</dd>
+            <dt class="text-slate-500">Username</dt><dd class="col-span-2">{{ managed_user.username }}</dd>
+            <dt class="text-slate-500">Phone</dt><dd class="col-span-2">{{ managed_user.phone_number|default:'—' }}</dd>
+            <dt class="text-slate-500">Title</dt><dd class="col-span-2">{{ managed_user.job_title|default:'—' }}</dd>
+            <dt class="text-slate-500">Joined</dt><dd class="col-span-2">{{ managed_user.date_joined|date:"d M Y" }}</dd>
+            <dt class="text-slate-500">Last sign-in</dt><dd class="col-span-2">{{ managed_user.last_login|date:"d M Y H:i"|default:'Never' }}</dd>
+        </dl>
+        <div class="flex gap-2 border-t border-slate-200 p-3 dark:border-slate-800">
+            <a href="{% url 'users:update' pk=managed_user.pk %}" class="btn btn-primary btn-sm"><i class="fas fa-pen text-xs"></i>Edit</a>
+            <form method="post" action="{% url 'users:toggle-active' pk=managed_user.pk %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">{% if managed_user.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>
+        </div>
     </div>
-    <div class="mt-6 flex flex-wrap gap-3">
-      <a href="{% url 'users:update' pk=managed_user.pk %}" class="rounded-2xl bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700">Edit User</a>
-      <form method="post" action="{% url 'users:toggle-active' pk=managed_user.pk %}">{% csrf_token %}<button class="rounded-2xl border border-slate-300 px-4 py-3">{% if managed_user.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>
+    <div class="card lg:col-span-2">
+        <div class="card-header"><h2 class="section-title">Access</h2><span class="text-xs text-slate-500">{{ accessible_count }} propert{{ accessible_count|pluralize:"y,ies" }}</span></div>
+        <div class="card-body">
+            {% include 'users/partials/access_badges.html' %}
+        </div>
     </div>
-  </div>
-  <div class="lg:col-span-2 space-y-6">
-    <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-      <h2 class="text-lg font-semibold">Assigned Properties</h2>
-      <div class="mt-4 flex flex-wrap gap-2">{% for assignment in managed_user.property_assignments.all %}<span class="rounded-full bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800">{{ assignment.property.name }}</span>{% empty %}<span class="text-sm text-slate-500">No properties assigned.</span>{% endfor %}</div>
-    </div>
-    <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-      <h2 class="text-lg font-semibold">Account Metadata</h2>
-      <dl class="mt-4 grid gap-4 md:grid-cols-2 text-sm">
-        <div><dt class="text-slate-500">Joined</dt><dd>{{ managed_user.date_joined }}</dd></div>
-        <div><dt class="text-slate-500">Last login</dt><dd>{{ managed_user.last_login|default:'Never' }}</dd></div>
-      </dl>
-    </div>
-  </div>
 </div>
 {% endblock %}

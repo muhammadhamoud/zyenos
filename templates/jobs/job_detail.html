@@ -1,0 +1,26 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{{ job.title }} · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title=job.title page_subtitle="Background job" %}
+{% endblock %}
+{% block content %}
+<div class="space-y-4">
+    {% include 'jobs/partials/job_card.html' %}
+    {% if job.result.notes or job.result.failed %}
+        <div class="card p-4 text-sm">
+            {% if job.result.failed %}
+                <p class="font-semibold text-rose-600">Failed properties ({{ job.result.failed_count }})</p>
+                <ul class="mt-1 list-disc pl-5 text-slate-600 dark:text-slate-300">{% for line in job.result.failed %}<li>{{ line }}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if job.result.notes %}
+                <p class="mt-3 font-semibold">Notes</p>
+                <ul class="mt-1 list-disc pl-5 text-slate-600 dark:text-slate-300">{% for line in job.result.notes %}<li>{{ line }}</li>{% endfor %}</ul>
+            {% endif %}
+        </div>
+    {% endif %}
+    <div class="flex gap-2">
+        {% if job.link_url %}<a href="{{ job.link_url }}" class="btn btn-primary">Open</a>{% endif %}
+        <a href="{% url 'jobs:list' %}" class="btn btn-secondary">All jobs</a>
+    </div>
+</div>
+{% endblock %}

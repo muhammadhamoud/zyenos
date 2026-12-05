@@ -26,18 +26,19 @@
 {% endif %}
 {% url 'settings_mappings:domain-hierarchy-tree' domain=domain.key as hierarchy_url %}
 
-<div class="space-y-6">
-    <section class="rounded-3xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+<div class="space-y-4">
+    {% mapping_import_result %}
+    <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div class="min-w-0 flex-1">
                 <nav>
-                    <div class="flex flex-wrap items-center gap-6 font-semibold">
+                    <div class="flex flex-wrap items-center gap-4 font-semibold">
                         {% if domain.has_group %}
                             <a
                                 href="{% append_query group_list_url persistent_query %}"
                                 class="relative pb-3 text-sm font-medium transition {% if current_level == 'group' %}text-blue-600 dark:text-blue-400{% else %}text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white{% endif %}"
                             >
-                                Groups
+                                {{ domain.group_label_plural }}
                                 {% if current_level == 'group' %}
                                     <span class="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
                                 {% endif %}
@@ -87,7 +88,7 @@
                 <button
                     type="button"
                     id="open-filter-dialog"
-                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                    class="btn btn-secondary"
                 >
                     <i class="fas fa-sliders-h text-xs" aria-hidden="true"></i>
                     <span>Filters</span>
@@ -95,7 +96,7 @@
 
                 <a
                     href="{{ request.path }}"
-                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    class="btn btn-secondary"
                 >
                     <i class="fas fa-sync text-xs" aria-hidden="true"></i>
                     <span>Reset</span>
@@ -103,15 +104,23 @@
 
                 <a
                     href="?{% if current_query %}{{ current_query }}&{% endif %}export=csv"
-                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                    class="btn btn-secondary"
+                    title="This list as CSV (the rows shown, with the filters)"
                 >
-                    <i class="fas fa-download text-xs" aria-hidden="true"></i>
-                    <span>Export</span>
+                    <i class="fas fa-file-csv text-xs" aria-hidden="true"></i>
+                    <span>CSV</span>
                 </a>
+                {% mapping_excel_tools domain.key %}
+                {% if domain.key == 'special-days' or domain.key == 'special-events' %}
+                    <a href="{% url 'settings_mappings:calendar' %}?show={% if domain.key == 'special-days' %}days{% else %}events{% endif %}" class="btn btn-secondary">
+                        <i class="fas fa-calendar-alt text-xs" aria-hidden="true"></i>
+                        <span>Calendar</span>
+                    </a>
+                {% endif %}
                 {% if can_manage %}
                     <a
                         href="{% append_query hierarchy_url persistent_query %}"
-                        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                        class="btn btn-secondary"
                     >
                         <i class="fas fa-sitemap text-xs" aria-hidden="true"></i>
                         <span>Hierarchy</span>
@@ -119,7 +128,7 @@
                     {% if current_level == 'detail' %}
                         <a
                             href="{% append_query detail_create_url persistent_query %}"
-                            class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-600 px-3.5 py-2 text-sm font-medium text-white transition hover:border-blue-300 hover:bg-blue-700 dark:border-blue-500/30 dark:bg-blue-500 dark:text-white dark:hover:bg-blue-400"
+                            class="btn btn-primary"
                         >
                             <i class="fas fa-plus text-xs" aria-hidden="true"></i>
                             <span>Create Detail</span>
@@ -127,15 +136,15 @@
                     {% elif current_level == 'group' and domain.has_group %}
                         <a
                             href="{% append_query group_create_url persistent_query %}"
-                            class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-600 px-3.5 py-2 text-sm font-medium text-white transition hover:border-blue-300 hover:bg-blue-700 dark:border-blue-500/30 dark:bg-blue-500 dark:text-white dark:hover:bg-blue-400"
+                            class="btn btn-primary"
                         >
                             <i class="fas fa-plus text-xs" aria-hidden="true"></i>
-                            <span>Create Group</span>
+                            <span>Create {{ domain.group_label }}</span>
                         </a>
                     {% elif current_level == 'category' and domain.has_category %}
                         <a
                             href="{% append_query category_create_url persistent_query %}"
-                            class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-600 px-3.5 py-2 text-sm font-medium text-white transition hover:border-blue-300 hover:bg-blue-700 dark:border-blue-500/30 dark:bg-blue-500 dark:text-white dark:hover:bg-blue-400"
+                            class="btn btn-primary"
                         >
                             <i class="fas fa-plus text-xs" aria-hidden="true"></i>
                             <span>Create Category</span>
@@ -143,7 +152,7 @@
                     {% else %}
                         <a
                             href="{% append_query domain_create_url persistent_query %}"
-                            class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-600 px-3.5 py-2 text-sm font-medium text-white transition hover:border-blue-300 hover:bg-blue-700 dark:border-blue-500/30 dark:bg-blue-500 dark:text-white dark:hover:bg-blue-400"
+                            class="btn btn-primary"
                         >
                             <i class="fas fa-plus text-xs" aria-hidden="true"></i>
                             <span>Create {{ domain.label }}</span>
@@ -154,22 +163,9 @@
         </div>
     </section>
 
-    <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900">
-        <div class="border-b border-slate-200 px-4 py-4 dark:border-slate-800 sm:px-6">
-            <div class="flex items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">
-                        {{ page_title }}
-                    </h2>
-                    <p class="text-sm text-slate-500 dark:text-slate-400">
-                        Review and manage the records listed below.
-                    </p>
-                </div>
-            </div>
-        </div>
-
+    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900">
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+            <table class="data-table min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
 
 <thead class="bg-slate-50 dark:bg-slate-800">
     <tr>
@@ -178,12 +174,15 @@
             <th class="w-[20%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Property</th>
             <th class="w-[8%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Code</th>
             <th class="w-[25%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-            {% if domain.has_category %}
-                <th class="w-[20%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Category</th>
-            {% elif domain.key == 'rate-codes' %}
-                <th class="w-[20%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Origin</th>
+            {% if domain.key == 'rate-codes' %}
+                <th class="w-[22%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300" title="PMS market code (rate_header.market_code) and the standard segment it maps to">Market segment</th>
+                <th class="w-[18%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300" title="PMS origin of booking (rate_header.source_code)">Origin</th>
+            {% else %}
+                {% if domain.has_category or domain.two_level %}
+                    <th class="w-[20%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Category</th>
+                {% endif %}
+                <th class="w-[20%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Standard {{ domain.label|lower }}</th>
             {% endif %}
-            <th class="w-[20%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">{{ domain.label }}</th>
             <th class="w-[15%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Active</th>
             <th class="w-[15%] px-2 py-1.5 text-right font-medium text-slate-600 dark:text-slate-300 pr-4">Actions</th>
 
@@ -200,7 +199,7 @@
             <th class="w-[8%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Code</th>
             <th class="w-[25%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
             {% if domain.has_group %}
-                <th class="w-[20%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Group</th>
+                <th class="w-[20%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">{{ domain.group_label }}</th>
             {% endif %}
             {% if domain.has_category %}
                 <th class="w-[20%] px-2 py-1.5 text-left font-medium text-slate-600 dark:text-slate-300">Category</th>
@@ -222,14 +221,14 @@
     {% if current_level == 'detail' and can_manage and objects and not bulk_mapping_enabled %}
         <tr>
             <!-- <td
-                colspan="{% if domain.has_category %}8{% else %}7{% endif %}"
+                colspan="{% if domain.has_category or domain.two_level %}8{% else %}7{% endif %}"
                 class="border-b border-slate-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-slate-800 dark:bg-amber-500/10 dark:text-amber-300"
             > -->
             <td
-                colspan="{% if domain.has_category or domain.key == 'rate-codes' %}8{% else %}7{% endif %}"
+                colspan="{% if domain.has_category or domain.two_level or domain.key == 'rate-codes' %}8{% else %}7{% endif %}"
                 class="border-b border-slate-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-slate-800 dark:bg-amber-500/10 dark:text-amber-300"
             >
-                Select a single property in filters to enable bulk mapping.
+                No active standard codes exist yet for the properties on this page. Create them first, then map rows here.
             </td>
         </tr>
     {% endif %}
@@ -253,25 +252,25 @@
             <td class="border-b border-slate-200 px-2 py-2 dark:border-slate-800"></td>
             <td class="border-b border-slate-200 px-2 py-2 dark:border-slate-800">
                 <div class="min-h-[40px] flex items-center text-sm text-slate-500 dark:text-slate-400">
-                    Filter to one property and one keyword group.
+                    {% if bulk_mapping_multi_property %}Rows from several properties: each is mapped to the standard code with the same code in its own property.{% else %}Tick rows, pick a standard code, apply.{% endif %}
                 </div>
             </td>
 
 
-            {% if domain.has_category or domain.key == 'rate-codes' %}
+            {% if domain.has_category or domain.two_level or domain.key == 'rate-codes' %}
                 <td class="border-b border-slate-200 px-2 py-2 dark:border-slate-800"></td>
             {% endif %}
 
             <td class="border-b border-slate-200 px-2 py-2 dark:border-slate-800">
-                <div class="min-h-[40px] flex items-center">
+                <div class="flex items-center">
                     <select
                         id="bulk-mapping-id"
                         name="mapping_id"
                         form="bulk-detail-mapping-form"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        class="w-full min-w-[12rem] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                         required
                     >
-                        <option value="">Select mapping for selected rows</option>
+                        <option value="">Map selected to…</option>
                         {% for option in bulk_mapping_options %}
                             <option value="{{ option.id }}">
                                 {{ option.name }}{% if option.category_name %} · {{ option.category_name }}{% endif %}
@@ -282,7 +281,7 @@
             </td>
 
             <td class="border-b border-slate-200 px-2 py-2 dark:border-slate-800">
-                <div id="bulk-selected-count" class="min-h-[40px] flex items-center text-sm text-slate-500 dark:text-slate-400">
+                <div id="bulk-selected-count" class="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
                     0 selected
                 </div>
             </td>
@@ -300,7 +299,7 @@
                         type="submit"
                         id="bulk-apply-button"
                         disabled
-                        class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-500/30 dark:bg-blue-500 dark:hover:bg-blue-400"
+                        class="btn btn-primary"
                     >
                         <i class="fas fa-link text-xs"></i>
                         <span>Apply</span>
@@ -333,17 +332,17 @@
                 <!-- <td class="px-2 py-1.5 text-slate-700 dark:text-slate-200">{{ object.name|default:'—' }}</td> -->
                  {% include 'settings/mappings/partials/inline_text_cell.html' with object=object display_value=object.name|default:'—' raw_value=object.name|default:'' field_name='name' post_url_name='settings_mappings:detail-inline-name-update' domain_key=domain.key can_manage=can_manage %}
 
-                {% if domain.has_category %}
-                    <td class="px-2 py-1.5 text-slate-700 dark:text-slate-200">
-                        {{ object.mapping.category.name|default:'—' }}
-                    </td>
-                {% elif domain.key == 'rate-codes' %}
-                    <td class="px-2 py-1.5 text-slate-700 dark:text-slate-200">
-                        {{ object.origin.name|default:'—' }}
-                    </td>
+                {% if domain.key == 'rate-codes' %}
+                    {% include 'settings/mappings/partials/inline_relation_cell.html' with object=object display_value=object.mapping|choice_label field_name='mapping' current_related_id=object.mapping_id options=mapping_options_by_property|get_item:object.property_id post_url_name='settings_mappings:detail-inline-mapping-update' domain_key=domain.key can_manage=can_manage %}
+                    {% include 'settings/mappings/partials/inline_relation_cell.html' with object=object display_value=object.origin|choice_label field_name='origin' current_related_id=object.origin_id options=origin_options_by_property|get_item:object.property_id post_url_name='settings_mappings:detail-inline-origin-update' domain_key=domain.key can_manage=can_manage %}
+                {% else %}
+                    {% if domain.has_category or domain.two_level %}
+                        <td class="px-2 py-1.5 text-slate-700 dark:text-slate-200">
+                            {% if domain.two_level %}{{ object.mapping.group.name|default:'—' }}{% else %}{{ object.mapping.category.name|default:'—' }}{% endif %}
+                        </td>
+                    {% endif %}
+                    {% include 'settings/mappings/partials/inline_relation_cell.html' with object=object display_value=object.mapping|choice_label field_name='mapping' current_related_id=object.mapping_id options=mapping_options_by_property|get_item:object.property_id post_url_name='settings_mappings:detail-inline-mapping-update' domain_key=domain.key can_manage=can_manage %}
                 {% endif %}
-
-                {% include 'settings/mappings/partials/inline_relation_cell.html' with object=object display_value=object.mapping.name|default:'—' field_name='mapping' current_related_id=object.mapping_id options=mapping_options_by_property|get_item:object.property_id post_url_name='settings_mappings:detail-inline-mapping-update' domain_key=domain.key can_manage=can_manage %}
 
                 <td class="px-2 py-1.5">
                     {% if object.is_active %}
@@ -362,18 +361,10 @@
                 <td class="px-2 py-1.5 text-right pr-4">
                     <div class="inline-flex items-center gap-2">
                         {% if can_manage %}
-                            <a href="{% append_query detail_update_url persistent_query %}"
-                               class="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
-                                <i class="fas fa-pen text-xs"></i>
-                                <span>Edit</span>
-                            </a>
+                            <a href="{% append_query detail_update_url persistent_query %}" class="btn btn-ghost btn-sm btn-icon" title="Edit"><i class="fas fa-pen text-xs"></i></a>
                         {% endif %}
 
-                        <a href="{% append_query detail_detail_url persistent_query %}"
-                           class="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
-                            <i class="fas fa-eye text-xs"></i>
-                            <span>View</span>
-                        </a>
+                        <a href="{% append_query detail_detail_url persistent_query %}" class="btn btn-ghost btn-sm btn-icon" title="View"><i class="fas fa-eye text-xs"></i></a>
                     </div>
                 </td>
 
@@ -401,11 +392,7 @@
                 </td>
 
                 <td class="px-2 py-1.5 text-right pr-4">
-                    <a href="{% append_query category_update_url persistent_query %}"
-                       class="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
-                        <i class="fas fa-pen text-xs"></i>
-                        <span>Edit</span>
-                    </a>
+                    {% if can_manage %}<a href="{% append_query category_update_url persistent_query %}" class="btn btn-ghost btn-sm btn-icon" title="Edit"><i class="fas fa-pen text-xs"></i></a>{% endif %}
                 </td>
 
             {% elif current_level == 'mapping' %}
@@ -447,18 +434,10 @@
                 <td class="px-2 py-1.5 text-right pr-4">
                     <div class="inline-flex items-center gap-2">
                         {% if can_manage %}
-                            <a href="{% append_query domain_update_url persistent_query %}"
-                               class="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
-                                <i class="fas fa-pen text-xs"></i>
-                                <span>Edit</span>
-                            </a>
+                            <a href="{% append_query domain_update_url persistent_query %}" class="btn btn-ghost btn-sm btn-icon" title="Edit"><i class="fas fa-pen text-xs"></i></a>
                         {% endif %}
 
-                        <a href="{% append_query domain_detail_url persistent_query %}"
-                           class="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
-                            <i class="fas fa-eye text-xs"></i>
-                            <span>View</span>
-                        </a>
+                        <a href="{% append_query domain_detail_url persistent_query %}" class="btn btn-ghost btn-sm btn-icon" title="View"><i class="fas fa-eye text-xs"></i></a>
                     </div>
                 </td>
 
@@ -485,11 +464,7 @@
 
                 <td class="px-2 py-1.5 text-right pr-4">
                     {% if can_manage %}
-                        <a href="{% append_query group_update_row_url persistent_query %}"
-                           class="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
-                            <i class="fas fa-pen text-xs"></i>
-                            <span>Edit</span>
-                        </a>
+                        <a href="{% append_query group_update_row_url persistent_query %}" class="btn btn-ghost btn-sm btn-icon" title="Edit"><i class="fas fa-pen text-xs"></i></a>
                     {% endif %}
                 </td>
             {% endif %}
@@ -498,11 +473,11 @@
         <tr>
             <!-- <td
                 colspan="{% if current_level == 'detail' %}{% if domain.has_category %}8{% else %}7{% endif %}{% elif current_level == 'category' %}6{% elif current_level == 'mapping' and domain.has_group and domain.has_category %}7{% elif current_level == 'mapping' and domain.has_group %}6{% else %}5{% endif %}"
-                class="px-4 py-12"
+                class="px-4 py-8"
             > -->
             <td
-                colspan="{% if current_level == 'detail' %}{% if domain.has_category or domain.key == 'rate-codes' %}8{% else %}7{% endif %}{% elif current_level == 'category' %}6{% elif current_level == 'mapping' and domain.has_group and domain.has_category %}7{% elif current_level == 'mapping' and domain.has_group %}6{% else %}5{% endif %}"
-                class="px-4 py-12"
+                colspan="{% if current_level == 'detail' %}{% if domain.has_category or domain.two_level or domain.key == 'rate-codes' %}8{% else %}7{% endif %}{% elif current_level == 'category' %}6{% elif current_level == 'mapping' and domain.has_group and domain.has_category %}7{% elif current_level == 'mapping' and domain.has_group %}6{% else %}5{% endif %}"
+                class="px-4 py-8"
             >
                 {% include 'components/empty_state.html' with title='No records found' message='Create a new mapping record or update your filters.' %}
             </td>
@@ -514,7 +489,7 @@
     </section>
 
     {% if is_paginated %}
-        <div class="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white px-4 py-4 shadow-soft md:flex-row md:items-center md:justify-between dark:border-slate-800 dark:bg-slate-900">
+        <div class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-soft md:flex-row md:items-center md:justify-between dark:border-slate-800 dark:bg-slate-900">
             <div class="text-sm text-slate-600 dark:text-slate-300">
                 Showing
                 <span class="font-semibold">{{ page_obj.start_index }}</span>
@@ -529,13 +504,13 @@
                 {% if page_obj.has_previous %}
                     <a
                         href="?page=1{% if current_query %}&{{ current_query }}{% endif %}"
-                        class="rounded-2xl border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        class="btn btn-secondary btn-sm"
                     >
                         First
                     </a>
                     <a
                         href="?page={{ page_obj.previous_page_number }}{% if current_query %}&{{ current_query }}{% endif %}"
-                        class="rounded-2xl border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        class="btn btn-secondary btn-sm"
                     >
                         Previous
                     </a>
@@ -544,13 +519,13 @@
                 {% if page_range_window %}
                     {% for num in page_range_window %}
                         {% if num == page_obj.number %}
-                            <span class="rounded-2xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900">
+                            <span class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900">
                                 {{ num }}
                             </span>
                         {% else %}
                             <a
                                 href="?page={{ num }}{% if current_query %}&{{ current_query }}{% endif %}"
-                                class="rounded-2xl border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                                class="btn btn-secondary"
                             >
                                 {{ num }}
                             </a>
@@ -561,13 +536,13 @@
                 {% if page_obj.has_next %}
                     <a
                         href="?page={{ page_obj.next_page_number }}{% if current_query %}&{{ current_query }}{% endif %}"
-                        class="rounded-2xl border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        class="btn btn-secondary btn-sm"
                     >
                         Next
                     </a>
                     <a
                         href="?page={{ paginator.num_pages }}{% if current_query %}&{{ current_query }}{% endif %}"
-                        class="rounded-2xl border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        class="btn btn-secondary btn-sm"
                     >
                         Last
                     </a>

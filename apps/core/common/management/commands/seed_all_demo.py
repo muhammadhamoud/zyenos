@@ -14,8 +14,6 @@ class Command(BaseCommand):
             'seed_notifications_demo',
             'seed_powerbi_demo',
             'seed_dataops_demo',
-            'seed_mapping_demo',
-            'seed_segmentation_demo',
         ]:
             self.stdout.write(self.style.NOTICE(f'Running {command_name}...'))
             call_command(command_name)

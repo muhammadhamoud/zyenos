@@ -1,18 +1,31 @@
-{% load static %}
+{% load static i18n %}{% get_current_language as LANGUAGE_CODE %}
 <!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" class="h-full">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{{ APP_NAME }}{% endblock %}</title>
-  <script>window.__themePreference = "{{ theme_preference|default:'system' }}";</script>
+  <script>window.__themePreference = "{{ theme_preference|default:'system' }}";{% if user.is_authenticated %}
+    window.__themeSaveUrl = "{% url 'profiles:theme' %}"; window.__csrfToken = "{{ csrf_token }}";{% endif %}</script>
   <script src="{% static 'js/theme.js' %}"></script>
+  <script src="{% static 'js/escape.js' %}"></script>
   {% if TAILWIND_USE_CDN %}
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{% static 'js/tailwind-cdn.js' %}"></script>
   {% else %}
-  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}">
   {% endif %}
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% if TAILWIND_USE_CDN %}
+  <link rel="stylesheet" href="{% static 'css/app.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}">
+  {% else %}
+  {# Compiled Tailwind v4 keeps utilities in @layer utilities; unlayered CSS would beat every utility #}
+  {# (e.g. lg:hidden on a .btn). Loading ours into the components layer lets utilities win again. #}
+  <style>
+    @import url("{% static 'css/app.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}") layer(components);
+    @import url("{% static 'css/components.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}") layer(components);
+  </style>
+  {% endif %}
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,6 +33,9 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
   <!-- HTMX -->
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script src="{% static 'js/pickers.js' %}"></script>
+  <script defer src="{% static 'js/file_inputs.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}"></script>
+  <script defer src="{% static 'js/confirm_dialog.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}"></script>
   <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
   <style>
     [x-cloak] {
@@ -37,6 +53,10 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="{% static 'js/dashboard.js' %}"></script>
   <script src="{% static 'js/toasts.js' %}"></script>
+  {% if user.is_authenticated %}
+  <div id="job-toasts" class="job-toasts" aria-live="polite" data-feed="{% url 'jobs:feed' %}" data-csrf="{{ csrf_token }}"></div>
+  <script src="{% static 'js/job_toasts.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}"></script>
+  {% endif %}
   {% block extra_js %}{% endblock %}
   {% if DEBUG %}
     {% load django_browser_reload %}
@@ -44,6 +64,25 @@
   {% endif %}
   {% comment %}
   {% endcomment %}
+
+
+
+<div class="hidden" aria-hidden="true">
+    <span class="border-slate-200 bg-white ring-transparent dark:border-slate-800 dark:bg-slate-900"></span>
+
+    <span class="hover:border-cyan-300 dark:hover:border-cyan-700 hover:ring-cyan-200 dark:hover:ring-cyan-800 bg-cyan-500 bg-cyan-100 dark:bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 group-hover:bg-cyan-50 group-hover:text-cyan-600 group-hover:border-cyan-300 dark:group-hover:bg-cyan-500/10 dark:group-hover:border-cyan-700 dark:bg-cyan-400 hover:bg-cyan-600 dark:hover:bg-cyan-300"></span>
+
+    <span class="text-slate-900 dark:text-slate-100 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 bg-slate-100"></span>
+
+    <span class="bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"></span>
+
+    <span class="text-brand-600 dark:text-brand-400 dark:hover:bg-brand-500/10 dark:hover:text-brand-300"></span>
+
+    <span class="hover:bg-blue-50 hover:text-blue-700 text-white"></span>
+</div>
+
+
+
 </body>
 
 </html>

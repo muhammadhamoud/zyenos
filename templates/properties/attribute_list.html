@@ -1,0 +1,76 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}Property attributes · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Property attributes" page_subtitle="Your own columns on the property profile, e.g. region, brand or cluster. Use them as filters and in SQL / Power BI." %}
+{% endblock %}
+{% block content %}
+<div class="space-y-4">
+    <p class="text-sm text-slate-500">
+        Attributes filter properties by a shared value, such as region. Add only the ones you need.
+        Set values on <a class="link" href="{% url 'properties:profile-list' %}">property profiles</a>.
+    </p>
+    {# Search (label, key, description, organization) and filters: organization, type, used as filter, status #}
+    {% include 'components/list_toolbar.html' with filter_form=filter_form create_url=create_url create_label='New attribute' meta=meta %}
+
+    {% if attributes %}
+        {# Tick rows (or all shown) and delete them at once: Owners / Admins #}
+        <form method="post" action="{% url 'properties:attribute-bulk-delete' %}" x-data="{ n: 0, count() { this.n = $root.querySelectorAll('input[name=ids]:checked').length } }" class="space-y-2">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            {% if can_manage_mappings %}
+            <div class="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200" x-show="n" x-cloak>
+                <span><strong x-text="n"></strong> selected</span>
+                <button type="button" class="link text-rose-700 dark:text-rose-300" @click="$root.querySelectorAll('input[name=ids]').forEach(i => i.checked = false); count()">Clear selection</button>
+                <button type="submit" class="btn btn-danger btn-sm ml-auto"
+                        data-confirm="The selected attributes and every value set for them on the property profiles are deleted. This cannot be undone."
+                        :data-confirm="(n === 1 ? 'The selected attribute and every value' : 'The ' + n + ' selected attributes and every value') + ' set for them on the property profiles are deleted. This cannot be undone.'"
+                        data-confirm-title="Delete the selected attributes?" data-confirm-ok="Delete" data-confirm-tone="danger">
+                    <i class="fas fa-trash text-xs" aria-hidden="true"></i> Delete selected
+                </button>
+            </div>
+            {% endif %}
+        <div class="card table-wrap">
+            <table class="data-table min-w-full text-sm">
+                <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500 dark:bg-slate-800/60">
+                    <tr>
+                        {% if can_manage_mappings %}<th class="w-10 px-4 py-3"><input type="checkbox" aria-label="Select all shown" title="Select all shown"
+                            class="h-4 w-4 rounded border-slate-300" @change="$root.querySelectorAll('input[name=ids]').forEach(i => i.checked = $event.target.checked); count()" :checked="n && n === $root.querySelectorAll('input[name=ids]').length"></th>{% endif %}
+                        <th class="px-4 py-3">Attribute</th><th class="px-4 py-3">Key</th><th class="px-4 py-3">Type</th>
+                        <th class="px-4 py-3">PMS default</th><th class="px-4 py-3">Filter</th><th class="px-4 py-3">Values set</th>
+                        <th class="px-4 py-3">Organization</th><th class="col-actions"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for a in attributes %}
+                        <tr class="{% if not a.is_active %}opacity-50{% endif %}">
+                            {% if can_manage_mappings %}<td class="px-4 py-2"><input type="checkbox" name="ids" value="{{ a.pk }}" aria-label="Select {{ a.label }}" class="h-4 w-4 rounded border-slate-300" @change="count()"></td>{% endif %}
+                            <td class="px-4 py-2 font-medium">{{ a.label }}{% if a.description %}<div class="text-xs font-normal text-slate-500">{{ a.description }}</div>{% endif %}</td>
+                            <td class="px-4 py-2"><code>{{ a.key }}</code></td>
+                            <td class="px-4 py-2">{{ a.get_data_type_display }}{% if a.choices %}<div class="text-xs text-slate-500">{{ a.choices|join:", " }}</div>{% endif %}</td>
+                            <td class="px-4 py-2">{{ a.get_opera_column_display|default:"—" }}</td>
+                            <td class="px-4 py-2">{% if a.is_filterable %}<i class="fas fa-check text-emerald-600"></i>{% endif %}</td>
+                            <td class="px-4 py-2">{{ a.value_count }}</td>
+                            <td class="px-4 py-2 text-slate-500">{{ a.organization.name }}</td>
+                            <td class="col-actions">
+                                {% if can_manage_mappings %}
+                                <a class="btn btn-ghost btn-sm btn-icon" title="Edit" href="{% url 'properties:attribute-update' a.pk %}"><i class="fas fa-pen text-xs"></i></a>
+                                <a class="btn btn-ghost btn-sm btn-icon text-rose-600" title="Delete" href="{% url 'properties:attribute-delete' a.pk %}"><i class="fas fa-trash text-xs"></i></a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        </form>
+    {% elif total %}
+        <div class="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-700">
+            No attribute matches the search or filters. <a class="link" href="{{ request.path }}">Show all {{ total }}</a>.
+        </div>
+    {% else %}
+        <div class="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-700">
+            No attributes yet. Add one, e.g. <strong>Region</strong> (choice: GCC, Europe) or <strong>Legal owner</strong> (default from the PMS).
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

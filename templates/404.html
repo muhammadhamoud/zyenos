@@ -1,0 +1,4 @@
+{% extends 'errors/standalone.html' %}
+{% block title %}Not found · {{ APP_NAME|default:'Zyenos' }}{% endblock %}
+{% block body %}{% with error_code=404 error_title='Page not found' %}{{ block.super }}{% endwith %}{% endblock %}
+{% block message %}This page does not exist, or it belongs to a property you do not have access to.{% endblock %}

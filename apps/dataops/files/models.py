@@ -33,7 +33,7 @@ class ExpectedFileDefinition(TimeStampedModel, ActivatableModel, AuditUserModel)
 
     class Meta:
         db_table = 'dataops_expected_file_definitions'
-        unique_together = ('property', 'source_system', 'code')
+        constraints = [models.UniqueConstraint(fields=['property', 'source_system', 'code'], name='expected_file_definition_uniq')]
         ordering = ['property__name', 'name']
 
     def __str__(self):
@@ -77,6 +77,9 @@ class FileRecord(TimeStampedModel, ActivatableModel, AuditUserModel):
     class Meta:
         db_table = 'dataops_file_records'
         ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['source_system', 'property', 'file_name'], name='file_record_source_property_name_uniq'),
+        ]
         permissions = [('download_filerecord', 'Can download file content and metadata')]
 
     def __str__(self):
@@ -163,3 +166,49 @@ class FileDownloadHistory(TimeStampedModel):
     class Meta:
         db_table = 'dataops_file_download_history'
         ordering = ['-created_at']
+
+
+class FileUpload(TimeStampedModel):
+    """A daily ROI file an Owner/Admin sent from the portal. It is saved into the loader inbox."""
+
+    property = models.ForeignKey('propertycore.Property', on_delete=models.CASCADE, related_name='file_uploads')
+    business_date = models.DateField()
+    file_name = models.CharField(max_length=255)
+    size_bytes = models.PositiveBigIntegerField(default=0)
+    md5 = models.CharField(max_length=32)
+    stored_path = models.CharField(max_length=500)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='file_uploads')
+    note = models.CharField(max_length=255, blank=True)
+    loaded_at = models.DateTimeField(null=True, blank=True, help_text='When the loader loaded this exact file (set by events.sync).')
+
+    class Meta:
+        db_table = 'dataops_file_uploads'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.file_name
+
+
+class ReloadRequest(TimeStampedModel):
+    """An Owner/Admin asks the site team to (re)load a property's day; the site team closes it."""
+
+    class Status(models.TextChoices):
+        OPEN = 'open', 'Open'
+        DONE = 'done', 'Done'
+        DECLINED = 'declined', 'Declined'
+
+    property = models.ForeignKey('propertycore.Property', on_delete=models.CASCADE, related_name='reload_requests')
+    business_date = models.DateField()
+    message = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN, db_index=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='reload_requests')
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolution_note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        db_table = 'dataops_reload_requests'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.property} {self.business_date} ({self.status})'

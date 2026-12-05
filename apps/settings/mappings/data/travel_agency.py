@@ -2,111 +2,15 @@
 
 from django.db import transaction
 
+from apps.settings.mappings.data.source import DEFAULT_SOURCE_STRUCTURE
 from apps.settings.mappings.models import (
     TravelAgentCategory,
     TravelAgentGroup,
     TravelAgentMapping,
 )
 
-DEFAULT_TRAVEL_AGENCY_STRUCTURE = [
-    # Online Travel Agencies
-    {
-        "mapping_code": "OTA",
-        "mapping_name": "Online Travel Agency",
-        "category_code": "OTA",
-        "category_name": "Online Travel Agencies",
-        "group_code": "DIG",
-        "group_name": "Digital Travel Channels",
-    },
-    {
-        "mapping_code": "META",
-        "mapping_name": "Metasearch Travel Platform",
-        "category_code": "OTA",
-        "category_name": "Online Travel Agencies",
-        "group_code": "DIG",
-        "group_name": "Digital Travel Channels",
-    },
-
-    # Traditional Agencies
-    {
-        "mapping_code": "RETAIL_TA",
-        "mapping_name": "Retail Travel Agency",
-        "category_code": "TRAD",
-        "category_name": "Traditional Travel Agencies",
-        "group_code": "OFF",
-        "group_name": "Offline Travel Channels",
-    },
-    {
-        "mapping_code": "WHOLESALE_TA",
-        "mapping_name": "Wholesale Travel Agency",
-        "category_code": "TRAD",
-        "category_name": "Traditional Travel Agencies",
-        "group_code": "OFF",
-        "group_name": "Offline Travel Channels",
-    },
-
-    # Corporate Travel
-    {
-        "mapping_code": "TMC",
-        "mapping_name": "Travel Management Company",
-        "category_code": "CORP",
-        "category_name": "Corporate Travel",
-        "group_code": "BUS",
-        "group_name": "Business Travel",
-    },
-    {
-        "mapping_code": "CORP_TA",
-        "mapping_name": "Corporate Travel Agency",
-        "category_code": "CORP",
-        "category_name": "Corporate Travel",
-        "group_code": "BUS",
-        "group_name": "Business Travel",
-    },
-
-    # Destination and Leisure
-    {
-        "mapping_code": "DMC",
-        "mapping_name": "Destination Management Company",
-        "category_code": "DMC",
-        "category_name": "Destination Services",
-        "group_code": "LEI",
-        "group_name": "Leisure Travel",
-    },
-    {
-        "mapping_code": "TOUR_OP",
-        "mapping_name": "Tour Operator",
-        "category_code": "DMC",
-        "category_name": "Destination Services",
-        "group_code": "LEI",
-        "group_name": "Leisure Travel",
-    },
-
-    # Specialized Travel
-    {
-        "mapping_code": "MICE",
-        "mapping_name": "MICE Travel Agency",
-        "category_code": "SPEC",
-        "category_name": "Specialized Travel",
-        "group_code": "SPC",
-        "group_name": "Specialized Travel Services",
-    },
-    {
-        "mapping_code": "LUX_TA",
-        "mapping_name": "Luxury Travel Agency",
-        "category_code": "SPEC",
-        "category_name": "Specialized Travel",
-        "group_code": "SPC",
-        "group_name": "Specialized Travel Services",
-    },
-    {
-        "mapping_code": "UMRAH",
-        "mapping_name": "Religious Travel Agency",
-        "category_code": "SPEC",
-        "category_name": "Specialized Travel",
-        "group_code": "SPC",
-        "group_name": "Specialized Travel Services",
-    },
-]
+# The same hierarchy as the Source domain (see data/source.py): edit it there.
+DEFAULT_TRAVEL_AGENCY_STRUCTURE = [dict(row) for row in DEFAULT_SOURCE_STRUCTURE]
 
 
 def get_default_travel_agency_structure():

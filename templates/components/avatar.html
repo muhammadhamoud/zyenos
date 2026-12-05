@@ -1,0 +1,4 @@
+{% comment %}Avatar: the user's photo thumbnail, or initials. Params: user, size (Tailwind size + text classes).{% endcomment %}
+{% with avatar=user.profile.avatar size=size|default:"h-9 w-9 text-sm" %}
+{% if avatar %}<img src="{{ avatar.url }}" alt="{{ user.name_or_email }}" class="{{ size }} shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700">{% else %}<span class="{{ size }} inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-secondary font-semibold text-white" aria-hidden="true">{{ user.first_name|default:user.email|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}</span>{% endif %}
+{% endwith %}

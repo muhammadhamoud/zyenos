@@ -1,18 +1,20 @@
 <div
-    x-data="{ open: false, activeGroup: null, closeTimer: null }"
-    @mouseenter="clearTimeout(closeTimer); open = true"
-    @mouseleave="closeTimer = setTimeout(() => { open = false; activeGroup = null }, 120)"
+    x-data="{ open: false, activeGroup: null }"
+    @click.outside="open = false; activeGroup = null"
+    @keydown.escape.window="open = false; activeGroup = null"
     class="relative hidden lg:block"
 >
     <button
         type="button"
+        @click="open = !open; if (!open) activeGroup = null"
+        :aria-expanded="open"
         class="{{ item.trigger_classes }}"
     >
         {% if item.icon %}
             <i class="{{ item.icon }}"></i>
         {% endif %}
         <span>{{ item.label }}</span>
-        <i class="fas fa-chevron-down text-xs transition duration-200"
+        <i class="fas fa-chevron-down text-xs text-slate-400 transition duration-200"
            :class="open ? 'rotate-180' : ''"></i>
     </button>
 
@@ -21,12 +23,13 @@
             x-show="open"
             x-transition
             x-cloak
-            class="absolute left-0 z-50 mt-3 flex rounded-2xl border border-slate-200 bg-white shadow-panel dark:border-slate-700 dark:bg-slate-900"
+            class="absolute left-0 z-50 mt-3 flex rounded-xl border border-slate-200 bg-white shadow-panel dark:border-slate-700 dark:bg-slate-900"
         >
             <div class="w-72 border-r border-slate-200 p-2 dark:border-slate-700">
                 {% for group in report_menu %}
                     <button
                         type="button"
+                        @click="activeGroup = '{{ forloop.counter }}'"
                         @mouseenter="activeGroup = '{{ forloop.counter }}'"
                         class="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                         :class="activeGroup === '{{ forloop.counter }}' ? 'bg-slate-100 dark:bg-slate-800' : ''"
@@ -64,7 +67,7 @@
 
                 <div
                     x-show="activeGroup === null"
-                    class="flex h-full min-h-[240px] items-center justify-center px-6 text-center text-sm text-slate-400 dark:text-slate-500"
+                    class="flex h-full min-h-[240px] items-center justify-center px-4 text-center text-sm text-slate-400 dark:text-slate-500"
                 >
                     Hover over a group to view reports
                 </div>

@@ -1,0 +1,18 @@
+{% autoescape off %}Hello {{ first_name }},
+
+{% if invited_by %}{{ invited_by }} has created{% else %}We have created{% endif %} a {{ app_name }} account for you.
+
+Email:      {{ user.email }}
+Username:   {{ user.username }}
+Role:       {{ role }}
+Properties: {{ properties|join:", "|default:"none yet" }}
+
+Sign in: {{ login_url }}
+
+Choose your own password (one-time link, valid for a few days):
+{{ set_password_url }}
+
+If you were not expecting this e-mail, you can ignore it.
+
+{{ app_name }}{% if app_slogan %} · {{ app_slogan }}{% endif %}
+{% endautoescape %}

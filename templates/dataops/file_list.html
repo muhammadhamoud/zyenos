@@ -1,10 +1,36 @@
 {% extends 'layouts/dashboard.html' %}
+{% load ui_tags %}
 {% block title %}{{ page_title }} · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title=page_title page_subtitle="File lifecycle, validation and load results." %}
+{% endblock %}
 {% block content %}
-<div class="space-y-6"><div class="flex items-center justify-between"><div><h1 class="text-2xl font-semibold">{{ page_title }}</h1><p class="text-sm text-slate-500">Review file lifecycle status, validation, and loading outcomes.</p></div>
-<a href="?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}export=csv" class="btn-secondary">Export CSV</a></div>
-<form method="get" class="grid gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-soft md:grid-cols-3 xl:grid-cols-4 dark:border-slate-800 dark:bg-slate-900">{% for field in filter_form %}<div><label class="mb-1 block text-sm font-medium">{{ field.label }}</label>{{ field }}</div>{% endfor %}<div class="md:col-span-3 xl:col-span-4 flex gap-3">
-    <button class="rounded-xl bg-brand-primary px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700">Apply Filters</button>
-    <a href="{{ request.path }}" class="rounded-xl border border-brand-primary px-3.5 py-2 text-sm font-medium text-brand-primary transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10">Reset</a>
-</div></form><div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900"><table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800"><thead class="bg-slate-50 dark:bg-slate-800"><tr><th class="px-4 py-3 text-left">File</th><th class="px-4 py-3 text-left">Property</th><th class="px-4 py-3 text-left">Source</th><th class="px-4 py-3 text-left">Status</th><th class="px-4 py-3 text-left">Expected Date</th><th class="px-4 py-3 text-right">Actions</th></tr></thead><tbody class="divide-y divide-slate-200 dark:divide-slate-800">{% for file in files %}<tr><td class="px-4 py-3"><div class="font-medium">{{ file.file_name }}</div><div class="text-xs text-slate-500">{{ file.file_type }}</div></td><td class="px-4 py-3">{{ file.property.name }}</td><td class="px-4 py-3">{{ file.source_system.name }}</td><td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800">{{ file.get_status_display }}</span></td><td class="px-4 py-3">{{ file.expected_for_date|default:'—' }}</td><td class="px-4 py-3 text-right"><a href="{% url 'dataops:file-detail' pk=file.pk %}" class="text-blue-600">Inspect</a></td></tr>{% empty %}<tr><td colspan="6" class="px-4 py-10">{% include 'components/empty_state.html' with title='No file records' message='Seed demo data or adjust your filters.' %}</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="space-y-4">
+    {% query_without_page as qs %}
+    {% with meta=paginator.count|stringformat:"d"|add:" files" export_url="?"|add:qs|add:"export=csv" %}
+        {% include 'components/list_toolbar.html' with filter_form=filter_form meta=meta export_url=export_url %}
+    {% endwith %}
+    <div class="card table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr><th>File</th><th>Property</th><th>Source</th><th>Status</th><th>Expected</th><th class="col-actions"></th></tr>
+            </thead>
+            <tbody>
+                {% for file in files %}
+                    <tr>
+                        <td><span class="font-medium">{{ file.file_name }}</span><span class="cell-sub">{{ file.file_type }}</span></td>
+                        <td class="col-nowrap">{{ file.property.name }}</td>
+                        <td class="col-nowrap">{{ file.source_system.name }}</td>
+                        <td><span class="badge {{ file.status|status_badge }}">{{ file.get_status_display }}</span></td>
+                        <td class="col-nowrap">{{ file.expected_for_date|date:"d M Y"|default:'—' }}</td>
+                        <td class="col-actions"><a href="{% url 'dataops:file-detail' pk=file.pk %}" class="btn btn-ghost btn-sm btn-icon" title="Inspect"><i class="fas fa-chevron-right text-xs"></i></a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="py-8 text-center text-slate-500">No file records match these filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include 'components/pagination.html' %}
+</div>
 {% endblock %}

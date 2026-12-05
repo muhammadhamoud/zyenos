@@ -1,0 +1,9 @@
+{# ChoiceChips / RadioChips: see apps/core/common/widgets.py #}
+<div class="choice-chips" role="group">
+    {% for group, options, index in widget.optgroups %}{% for option in options %}
+        <label class="choice-chip">
+            <input type="{{ option.type }}" name="{{ widget.name }}" value="{{ option.value|stringformat:'s' }}" id="{{ option.attrs.id }}"{% if option.selected %} checked{% endif %}{% for k, v in widget.attrs.items %}{% if k != 'class' and k != 'id' %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>
+            <span>{{ option.label }}</span>
+        </label>
+    {% endfor %}{% endfor %}
+</div>

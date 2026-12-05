@@ -1,0 +1,72 @@
+{# One Dashboard box, same structure as the original finance cards: icon + title, metric tabs #}
+{# (switched in the browser, no reload), the value, then Budget / Forecast / Same Time LY / Actual LY. #}
+<div class="rounded-[28px] border border-slate-200 bg-white p-4 shadow-soft dark:border-white/10 dark:bg-white/5"
+     x-data="{ tab: '{{ card.options.0.key }}' }">
+    <div class="mb-4 flex items-center justify-between gap-4">
+        <div class="min-w-0 flex flex-1 items-center gap-2">
+            {% with tone=card.options.0.tone %}
+            <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border
+                {% if tone == 'up' %}border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300
+                {% elif tone == 'down' %}border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300
+                {% else %}border-slate-200 bg-slate-50 text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-300{% endif %}">
+            {% endwith %}
+                {% if card.icon == 'revenue' %}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" class="h-4 w-4"><path d="M4 19h16" /><path d="M7 16V9" /><path d="M12 16V5" /><path d="M17 16v-3" /></svg>
+                {% elif card.icon == 'volume' %}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" class="h-4 w-4"><path d="M4 12h4l3-5 4 10 2-5h3" /></svg>
+                {% else %}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" class="h-4 w-4"><path d="M7 7h10v10H7z" /><path d="M10 10h4" /><path d="M10 14h4" /></svg>
+                {% endif %}
+            </span>
+            <p class="truncate text-sm text-slate-500 dark:text-slate-400">{{ card.title }}</p>
+        </div>
+
+        <div class="shrink-0">
+            {% if card.options|length > 1 %}
+            <div class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-white/5" role="tablist">
+                {% for o in card.options %}
+                    <button type="button" role="tab" @click="tab = '{{ o.key }}'" :aria-selected="tab === '{{ o.key }}'"
+                        :class="tab === '{{ o.key }}' ? 'bg-white text-slate-900 shadow-soft dark:bg-white/10 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'"
+                        class="rounded-xl px-2 py-1.5 text-xs font-medium transition">
+                        {{ o.label }}
+                    </button>
+                {% endfor %}
+            </div>
+            {% else %}
+            <span class="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 dark:border-white/10 dark:bg-white/10 dark:text-slate-200">
+                {{ card.options.0.label }}
+            </span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% for o in card.options %}
+    <div x-show="tab === '{{ o.key }}'"{% if not forloop.first %} x-cloak{% endif %}>
+        <h3 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">{{ o.value }}</h3>
+
+        <div class="mt-6 grid gap-4 sm:grid-cols-2">
+            {% for r in o.rows %}
+            <div{% if r.note %} title="Compared only for the properties that have it ({{ r.note }})"{% endif %}>
+                <div class="mb-2 flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">{{ r.label }}{% if r.note %} *{% endif %}</p>
+                        <p class="text-sm font-semibold {% if r.loaded %}text-slate-900 dark:text-white{% else %}text-slate-400{% endif %}">
+                            {% if r.loaded %}{{ r.value }}{% else %}Not loaded yet{% endif %}
+                        </p>
+                    </div>
+                    {% if r.change is not None %}
+                    <div class="text-xs font-semibold {% if r.change >= 0 %}text-emerald-600 dark:text-emerald-300{% else %}text-rose-600 dark:text-rose-300{% endif %}">
+                        {% if r.change >= 0 %}▲{% else %}▼{% endif %} {{ r.change_label }}
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="h-2.5 rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div class="h-2.5 rounded-full bg-gradient-to-r {{ r.bar }}" style="width: {{ r.progress }}%;"></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% for r in o.rows %}{% if r.note %}<p class="mt-2 text-xs text-slate-400">* {{ r.label }} {{ r.note }}.</p>{% endif %}{% endfor %}
+    </div>
+    {% endfor %}
+</div>

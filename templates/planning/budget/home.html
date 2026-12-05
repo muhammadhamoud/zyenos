@@ -1,0 +1,372 @@
+{% extends 'layouts/dashboard.html' %}
+{% load humanize static %}
+{% block title %}{{ plan.Label }} · {{ APP_NAME }}{% endblock %}
+{% block page_title %}{{ plan.Label }}{% endblock %}
+{% block content %}
+{# Scope + year, the Setup steps, then the Dashboard (metric cards, month chart, property filter). #}
+<div class="db">
+    <div class="db-head">
+        <div class="db-head-text">
+            <p class="db-scope"><i class="fas {% if plan.is_forecast %}fa-chart-line{% else %}fa-wallet{% endif %}" aria-hidden="true"></i> {{ plan.Label }} · {{ scope_label|default:"No property" }}{% if scope_props|length > 1 %} <span class="db-muted">· {{ scope_props|length }} properties</span>{% endif %}</p>
+            <p class="db-sub">{% if plan.is_forecast %}What each property now expects: the system forecast (machine learning on the books, pickup, events and special days) and the forecast your team owns, by segment, by month or by day.{% else %}The yearly targets each property commits to: rooms, rate and revenue by month, then by day.{% endif %}</p>
+        </div>
+        <div class="db-periods">
+            <nav class="db-seg" aria-label="Year">
+                {% for y in years %}<a href="?year={{ y }}" class="{% if y == year %}is-active{% endif %}">{{ y }}</a>{% endfor %}
+            </nav>
+        </div>
+    </div>
+
+    {# ---------------------------------------------------------------- setup #}
+    <section id="setup" x-data="{ step: (location.hash || '').replace('#step-', '') || 'versions', newVersion: false,
+                                   open(k) { this.step = k; history.replaceState(null, '', '#step-' + k); } }">
+        <div class="db-section-head"><h2>Setup</h2><p>Steps to prepare the {{ plan.noun }}, in order: click a step to open it</p></div>
+
+        <div class="ps-steps" role="tablist">
+            {% for s in steps %}
+            <button type="button" class="ps-step" role="tab" :class="step === '{{ s.key }}' && 'is-open'" :aria-selected="step === '{{ s.key }}'" @click="open('{{ s.key }}')" id="tab-{{ s.key }}">
+                <span class="ps-icon ps-icon-num" data-tip="{{ s.tip }}" aria-label="Step {{ s.n }}: {{ s.tip }}">{{ s.n }}</span>
+                <span class="ps-text">
+                    <span class="ps-title"><span class="pl-num ps-num-icon"><i class="fas {{ s.icon }}" aria-hidden="true"></i></span>{{ s.title }}</span>
+                    <span class="ps-summary">{{ s.summary }}</span>
+                    <span class="dm-chip tone-{{ s.tone }} ps-state">{{ s.state }}</span>
+                </span>
+                <span class="ps-pick" aria-hidden="true"></span>
+            </button>
+            {% endfor %}
+        </div>
+
+        {# 1 ---------------------------------------------------- versions #}
+        <div class="db-panel ps-panel" x-show="step === 'versions'" x-cloak role="tabpanel" aria-labelledby="tab-versions">
+            <div class="ps-panel-grid">
+                <aside class="ps-how">
+                    <h3>How it works</h3>
+                    <ul class="pl-items">
+                        <li>A version covers <strong>an organization</strong>, <strong>a cluster</strong> or <strong>one property</strong>, for one year.</li>
+                        <li>It goes <em>draft</em> → <em>approved</em> → <em>locked</em>; only a draft can be changed.</li>
+                        <li>Make an approved version <strong>active</strong>. For each property the most specific active version (property, then cluster, then organization) is <em>in force</em> and feeds the Dashboard.</li>
+                        <li>Start empty, or as a copy of another version, with a ± % on revenue.</li>
+                    </ul>
+                </aside>
+                <div class="ps-body">
+                    <div class="ps-toolbar">
+                        <h3>Versions {{ year|add:"-1" }}–{{ year|add:"1" }}</h3>
+                        {% if can_edit %}<button type="button" class="btn btn-primary btn-sm" @click="newVersion = !newVersion" :aria-expanded="newVersion"><i class="fas" :class="newVersion ? 'fa-times' : 'fa-plus'" aria-hidden="true"></i> <span x-text="newVersion ? 'Close' : 'New version'">New version</span></button>{% endif %}
+                    </div>
+                    {% if can_edit %}
+                    <form method="post" action="{% url plan.u.version_create %}" class="ps-form" x-show="newVersion" x-cloak x-transition
+                          x-data="{ scope: '{% if default_property %}property{% else %}organization{% endif %}', copy: '' }">
+                        {% csrf_token %}
+                        <div class="ps-form-row">
+                            <span class="ps-label">{{ plan.Label }} for</span>
+                            <span class="choice-chips" role="group" aria-label="{{ plan.Label }} for">
+                                <label class="choice-chip"><input type="radio" name="scope" value="organization" x-model="scope"><span>Organization</span></label>
+                                {% if clusters %}<label class="choice-chip"><input type="radio" name="scope" value="cluster" x-model="scope"><span>Cluster</span></label>{% endif %}
+                                <label class="choice-chip"><input type="radio" name="scope" value="property" x-model="scope"><span>Property</span></label>
+                            </span>
+                        </div>
+                        <div class="ps-form-grid">
+                            <label x-show="scope === 'organization'">Organization <select name="organization">{% for o in organizations %}<option value="{{ o.pk }}">{{ o.name }}</option>{% endfor %}</select></label>
+                            {% if clusters %}<label x-show="scope === 'cluster'" x-cloak>Cluster <select name="cluster">{% for c in clusters %}<option value="{{ c.pk }}">{{ c.name }}{% if organizations|length > 1 %} · {{ c.organization.name }}{% endif %}</option>{% endfor %}</select></label>{% endif %}
+                            <label x-show="scope === 'property'" x-cloak>Property <select name="property">{% for p in own_properties %}<option value="{{ p.pk }}"{% if p.pk == default_property %} selected{% endif %}>{{ p.resort }} · {{ p.name }}</option>{% endfor %}</select></label>
+                            <label>Name <input type="text" name="name" maxlength="120" placeholder="{{ year }} {{ plan.Label }}" required></label>
+                            <label>Year <select name="year">{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+                            <label class="ps-span2">Start from <select name="copy_from" x-model="copy"><option value="">Empty: type it in the editor or load a file</option>{% if budget_sources %}<optgroup label="Forecasts">{% endif %}{% for v in copy_sources %}<option value="{{ v.pk }}">Copy of {{ v.name }} ({{ v.year }} · {{ v.scope_label }})</option>{% endfor %}{% if budget_sources %}</optgroup><optgroup label="Budgets">{% for v in budget_sources %}<option value="budget:{{ v.pk }}">Copy of budget {{ v.name }} ({{ v.year }} · {{ v.scope_label }})</option>{% endfor %}</optgroup>{% endif %}</select></label>
+                            <label x-show="copy" x-cloak>Revenue ± % <input type="number" name="percent" step="0.1" value="0" title="e.g. 5 for +5%, -3 for -3%"></label>
+                            <label class="ps-span2">Notes <input type="text" name="description" maxlength="300" placeholder="Optional"></label>
+                        </div>
+                        <div class="ps-form-actions">
+                            <button type="button" class="btn btn-secondary btn-sm" @click="newVersion = false">Cancel</button>
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-check" aria-hidden="true"></i> Create version</button>
+                        </div>
+                    </form>
+                    {% endif %}
+                    {% if versions %}
+                    <div class="pl-table-wrap ps-table-wrap">
+                        <table class="pl-table ps-table">
+                            <thead><tr><th>Version</th><th>Year</th><th>For</th><th>Properties</th><th>Status</th><th></th><th class="ps-active-h" title="The active version of its year is in force for its properties">Active</th></tr></thead>
+                            <tbody>
+                            {% for v in versions %}
+                                <tr>
+                                    <td><a href="{% url plan.u.version pk=v.pk %}" class="pl-link"><strong>{{ v.name }}</strong></a>{% if v.description %} <span class="db-muted db-small">{{ v.description|truncatechars:50 }}</span>{% endif %}</td>
+                                    <td>{{ v.year }}</td>
+                                    <td>{{ v.target_name }} <span class="db-muted db-small">{{ v.get_scope_display }}</span></td>
+                                    <td>{{ v.n_props }}</td>
+                                    <td>
+                                        {% if v.awaiting_approval %}<span class="dm-chip tone-warn" title="Sent for approval {{ v.submitted_at|date:'j M H:i' }}">Awaiting approval</span>{% endif %}
+                                        <span class="dm-chip {% if v.status == 'draft' %}tone-idle{% elif v.status == 'approved' %}tone-info{% else %}tone-soft{% endif %}">{{ v.get_status_display }}</span>
+                                    </td>
+                                    <td><div class="ps-actions">
+                                        <a href="{% url plan.u.editor pk=v.pk %}" class="pl-link"><i class="fas fa-table" aria-hidden="true"></i> {% if v.is_editable %}Edit figures{% else %}View figures{% endif %}</a>
+                                        <a href="{% url plan.u.version pk=v.pk %}" class="pl-link">Open <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+                                    </div></td>
+                                    <td class="ps-active">
+                                        {% if v.is_active %}
+                                            <span class="ps-radio is-on" role="radio" aria-checked="true" title="Active: the {{ v.year }} {{ plan.noun }} of {{ v.scope_label }}"></span>
+                                        {% elif v.status == 'draft' and can_edit %}
+                                            <form method="post" action="{% url plan.u.action pk=v.pk %}" class="pl-inline">{% csrf_token %}
+                                                <button name="action" value="delete" class="ps-del" title="Delete the draft {{ v.name }} (a draft cannot be active: approve it first)" aria-label="Delete {{ v.name }}"
+                                                        data-confirm="The draft {{ v.name }} ({{ v.year }}, {{ v.scope_label }}) and all its figures are deleted. This cannot be undone." data-confirm-title="Delete this draft?" data-confirm-ok="Delete" data-confirm-tone="danger"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>
+                                            </form>
+                                        {% elif v.status == 'draft' %}
+                                            <span class="ps-radio is-off" role="radio" aria-checked="false" aria-disabled="true" title="A draft cannot be active: approve it first"></span>
+                                        {% elif can_approve %}
+                                            <form method="post" action="{% url plan.u.action pk=v.pk %}" class="pl-inline">{% csrf_token %}
+                                                <input type="hidden" name="next" value="{{ request.get_full_path }}#step-versions">
+                                                <button name="action" value="activate" class="ps-radio" role="radio" aria-checked="false" title="Make {{ v.name }} the active {{ v.year }} {{ plan.noun }}"
+                                                        data-confirm="{{ v.name }} becomes the {{ v.year }} {{ plan.noun }} in force for {{ v.scope_label }}; the version active for the same target now stops being active." data-confirm-title="Make this version active?" data-confirm-ok="Make active"></button>
+                                            </form>
+                                        {% else %}
+                                            <span class="ps-radio" role="radio" aria-checked="false" aria-disabled="true" title="Only an Owner or Admin can make a version active"></span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}<p class="db-empty">No versions for {{ year|add:"-1" }}–{{ year|add:"1" }} yet.{% if can_edit %} Use <strong>New version</strong> to start.{% endif %}</p>{% endif %}
+                </div>
+            </div>
+        </div>
+
+        {# 2 ---------------------------------------------------- monthly targets #}
+        <div class="db-panel ps-panel" x-show="step === 'monthly'" x-cloak role="tabpanel" aria-labelledby="tab-monthly">
+            <div class="ps-panel-grid">
+                <aside class="ps-how">
+                    <h3>How it works</h3>
+                    <ul class="pl-items">
+                        <li>Open a version's table and type or paste: <strong>rooms available</strong> on top, then each segment's <strong>nights, ADR and revenue</strong> by month.</li>
+                        <li>View room nights, room revenue, ADR, or all three under each other.</li>
+                        <li>Select cells like a spreadsheet: type, paste from Excel, <kbd>Delete</kbd> to clear.</li>
+                        <li>Occupancy, the extra lines and total revenue are worked out underneath.</li>
+                    </ul>
+                </aside>
+                <div class="ps-body">
+                    <div class="ps-toolbar"><h3>Open a version's table</h3></div>
+                    {% if versions %}
+                    <div class="pl-table-wrap ps-table-wrap">
+                        <table class="pl-table ps-table">
+                            <thead><tr><th>Version</th><th>Year</th><th>For</th><th>Lines</th><th>Status</th><th></th></tr></thead>
+                            <tbody>
+                            {% for v in versions %}
+                                <tr>
+                                    <td><strong>{{ v.name }}</strong></td><td>{{ v.year }}</td><td>{{ v.target_name }}</td>
+                                    <td>{% if v.n_lines %}{{ v.n_lines|intcomma }}{% else %}<span class="dm-chip tone-idle">empty</span>{% endif %}</td>
+                                    <td><span class="dm-chip {% if v.status == 'draft' %}tone-idle{% elif v.status == 'approved' %}tone-info{% else %}tone-soft{% endif %}">{{ v.get_status_display }}</span></td>
+                                    <td><div class="ps-actions"><a href="{% url plan.u.editor pk=v.pk %}" class="btn btn-secondary btn-sm"><i class="fas fa-table" aria-hidden="true"></i> {% if v.is_editable %}Edit{% else %}View{% endif %}</a></div></td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}<p class="db-empty">Create a version in step 1 first.</p>{% endif %}
+                </div>
+            </div>
+        </div>
+
+        {# 3 ---------------------------------------------------- segments #}
+        <div class="db-panel ps-panel" x-show="step === 'segments'" x-cloak role="tabpanel" aria-labelledby="tab-segments">
+            <div class="ps-panel-grid">
+                <aside class="ps-how">
+                    <h3>How it works</h3>
+                    <ul class="pl-items">
+                        <li>Each property uses <strong>its own segmentation</strong>: the segments its PMS market codes are mapped to (Settings › Mappings › Segmentation).</li>
+                        <li>A property without mapped segments cannot be budgeted by segment: map its market codes first.</li>
+                        <li>Every property also gets four extra lines, revenue only (+ or −): {{ extra_labels|join:", " }}.</li>
+                    </ul>
+                </aside>
+                <div class="ps-body">
+                    <div class="ps-toolbar">
+                        <h3>Segments by property</h3>
+                        <a href="{% url 'settings_mappings:detail-list' domain='segmentations' %}?unmapped=on" class="btn btn-secondary btn-sm"><i class="fas fa-project-diagram" aria-hidden="true"></i> Map market codes</a>
+                    </div>
+                    {% if seg_rows %}
+                    <div class="pl-table-wrap ps-table-wrap">
+                        <table class="pl-table ps-table">
+                            <thead><tr><th>Property</th><th>Segments</th></tr></thead>
+                            <tbody>
+                            {% for r in seg_rows %}
+                                <tr><td><strong>{{ r.property.resort }}</strong> <span class="db-muted">{{ r.property.name }}</span></td>
+                                    <td><span class="dm-chip {% if r.segments %}tone-ok{% else %}tone-warn{% endif %}">{% if r.segments %}{{ r.segments }} segments{% else %}no mapped segments{% endif %}</span></td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}<p class="db-empty">Choose properties with a PMS resort code in the switcher.</p>{% endif %}
+                </div>
+            </div>
+        </div>
+
+        {# 4 ---------------------------------------------------- daily phasing #}
+        <div class="db-panel ps-panel" x-show="step === 'daily'" x-cloak role="tabpanel" aria-labelledby="tab-daily">
+            <div class="ps-panel-grid">
+                <aside class="ps-how">
+                    <h3>How it works</h3>
+                    <ul class="pl-items">
+                        <li>Spreads each month over its days so the Dashboard can compare any period. <strong>Month totals never change.</strong></li>
+                        <li>Choose: even, last year's weekday mix, your own weekday weights, or last year day by day (same weekday).</li>
+                        <li>Per property or for every property of a version, on the version page.</li>
+                        <li>Change single days in the editor: pick <em>Days of …</em>. A {{ plan.noun }} loaded by day is used as it is.</li>
+                    </ul>
+                </aside>
+                <div class="ps-body">
+                    <div class="ps-toolbar"><h3>Drafts you can phase</h3></div>
+                    {% if draft_versions %}
+                    <div class="pl-table-wrap ps-table-wrap">
+                        <table class="pl-table ps-table">
+                            <thead><tr><th>Version</th><th>Year</th><th>For</th><th></th></tr></thead>
+                            <tbody>
+                            {% for v in draft_versions %}
+                                <tr><td><strong>{{ v.name }}</strong></td><td>{{ v.year }}</td><td>{{ v.target_name }}</td>
+                                    <td><div class="ps-actions"><a href="{% url plan.u.version pk=v.pk %}#phasing" class="btn btn-secondary btn-sm"><i class="fas fa-stream" aria-hidden="true"></i> Phase</a></div></td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}<p class="db-empty">No draft version: phasing is set while a version is a draft.</p>{% endif %}
+                </div>
+            </div>
+        </div>
+
+        {# 5 ---------------------------------------------------- import #}
+        <div class="db-panel ps-panel" x-show="step === 'import'" x-cloak role="tabpanel" aria-labelledby="tab-import">
+            <div class="ps-panel-grid">
+                <aside class="ps-how">
+                    <h3>How it works</h3>
+                    <ul class="pl-items">
+                        <li>Download the template for the properties in your scope, by month or by day.</li>
+                        <li>Fill it in Excel and load it into a <strong>draft</strong>: it stays a draft until approved; deleting the version removes it.</li>
+                        <li>Every row is checked first: one problem refuses the whole file. A row already in the version, or twice in the file, is refused.</li>
+                    </ul>
+                </aside>
+                <div class="ps-body ps-two">
+                    <form method="get" action="{% url plan.u.template %}" class="ps-card js-tpl">
+                        <h3><span class="pl-num">a</span> Download the template</h3>
+                        <div class="ps-fields">
+                            <label class="ps-field"><span class="ps-label">Year</span>
+                                <select name="year">{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+                            <div class="ps-field"><span class="ps-label">{{ plan.Label }} by</span>
+                                <span class="choice-chips" role="group" aria-label="{{ plan.Label }} by">
+                                    <label class="choice-chip"><input type="radio" name="granularity" value="month" checked><span>By month</span></label>
+                                    <label class="choice-chip"><input type="radio" name="granularity" value="day"><span>By day</span></label>
+                                </span></div>
+                        </div>
+                        <div class="ps-card-foot">
+                            <span class="db-small db-muted"><i class="fas fa-building" aria-hidden="true"></i> {{ scope_props|length|intcomma }} propert{{ scope_props|length|pluralize:"y,ies" }} of your scope</span>
+                            <button type="submit" class="btn btn-primary btn-sm"{% if not scope_props %} disabled{% endif %}><i class="fas fa-download" aria-hidden="true"></i> Download template</button>
+                        </div>
+                    </form>
+                    {% if can_edit %}
+                    {% if draft_versions %}
+                    <form method="post" enctype="multipart/form-data" class="ps-card" x-data="{ v: '{{ draft_versions.0.pk }}' }"
+                          :action="'{% url plan.u.upload pk=0 %}'.replace('/0/', '/' + v + '/')" action="{% url plan.u.upload pk=draft_versions.0.pk %}">
+                        {% csrf_token %}
+                        <h3><span class="pl-num">b</span> Load the filled file</h3>
+                        <div class="ps-fields">
+                            <label class="ps-field"><span class="ps-label">Into the draft</span>
+                                <select x-model="v">{% for v in draft_versions %}<option value="{{ v.pk }}">{{ v.name }} ({{ v.year }} · {{ v.target_name }})</option>{% endfor %}</select></label>
+                            <p class="db-small db-muted ps-note">Excel (.xlsx, .xlsm) or .csv, in the template's layout.</p>
+                        </div>
+                        <div class="ps-card-foot">
+                            <input type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-upload" aria-hidden="true"></i> Load</button>
+                        </div>
+                    </form>
+                    {% else %}
+                    <div class="ps-card">
+                        <h3><span class="pl-num">b</span> Load the filled file</h3>
+                        <p class="db-empty">Create a draft version in step 1 to load figures into.</p>
+                    </div>
+                    {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# ---------------------------------------------------------------- dashboard #}
+    <section id="plan-dashboard">
+        <div class="db-section-head">
+            <h2>Dashboard</h2>
+            <p>{{ plan.Label }} {{ year }} against actual and last year{% if budget_props %} · active {{ plan.noun }} of {{ budget_props|length }} of {{ scope_props|length }} propert{{ scope_props|length|pluralize:"y,ies" }}{% endif %}</p>
+        </div>
+        {% if chart.properties %}
+        {{ chart|json_script:"plan-chart-data" }}
+        <div class="pc" data-label="{{ plan.Label }}" data-noun="{{ plan.noun }}" data-days-url="{% url plan.u.trend_days %}">
+            <div class="pc-cards" role="tablist" aria-label="Measure">
+                <button type="button" class="pc-card" data-metric="revenue" role="tab"><span>Room revenue</span><strong data-v="budget">–</strong><em data-v="actual"></em><em data-v="ly"></em></button>
+                <button type="button" class="pc-card" data-metric="occupancy" role="tab"><span>Occupancy</span><strong data-v="budget">–</strong><em data-v="actual"></em><em data-v="ly"></em></button>
+                <button type="button" class="pc-card" data-metric="adr" role="tab"><span>ADR</span><strong data-v="budget">–</strong><em data-v="actual"></em><em data-v="ly"></em></button>
+                <button type="button" class="pc-card" data-metric="revpar" role="tab"><span>RevPAR</span><strong data-v="budget">–</strong><em data-v="actual"></em><em data-v="ly"></em></button>
+                <button type="button" class="pc-card" data-metric="nights" role="tab"><span>Room nights</span><strong data-v="budget">–</strong><em data-v="actual"></em><em data-v="ly"></em></button>
+            </div>
+
+            <div class="db-panel pc-panel">
+                <div class="pc-head">
+                    <div>
+                        <h3 class="pc-title"></h3>
+                        <p class="pc-sub"></p>
+                    </div>
+                    <div class="pc-controls">
+                        <nav class="db-seg db-seg-sm pc-view" aria-label="Chart by">
+                            <button type="button" data-view="month" class="is-active">By month</button>
+                            <button type="button" data-view="day">By day</button>
+                        </nav>
+                        <span class="pc-month-nav" hidden>
+                            <button type="button" class="btn btn-ghost btn-sm" data-step="-1" aria-label="Previous month"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                            <strong class="pc-month-label"></strong>
+                            <button type="button" class="btn btn-ghost btn-sm" data-step="1" aria-label="Next month"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+                        </span>
+                    </div>
+                    <div class="pc-legend">
+                        <span><i class="pc-sw pc-sw-budget"></i>{{ plan.Label }}</span>
+                        <span><i class="pc-sw pc-sw-actual"></i>Actual</span>
+                        <span><i class="pc-sw pc-sw-otb"></i>On the books</span>
+                        <span><i class="pc-sw pc-sw-ly"></i>Last year</span>
+                        <button type="button" class="pl-link pc-toggle-table"><i class="fas fa-table" aria-hidden="true"></i> <span>Show numbers</span></button>
+                    </div>
+                </div>
+                <p class="pc-warn" hidden></p>
+                <div class="pc-chart" aria-label="Month by month chart"></div>
+                <div class="pc-month-table pl-table-wrap" hidden></div>
+            </div>
+
+            <div class="db-panel pc-props pl-table-wrap">
+                <div class="pc-props-head">
+                    <p><strong>Properties</strong> <span class="db-muted">· click to filter the chart, click again to remove; several can be picked</span></p>
+                    <button type="button" class="pl-link pc-clear" hidden><i class="fas fa-times" aria-hidden="true"></i> Show all</button>
+                </div>
+                <table class="pl-table pc-table">
+                    <thead><tr><th></th><th>Property</th><th>Version in force</th><th>Cur.</th><th class="pc-mh">{{ plan.Label }}</th><th class="pc-mh">Actual + OTB</th><th>vs {{ plan.noun }}</th><th class="pc-mh">Last year</th><th>vs last year</th><th></th></tr></thead>
+                    <tbody>
+                    {% for r in chart.properties %}
+                        <tr data-id="{{ r.id }}" tabindex="0" title="Filter the chart to {{ r.resort }}">
+                            <td><span class="pc-check" aria-hidden="true"></span></td>
+                            <td><strong>{{ r.resort }}</strong> <span class="db-muted">{{ r.name }}</span></td>
+                            <td class="db-small">{% if r.version %}{{ r.version }}{% else %}<span class="db-muted">none active</span>{% endif %}</td>
+                            <td>{{ r.currency }}</td>
+                            <td data-c="budget">–</td><td data-c="actual">–</td><td data-c="vb">–</td><td data-c="ly">–</td><td data-c="vly">–</td>
+                            <td>{% for b in by_property %}{% if b.property.pk == r.id and b.version %}<a href="{% url plan.u.editor pk=b.version.pk %}?property={{ r.id }}" class="pl-link" title="Open this property's {{ plan.noun }}" onclick="event.stopPropagation()">Open <i class="fas fa-chevron-right" aria-hidden="true"></i></a>{% endif %}{% endfor %}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot><tr class="pl-grand"><td></td><td class="pc-foot-label">Total</td><td></td><td class="pc-foot-cur"></td><td data-c="budget"></td><td data-c="actual"></td><td data-c="vb"></td><td data-c="ly"></td><td data-c="vly"></td><td></td></tr></tfoot>
+                </table>
+                {% if no_budget %}<p class="db-small db-muted">No active {{ year }} {{ plan.noun }} ({{ no_budget|length }}): {% for p in no_budget|slice:":30" %}{{ p.resort }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if no_budget|length > 30 %} and {{ no_budget|length|add:"-30" }} more{% endif %}.</p>{% endif %}
+            </div>
+        </div>
+        <script src="{% static 'js/plan_chart.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}"></script>
+        {% else %}
+        <div class="pl-chart">
+            <i class="fas fa-chart-area" aria-hidden="true"></i>
+            <span>Month by month: {{ plan.noun }} against actual and last year. Fills in once a {{ year }} version is approved and active, or once the property's reservations are loaded.</span>
+        </div>
+        {% endif %}
+    </section>
+
+    {% if plan.is_forecast %}{% include 'planning/forecast/system_section.html' %}{% endif %}
+
+</div>
+<script src="{% static 'js/plan_template.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}" defer></script>
+{% endblock %}

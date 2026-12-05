@@ -6,3 +6,6 @@ class PropertiesCoreConfig(AppConfig):
     name = 'apps.properties.core'
     label = 'propertycore'
     verbose_name = 'Properties'
+
+    def ready(self):
+        from apps.properties.core import signals  # noqa: F401  (new organizations get the standard attributes)

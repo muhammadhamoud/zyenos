@@ -43,6 +43,10 @@ from apps.settings.mappings.models import (
     SegmentCategory,
     SegmentDetail,
     SegmentGroup,
+    SourceCategory,
+    SourceDetail,
+    SourceGroup,
+    SourceMapping,
     TravelAgentCategory,
     TravelAgentDetail,
     TravelAgentGroup,
@@ -133,6 +137,7 @@ register_hierarchy_admin(LoyaltyGroup, LoyaltyCategory, LoyaltyMapping, LoyaltyD
 register_hierarchy_admin(OriginGroup, OriginCategory, OriginMapping, OriginDetail)
 register_hierarchy_admin(PackageGroup, PackageCategory, PackageMapping, PackageDetail)
 register_hierarchy_admin(TravelAgentGroup, TravelAgentCategory, TravelAgentMapping, TravelAgentDetail)
+register_hierarchy_admin(SourceGroup, SourceCategory, SourceMapping, SourceDetail)
 register_hierarchy_admin(BookingSourceGroup, BookingSourceCategory, BookingSourceMapping, BookingSourceDetail)
 # register_hierarchy_admin(RateCodeGroup, RateCodeCategory, RateCodeMapping, RateCodeDetail)
 # register_hierarchy_admin(DayOfWeekGroup, DayOfWeekMapping)
@@ -218,7 +223,7 @@ class RateCodeDetailAdmin(HierarchyDetailAdmin):
         'origin__name',
         'origin__code',
         'source_system__name',
-        'source_system__code',
+        'source_system__slug',
     )
     list_filter = PropertyScopedAdmin.list_filter + (
         'mapping',

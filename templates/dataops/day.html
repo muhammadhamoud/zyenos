@@ -1,0 +1,131 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{{ property.name }} {{ cell.date|date:"d M Y" }} · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="profile-page">
+    <div class="profile-main">
+        <div class="card">
+            <div class="card-body">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-lg font-semibold">{{ property.name }} <code class="text-sm font-normal text-slate-500">{{ property.resort }}</code></h1>
+                        <p class="text-sm text-slate-500">Business date {{ cell.date|date:"l d F Y" }}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <a class="btn btn-secondary btn-sm" href="{% url 'dataops:day' property.pk prev_day|date:'Y-m-d' %}"><i class="fas fa-chevron-left text-xs"></i> {{ prev_day|date:"d M" }}</a>
+                        {% if next_day %}<a class="btn btn-secondary btn-sm" href="{% url 'dataops:day' property.pk next_day|date:'Y-m-d' %}">{{ next_day|date:"d M" }} <i class="fas fa-chevron-right text-xs"></i></a>{% endif %}
+                    </div>
+                </div>
+                <div class="dm-status tone-{% if cell.stale %}warn{% else %}{{ cell.tone }}{% endif %}">
+                    <i class="fas {{ cell.icon }}"></i>
+                    <div><strong>{{ cell.label }}</strong><p>{{ cell.reason }}</p></div>
+                </div>
+                <dl class="org-facts">
+                    <div><dt>Expected file</dt><dd><code class="text-xs">{{ expected_name }}</code></dd></div>
+                    <div><dt>File</dt><dd>{% if cell.file_name %}<code class="text-xs">{{ cell.file_name }}</code>{% else %}—{% endif %}</dd></div>
+                    <div><dt>Produced by the PMS</dt><dd>{{ cell.extract_ts|date:"d M Y H:i"|default:"—" }}</dd></div>
+                    <div><dt>Received</dt><dd>{{ cell.received_at|date:"d M Y H:i"|default:"—" }}</dd></div>
+                    <div><dt>Loaded</dt><dd>{{ cell.loaded_at|date:"d M Y H:i"|default:"—" }}</dd></div>
+                    {% if cell.covered_by %}<div><dt>Covered by</dt><dd><a class="link" href="{% url 'dataops:day' property.pk cell.covered_by|date:'Y-m-d' %}">{{ cell.covered_by|date:"d M" }} file</a></dd></div>{% endif %}
+                </dl>
+            </div>
+        </div>
+
+        {% if cell.processes %}
+            <div class="card">
+                <div class="card-header"><h2 class="section-title">Parts of the file</h2><span class="text-xs text-slate-500">from etl.load_log</span></div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Part</th><th>Status</th><th>Rows received</th><th>New</th><th>Changed</th><th>Removed</th><th>Note</th></tr></thead>
+                        <tbody>
+                            {% for p in cell.processes %}
+                                <tr>
+                                    <td class="font-medium">{{ p.process }}</td>
+                                    <td>{% if p.status == 'SUCCESS' %}<span class="badge badge-success">Loaded</span>{% elif p.status == 'FAILED' %}<span class="badge badge-danger">Failed</span>{% else %}<span class="badge badge-info">{{ p.status|title }}</span>{% endif %}</td>
+                                    <td>{{ p.received }}</td><td>{{ p.inserted }}</td><td>{{ p.updated }}</td><td>{{ p.deleted }}</td>
+                                    <td class="text-xs">{% if p.error %}<span class="text-rose-600">{{ p.error|truncatechars:220 }}</span>{% elif p.truncated %}<span class="text-amber-700">Cut by the PMS: {{ p.truncated|join:", " }}</span>{% endif %}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% endif %}
+
+        {% if can_send and cell.status != 'none' %}
+            <div class="card">
+                <div class="card-header"><h2 class="section-title">Send the file</h2></div>
+                <form method="post" enctype="multipart/form-data" class="card-body dm-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="upload">
+                    <p class="text-sm text-slate-500">The property's file for this day, named <code class="text-xs">{{ expected_name }}</code>. It goes into the loader inbox and loads with the next scheduled load.</p>
+                    <div class="dm-form-row">
+                        <label class="btn btn-secondary dm-file" title="Choose the XML file">
+                            <input type="file" name="file" accept=".xml,.XML" required class="dm-file-input" data-file-label="Choose file">
+                            <i class="fas fa-folder-open text-xs"></i><span data-file-name>Choose file</span>
+                        </label>
+                        <input type="text" name="note" maxlength="255" placeholder="Note (optional)" class="block w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                        <button class="btn btn-primary whitespace-nowrap"><i class="fas fa-upload text-xs"></i> Send file</button>
+                    </div>
+                </form>
+            </div>
+            <div class="card">
+                <div class="card-header"><h2 class="section-title">Ask the site team to reload</h2></div>
+                <form method="post" class="card-body dm-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="request">
+                    <p class="text-sm text-slate-500">For example when the file was sent to the site team another way, or the day loaded with wrong or missing data.</p>
+                    <div class="dm-form-row">
+                        <input type="text" name="message" maxlength="500" placeholder="What happened? (optional)" class="block w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                        <button class="btn btn-secondary whitespace-nowrap"><i class="fas fa-sync-alt text-xs"></i> Request reload</button>
+                    </div>
+                </form>
+            </div>
+        {% endif %}
+    </div>
+
+    <aside class="space-y-4">
+        <div class="card">
+            <div class="card-body">
+                <h2 class="font-semibold">Reload requests</h2>
+                <ul class="mt-3 space-y-3 text-sm">
+                    {% for r in requests %}
+                        <li>
+                            <span class="badge {% if r.status == 'open' %}badge-warning{% elif r.status == 'done' %}badge-success{% else %}badge-info{% endif %}">{{ r.get_status_display }}</span>
+                            <span class="text-xs text-slate-500">{{ r.requested_by.get_full_name|default:r.requested_by.email|default:"—" }}, {{ r.created_at|date:"d M H:i" }}</span>
+                            {% if r.message %}<p class="mt-1">{{ r.message }}</p>{% endif %}
+                            {% if r.resolved_at %}<p class="mt-1 text-xs text-slate-500">{{ r.get_status_display }} by {{ r.resolved_by.get_full_name|default:r.resolved_by.email }} {{ r.resolved_at|date:"d M H:i" }}{% if r.resolution_note %}: {{ r.resolution_note }}{% endif %}</p>{% endif %}
+                            {% if is_site_team and r.status == 'open' %}
+                                <form method="post" class="mt-2 flex gap-2">
+                                    {% csrf_token %}<input type="hidden" name="request" value="{{ r.pk }}">
+                                    <input type="text" name="note" maxlength="255" placeholder="Note" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                    <button name="action" value="done" class="btn btn-primary btn-sm">Done</button>
+                                    <button name="action" value="declined" class="btn btn-secondary btn-sm">Decline</button>
+                                </form>
+                            {% endif %}
+                        </li>
+                    {% empty %}
+                        <li class="text-slate-500">None.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-body">
+                <h2 class="font-semibold">Files sent from the portal</h2>
+                <ul class="mt-3 space-y-2 text-sm">
+                    {% for u in uploads %}
+                        <li><code class="text-xs">{{ u.file_name }}</code><br><span class="text-xs text-slate-500">{{ u.uploaded_by.get_full_name|default:u.uploaded_by.email|default:"—" }}, {{ u.created_at|date:"d M H:i" }} · {{ u.size_bytes|filesizeformat }}</span>{% if u.note %}<br><span class="text-xs">{{ u.note }}</span>{% endif %}</li>
+                    {% empty %}
+                        <li class="text-slate-500">None.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </aside>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+{# the Choose file button is handled site-wide by static/js/file_inputs.js #}
+{% endblock %}

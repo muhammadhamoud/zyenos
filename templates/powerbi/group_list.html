@@ -6,68 +6,38 @@
 {% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-    <div class="rounded-3xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-    <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <form method="get" class="w-full md:w-auto md:min-w-[320px]">
-            <div class="rounded-2xl border border-slate-200 bg-white shadow-panel dark:border-slate-700 dark:bg-slate-900">
-                <div class="flex items-center gap-3 rounded-2xl px-4 py-3">
-                    <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m1.6-5.15a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 0 1 13.5 0Z"/>
-                    </svg>
-
-                    <input
-                        type="text"
-                        name="q"
-                        value="{{ request.GET.q }}"
-                        placeholder="Search groups..."
-                        class="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
-                        autocomplete="off"
-                    >
-
-                    {% if request.GET.q %}
-                        <a
-                            href="{{ request.path }}"
-                            class="text-xs text-slate-400 transition hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
-                            aria-label="Clear search"
-                        >
-                            <i class="fas fa-times"></i>
-                        </a>
-                    {% endif %}
-                </div>
+<div class="space-y-4">
+    {# Same toolbar as the other list pages: one search for groups and reports. #}
+    <div class="card">
+        <form method="get" class="toolbar">
+            <div class="toolbar-search">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" name="q" value="{{ q }}" placeholder="Search groups and reports" aria-label="Search groups and reports"
+                       class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            </div>
+            {% if q %}<a href="{{ request.path }}" class="btn btn-ghost" title="Clear search"><i class="fas fa-times text-xs"></i><span class="hidden sm:inline">Clear</span></a>{% endif %}
+            <div class="toolbar-actions">
+                <span class="toolbar-meta">{{ report_groups|length }} group{{ report_groups|length|pluralize }}{% if q %} · {{ matching_reports|length }} report{{ matching_reports|length|pluralize }}{% endif %}</span>
             </div>
         </form>
-
-
-        <!-- <form method="get" class="w-full md:w-auto md:min-w-[320px]">
-        <input
-            type="text"
-            name="q"
-            value="{{ request.GET.q }}"
-            placeholder="Search groups"
-            class="w-full rounded-2xl border border-slate-300 px-4 py-3 dark:border-slate-700 dark:bg-slate-900"
-        >
-        </form> -->
-        <!-- <div class="flex items-center justify-between">
-            <div class="hidden md:block">
-                {% include 'powerbi/report_filters.html' with mode='dropdown' input_id='report-search-nav' %}
+        {% if q and matching_reports %}
+            <div class="report-hits">
+                {% for r in matching_reports %}
+                    <a href="{{ r.get_absolute_url }}" class="report-hit"><i class="fas fa-chart-line text-[11px] text-slate-400"></i> <span class="font-medium">{{ r.name }}</span> <span class="text-xs text-slate-500">· {{ r.report_group.name }}</span></a>
+                {% endfor %}
             </div>
-        </div> -->
-        <div>
-            {% include 'powerbi/report_filters.html' with mode='inline' input_id='report-search-inline' %}
-        </div>
-    </div>
+        {% endif %}
     </div>
 
-    <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
     {% for group in report_groups %}
         <a href="{% url 'powerbi:group-detail' slug=group.slug %}"
-           class="group relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-soft ring-1 ring-transparent transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl dark:border-slate-800 dark:bg-slate-900 hover:border-{{ group.color }}-300 dark:hover:border-{{ group.color }}-700 hover:ring-{{ group.color }}-200 dark:hover:ring-{{ group.color }}-800">
+           class="group relative overflow-hidden rounded-xl border border-slate-200 bg-white p-4 shadow-soft ring-1 ring-transparent transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl dark:border-slate-800 dark:bg-slate-900 hover:border-{{ group.color }}-300 dark:hover:border-{{ group.color }}-700 hover:ring-{{ group.color }}-200 dark:hover:ring-{{ group.color }}-800">
 
             <div class="absolute inset-x-0 top-0 h-1 bg-{{ group.color }}-500 transition-all duration-300 group-hover:h-1.5"></div>
 
             {% if group.image %}
-                <div class="mb-4 overflow-hidden rounded-2xl">
+                <div class="mb-4 overflow-hidden rounded-xl">
                     <img src="{{ group.image.url }}"
                          alt="{{ group.name }}"
                          class="h-40 w-full object-cover transition-transform duration-300 group-hover:scale-105">
@@ -77,7 +47,7 @@
             <div class="flex items-start justify-between gap-4">
                 <div class="flex items-start gap-3">
                     {% if group.icon %}
-                        <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl shadow-soft transition-all duration-300 group-hover:scale-110 bg-{{ group.color }}-100 text-{{ group.color }}-600 dark:bg-{{ group.color }}-500/10 dark:text-{{ group.color }}-400">
+                        <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-2xl shadow-soft transition-all duration-300 group-hover:scale-110 bg-{{ group.color }}-100 text-{{ group.color }}-600 dark:bg-{{ group.color }}-500/10 dark:text-{{ group.color }}-400">
                             <i class="fas {{ group.icon }}"></i>
                         </div>
                     {% endif %}
@@ -93,7 +63,7 @@
                                 {{ group.description }}
                             </p>
                         {% endif %}
-                        <p class="mt-4 text-sm text-blue-600">{{ group.reports.count }} reports →</p>
+                        <p class="mt-4 text-sm text-blue-600">{{ group.visible_reports }} report{{ group.visible_reports|pluralize }} →</p>
                     </div>
                 </div>
 

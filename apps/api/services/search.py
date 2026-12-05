@@ -1,22 +1,21 @@
-from django.conf import settings
+from apps.core.common.access import get_accessible_properties
+from apps.powerbi.embedded.selectors import get_accessible_reports
 
 
 class SearchService:
-    """OpenSearch/Elasticsearch facade with safe database fallback."""
+    """Autocomplete over the properties and reports the user may access."""
 
-    def __init__(self):
-        self.enabled = bool(getattr(settings, 'OPENSEARCH_URL', '') or getattr(settings, 'ELASTICSEARCH_URL', ''))
-
-    def autocomplete(self, query, user=None, limit=10):
-        # Production hook: replace with opensearch-py / elasticsearch DSL query.
-        from apps.properties.core.models import Property
-        from apps.powerbi.embedded.models import PowerBIReport
-
-        results = []
-        if query:
-            for prop in Property.objects.filter(name__icontains=query, is_active=True)[:limit]:
-                results.append({'type': 'property', 'id': prop.id, 'label': prop.name, 'url': f'/properties/{prop.slug}'})
-            remaining = max(limit - len(results), 0)
-            for report in PowerBIReport.objects.filter(name__icontains=query, is_active=True)[:remaining]:
-                results.append({'type': 'report', 'id': report.id, 'label': report.name, 'url': f'/reports/{report.slug}'})
+    def autocomplete(self, query: str, user, limit: int = 10) -> list[dict]:
+        if not query:
+            return []
+        results = [
+            {'type': 'property', 'id': prop.id, 'label': prop.name, 'url': f'/properties/{prop.slug}'}
+            for prop in get_accessible_properties(user).filter(name__icontains=query)[:limit]
+        ]
+        remaining = limit - len(results)
+        if remaining > 0:
+            results += [
+                {'type': 'report', 'id': report.id, 'label': report.name, 'url': report.get_absolute_url()}
+                for report in get_accessible_reports(user).filter(name__icontains=query)[:remaining]
+            ]
         return results

@@ -7,7 +7,7 @@ from apps.properties.core.selectors import get_accessible_properties
 
 class FileFilterForm(StyledFormMixin, forms.Form):
     q = forms.CharField(required=False, label='Search')
-    property = forms.ModelChoiceField(required=False, queryset=None)
+    property = forms.ModelChoiceField(required=False, queryset=None, empty_label='All properties')
     source_system = forms.ModelChoiceField(required=False, queryset=SourceSystem.objects.none())
     file_type = forms.CharField(required=False)
     status = forms.ChoiceField(required=False, choices=[('', 'All statuses')] + list(FileRecord.LifecycleStatus.choices))

@@ -1,0 +1,463 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{{ version.name }} editor · {{ plan.Label }} · {{ APP_NAME }}{% endblock %}
+{% block page_title %}{{ version.name }}{% endblock %}
+{% block content %}
+<div class="db" x-data="budgetGrid('{{ grid_url|escapejs }}', {{ can_edit|yesno:'true,false' }}, '{{ csrf_token }}')" x-init="load()"
+     @mouseup.window="drag = false">
+    <div class="db-head">
+        <div class="db-head-text">
+            <p class="db-scope"><i class="fas fa-table" aria-hidden="true"></i> {{ version.name }} <span class="db-muted">· {{ version.year }} · {{ prop.name|default:"no property" }}</span>
+                <span class="dm-chip {% if version.status == 'draft' %}tone-idle{% elif version.status == 'approved' %}tone-info{% else %}tone-soft{% endif %}">{{ version.get_status_display }}</span></p>
+            <p class="db-sub guide-line">
+                <span x-text="brief()"></span>{% if not can_edit %} · read only{% endif %}
+                <span class="guide-tip" tabindex="0" aria-label="How this editor works">
+                    <i class="fas fa-question-circle" aria-hidden="true"></i>
+                    <span class="guide-pop" role="tooltip">
+                        <strong>How it works</strong>
+                        <span class="guide-pop-lead" x-text="subtitle()"></span>
+                        {% if can_edit %}
+                        <ul>
+                            <li>Click a cell and type; drag or <kbd>Shift</kbd>+click to select a block.</li>
+                            <li>Paste a block from Excel; <kbd>Delete</kbd> clears the selection.</li>
+                            <li>Room nights changed: the ADR is kept.</li>
+                            <li>Revenue changed: the room nights are kept.</li>
+                            <li>ADR changed: revenue = room nights × ADR.</li>
+                        </ul>
+                        {% else %}<span>Read only: this version is {{ version.get_status_display|lower }}.</span>{% endif %}
+                    </span>
+                </span>
+            </p>
+        </div>
+        <div class="db-periods">
+            {% if properties|length > 1 %}
+            <form method="get" class="pl-inline"><select name="property" onchange="this.form.submit()" aria-label="Property">
+                {% for p in properties %}<option value="{{ p.pk }}"{% if p.pk == prop.pk %} selected{% endif %}>{{ p.resort }} · {{ p.name }}</option>{% endfor %}
+            </select></form>
+            {% endif %}
+            <span class="pl-currency" x-show="g" x-cloak>
+                <select x-model="currency" @change="changeCurrency()" aria-label="Currency" class="pl-month-pick" title="Currency of the revenue shown">
+                    <template x-for="c in (g ? g.currencies : [])" :key="c"><option :value="c" x-text="c + (g && c === g.base_currency ? ' (own)' : '')" :selected="c === currency"></option></template>
+                </select>
+                {% if can_edit %}
+                <button type="button" class="btn btn-ghost btn-sm" @click="addCur.open = !addCur.open" title="Hold this property's {{ plan.noun }} in another currency too"><i class="fas fa-plus" aria-hidden="true"></i> Currency</button>
+                <button type="button" class="btn btn-ghost btn-sm" x-show="g && g.currencies.length > 1 && currency !== g.base_currency" @click="removeCurrency()" title="Remove this currency's figures"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                {% endif %}
+            </span>
+            <select x-model.number="month" @change="changeMonth()" aria-label="Months or days" class="pl-month-pick">
+                <option value="0">Months of {{ version.year }}</option>
+                {% for m in month_names %}<option value="{{ forloop.counter }}">Days of {{ m }}</option>{% endfor %}
+            </select>
+            <nav class="db-seg" aria-label="Measure">
+                <button type="button" @click="setView('nights')" :class="{ 'is-active': view === 'nights' }">Room nights</button>
+                <button type="button" @click="setView('revenue')" :class="{ 'is-active': view === 'revenue' }">Room revenue</button>
+                <button type="button" @click="setView('adr')" :class="{ 'is-active': view === 'adr' }">ADR</button>
+                <button type="button" @click="setView('all')" :class="{ 'is-active': view === 'all' }">All</button>
+            </nav>
+            <a href="{% url plan.u.version pk=version.pk %}" class="btn btn-secondary btn-sm">Back to version</a>
+        </div>
+    </div>
+
+    <div class="dm-alert" x-show="error" x-cloak><span x-text="error"></span> <button type="button" class="pl-link" @click="error = ''">Dismiss</button></div>
+
+    {% if can_edit %}
+    <form class="pl-form pl-adjust" x-show="addCur.open" x-cloak @submit.prevent="addCurrency()">
+        <strong>Add a currency</strong>
+        <label>Code <input type="text" x-model="addCur.code" maxlength="3" placeholder="USD" required class="pl-code-input" @input="addCur.code = addCur.code.toUpperCase()"></label>
+        <label>from <select x-model="addCur.source"><template x-for="c in (g ? g.currencies.filter(x => g.present.includes(x)) : [])" :key="c"><option :value="c" x-text="c"></option></template></select></label>
+        <label>at <input type="number" step="any" min="0" x-model="addCur.rate" placeholder="0.2723" required> <span x-text="(addCur.code || '…') + ' per ' + (addCur.source || '…')"></span></label>
+        <button type="submit" class="btn btn-primary btn-sm" :disabled="saving">Add</button>
+        <button type="button" class="btn btn-ghost btn-sm" @click="addCur.open = false">Cancel</button>
+        <span class="db-muted db-small">Revenue is converted at the rate (then change any cell); room nights and rooms available are the same in every currency.</span>
+    </form>
+    {% endif %}
+
+    {% if can_edit %}
+    <form class="pl-form pl-adjust" @submit.prevent="adjust()">
+        <strong>Adjust</strong>
+        <select x-model="adj.metric" aria-label="Measure">
+            <option value="nights">room nights</option><option value="revenue">room revenue</option>
+            <option value="adr">ADR</option><option value="capacity">rooms available</option>
+        </select>
+        <label>by <input type="number" step="0.1" x-model="adj.percent" placeholder="+5 or -10" required> %</label>
+        <label>for <select x-model="adj.row"><option value="">every line</option>
+            <template x-for="r in (g ? g.rows : [])" :key="r.key"><option :value="r.key" x-text="r.code + ' · ' + r.name"></option></template></select></label>
+        <label>in <select x-model="adj.month"><option value="">every month</option>
+            <template x-for="(m, i) in monthNames" :key="i"><option :value="String(i + 1)" x-text="m"></option></template></select></label>
+        <button type="submit" class="btn btn-secondary btn-sm" :disabled="saving">Apply</button>
+        <span class="db-muted db-small">A negative % takes some out.</span>
+    </form>
+    {% endif %}
+
+    <div class="db-panel pl-grid-wrap" tabindex="0" x-ref="wrap" @keydown="key($event)" @paste="paste($event)" @copy="copy($event)"
+         aria-label="{{ plan.Label }} table: arrow keys to move, type to change a value">
+        <template x-if="!g"><p class="db-empty">Loading…</p></template>
+        <template x-if="g">
+        <table class="pl-table pl-grid pl-sheet" :class="{ 'is-saving': saving, 'is-all': view === 'all' }">
+            <thead><tr>
+                <th class="pl-sticky">Line</th>
+                <template x-for="(m, i) in g.months" :key="i"><th x-text="m" :class="{ 'is-wkend': g.weekend[i] }"></th></template>
+                <th x-text="g.month ? 'Month' : 'Year'"></th>
+            </tr></thead>
+            <tbody>
+            <template x-for="(ln, i) in L" :key="ln.id">
+                <tr :class="ln.cls">
+                    <td class="pl-sticky" :title="ln.title || ''">
+                        <span class="pl-code" x-show="ln.code" x-text="ln.code"></span> <span x-text="ln.label"></span>
+                        <em class="pl-measure" x-show="ln.sub" x-text="ln.sub"></em>
+                    </td>
+                    <template x-if="ln.t === 'group'"><td class="pl-group-fill" :colspan="g.months.length + 1"></td></template>
+                    <template x-for="(v, c) in (ln.t === 'group' ? [] : ln.vals)" :key="c">
+                        <td :class="cellCls(i, c, ln)" :data-cell="i + '-' + c"
+                            :title="ln.dflt && ln.dflt[c] ? (g.month ? 'Actual rooms' : 'Actual rooms × days') + ': type to set the {{ plan.noun }}’s own' : null"
+                            @mousedown="down(i, c, $event)" @mouseover="over(i, c)" @dblclick="startEdit(i, c, null)">
+                            <template x-if="isEd(i, c)">
+                                <input type="text" inputmode="decimal" class="pl-cell-input" x-model="ed.text"
+                                       x-init="$nextTick(() => { $el.focus(); if (ed && ed.all) $el.select(); else $el.setSelectionRange($el.value.length, $el.value.length); })"
+                                       @keydown.stop="editKey($event)" @blur="commit(0, 0)" @mousedown.stop>
+                            </template>
+                            <span x-show="!isEd(i, c)" x-text="fmt(v, ln.fmt)"></span>
+                        </td>
+                    </template>
+                    <template x-if="ln.t !== 'group'"><td class="pl-total" x-text="fmt(ln.total, ln.fmt)"></td></template>
+                </tr>
+            </template>
+            </tbody>
+        </table>
+        </template>
+    </div>
+    <div class="pl-statusbar" x-show="g">
+        <span x-show="saving"><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Saving…</span>
+        <span x-show="!saving && saved" x-text="saved"></span>
+        <span class="pl-stats" x-show="stats().count > 1">
+            Sum <strong x-text="fmt(stats().sum, 'revenue')"></strong> · Average <strong x-text="fmt(stats().avg, 'adr')"></strong> · Count <strong x-text="stats().count"></strong>
+        </span>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+function budgetGrid(url, editable, csrf) {
+    const monthNames = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleString('en', { month: 'long' }));
+    const LABEL = { nights: 'Room nights', revenue: 'Room revenue', adr: 'ADR' };
+    const sum = (a) => a.reduce((x, y) => x + (y || 0), 0);
+    return {
+        url, editable, csrf, monthNames, month: 0, currency: '', addCur: { open: false, code: '', rate: '', source: '' }, g: null, L: [], view: 'nights', error: '', saving: false, saved: '', drag: false,
+        sel: null, cur: null, ed: null, chain: Promise.resolve(),
+        adj: { metric: 'nights', percent: '', row: '', month: '' },
+
+        gridUrl() {
+            const q = [];
+            if (this.month) q.push('month=' + this.month);
+            if (this.currency) q.push('currency=' + encodeURIComponent(this.currency));
+            return this.url + (q.length ? (this.url.includes('?') ? '&' : '?') + q.join('&') : '');
+        },
+        changeCurrency() { this.ed = null; this.load(); },
+        addCurrency() {
+            const code = (this.addCur.code || '').trim().toUpperCase();
+            const body = { op: 'add_currency', code, rate: this.addCur.rate, source: this.addCur.source || this.currency };
+            this.chain = this.chain.then(() => this.post(body)).then(ok => {
+                if (ok) { this.currency = code; this.addCur = { open: false, code: '', rate: '', source: '' }; this.saved = `Added ${code}: revenue converted, nights as they are.`; }
+            });
+        },
+        removeCurrency() {
+            const code = this.currency;
+            window.askConfirm({ title: `Remove ${code}?`, message: `All ${code} figures of this property are removed from this version. The other currencies stay as they are.`,
+                                ok: 'Remove', tone: 'danger' }).then(yes => {
+                if (!yes) return;
+                this.chain = this.chain.then(() => this.post({ op: 'remove_currency', code })).then(ok => { if (ok) this.saved = `${code} removed.`; });
+            });
+        },
+        nc() { return this.g ? this.g.months.length : 12; },
+        at(c) { return this.month ? { month: this.month, day: c + 1 } : { month: c + 1 }; },
+        changeMonth() { this.ed = null; this.sel = this.cur = null; this.adj.month = this.month ? String(this.month) : ''; this.g = null; this.load(); },
+        brief() {
+            const g = this.g;
+            if (!g) return '';
+            const by = g.granularity === 'day' ? `by day (${g.phasing})` : g.granularity === 'month' ? 'by month' : 'no figures yet';
+            return `Revenue in ${g.currency}` + (g.currencies.length > 1 ? ` (also ${g.currencies.filter(c => c !== g.currency).join(', ')})` : '') + ` · ${by}`;
+        },
+        subtitle() {
+            const g = this.g;
+            if (!g) return '';
+            let t = (g.currencies.length > 1 ? `Revenue in ${g.currency}; room nights and rooms available are the same in ${g.currencies.join(', ')}. ` : `Revenue in ${g.currency}. `)
+                  + (g.granularity === 'day' ? `{{ plan.Label }} by day (${g.phasing}): a month is the sum of its days; a change to a month is spread over its days in proportion.`
+                  : g.granularity === 'month' ? '{{ plan.Label }} by month.' : 'No figures yet: what you type is saved by month' + (this.month ? ' (by day in this view).' : '.'));
+            if (this.month && g.granularity === 'month') t += ' The days show an even spread; changing a day turns this property into a {{ plan.noun }} by day (spread evenly first).';
+            return t;
+        },
+        async load() {
+            const r = await fetch(this.gridUrl(), { headers: { 'Accept': 'application/json' } });
+            const data = await r.json();
+            if (r.ok) { this.take(data); } else { this.error = data.error || 'Could not load the {{ plan.noun }}.'; }
+        },
+        take(data) {
+            data.present = data.currencies.slice();
+            this.g = data; this.currency = data.currency;
+            if (!this.addCur.source) this.addCur.source = data.currency;
+            this.build();
+        },
+        setView(v) { this.view = v; if (v !== 'all') this.adj.metric = v; this.ed = null; this.build(); this.sel = this.cur = null; },
+
+        // ---------------------------------------------------------------- lines shown
+        build() {
+            const g = this.g, v = this.view, L = [], ed = this.editable;
+            const val = (c, m) => m === 'nights' ? c[0] : m === 'revenue' ? c[1] : (c[0] ? c[1] / c[0] : null);
+            const tot = (cells, m) => { const n = sum(cells.map(c => c[0])), r = sum(cells.map(c => c[1]));
+                                        return m === 'nights' ? n : m === 'revenue' ? r : (n ? r / n : null); };
+            const capKnown = g.capacity.every(x => x !== null);
+            L.push({ id: 'cap', t: 'cell', key: 'x:capacity', metric: 'capacity', fmt: 'nights', code: 'CAPACITY', label: 'Rooms available',
+                     sub: 'room nights', vals: g.capacity.slice(), dflt: g.capacity_set.map(x => !x), total: capKnown ? sum(g.capacity) : null,
+                     editable: ed, cls: 'is-cap' });
+            const metrics = v === 'all' ? ['nights', 'adr', 'revenue'] : [v];
+            let grp = null;
+            for (const row of g.rows) {
+                if (row.kind === 'extra' && v !== 'revenue' && v !== 'all') continue;
+                if (row.group !== grp) { grp = row.group; L.push({ id: 'g:' + grp, t: 'group', label: grp, cls: 'pl-group' }); }
+                if (row.kind === 'extra') {
+                    L.push({ id: row.key, t: 'cell', key: row.key, metric: 'revenue', fmt: 'revenue', code: row.code, label: row.name,
+                             sub: v === 'all' ? 'Amount' : '', vals: row.cells.map(c => c[1]), total: sum(row.cells.map(c => c[1])), editable: ed, cls: 'is-extra' });
+                    continue;
+                }
+                metrics.forEach((m, k) => L.push({
+                    id: row.key + ':' + m, t: 'cell', key: row.key, metric: m, fmt: m, code: k ? '' : row.code, label: k ? '' : row.name,
+                    sub: v === 'all' ? LABEL[m] : '', vals: row.cells.map(c => val(c, m)), total: tot(row.cells, m), editable: ed,
+                    title: row.at_hand === false ? 'No longer mapped to a market code' : '',
+                    cls: [k ? 'is-sub' : '', v === 'all' && k === metrics.length - 1 ? 'is-last' : ''].join(' '),
+                }));
+            }
+            const room = g.room, cap = g.capacity, capT = capKnown ? sum(cap) : 0;
+            const nT = sum(room.map(c => c[0])), rT = sum(room.map(c => c[1]));
+            const T = {
+                nights: { label: 'Room nights', fmt: 'nights', vals: room.map(c => c[0]), total: nT },
+                occ: { label: 'Occupancy', fmt: 'pct', vals: room.map((c, m) => cap[m] ? 100 * c[0] / cap[m] : null), total: capT ? 100 * nT / capT : null },
+                adr: { label: 'ADR', fmt: 'adr', vals: room.map(c => c[0] ? c[1] / c[0] : null), total: nT ? rT / nT : null },
+                revenue: { label: 'Room revenue', fmt: 'revenue', vals: room.map(c => c[1]), total: rT },
+                revpar: { label: 'RevPAR', fmt: 'adr', vals: room.map((c, m) => cap[m] ? c[1] / cap[m] : null), total: capT ? rT / capT : null },
+                extra: { label: 'Extra lines', fmt: 'revenue', vals: g.extra, total: sum(g.extra) },
+                total: { label: 'Total revenue', fmt: 'revenue', vals: g.total_revenue, total: sum(g.total_revenue), cls: 'pl-grand' },
+            };
+            const show = { nights: ['nights', 'occ'], revenue: ['revenue', 'extra', 'total'], adr: ['adr', 'revpar'],
+                           all: ['nights', 'occ', 'adr', 'revenue', 'revpar', 'extra', 'total'] }[v];
+            L.push({ id: 'g:totals', t: 'group', label: 'Totals', cls: 'pl-group' });
+            show.forEach(k => L.push({ id: 't:' + k, t: 'total', ...T[k], cls: 'is-total ' + (T[k].cls || '') }));
+            this.L = L;
+        },
+
+        // ---------------------------------------------------------------- display
+        fmt(v, f) {
+            if (v === null || v === undefined || Number.isNaN(v)) return '–';
+            if (f === 'pct') return Number(v).toFixed(1) + '%';
+            const d = f === 'adr' ? 2 : 0;
+            return Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+        },
+        raw(v, f) {
+            if (v === null || v === undefined) return '';
+            return f === 'adr' ? Number(v).toFixed(2) : String(Math.round(Number(v) * 100) / 100);
+        },
+        isCell(i) { return this.L[i] && this.L[i].t === 'cell'; },
+        rect() {
+            if (!this.sel) return null;
+            const s = this.sel;
+            return { r0: Math.min(s.r0, s.r1), r1: Math.max(s.r0, s.r1), c0: Math.min(s.c0, s.c1), c1: Math.max(s.c0, s.c1) };
+        },
+        isSel(i, c) { const r = this.rect(); return r && i >= r.r0 && i <= r.r1 && c >= r.c0 && c <= r.c1 && this.isCell(i); },
+        isEd(i, c) { return this.ed && this.ed.i === i && this.ed.c === c; },
+        cellCls(i, c, ln) {
+            return {
+                'is-sel': this.isSel(i, c), 'is-cur': this.cur && this.cur.i === i && this.cur.c === c,
+                'is-ro': ln.t !== 'cell' || !ln.editable, 'is-dflt': ln.dflt && ln.dflt[c], 'pl-cell': ln.t === 'cell',
+                'is-wkend': this.g && this.g.weekend[c],
+            };
+        },
+        selected() {
+            const r = this.rect(), out = [];
+            if (!r) return out;
+            for (let i = r.r0; i <= r.r1; i++) if (this.isCell(i)) for (let c = r.c0; c <= r.c1; c++) out.push([i, c]);
+            return out;
+        },
+        stats() {
+            const vals = this.selected().map(([i, c]) => this.L[i].vals[c]).filter(v => v !== null && v !== undefined);
+            const s = sum(vals);
+            return { count: vals.length, sum: s, avg: vals.length ? s / vals.length : null };
+        },
+
+        // ---------------------------------------------------------------- selection
+        focusGrid() { this.$refs.wrap && this.$refs.wrap.focus({ preventScroll: true }); },
+        select(i, c, extend) {
+            if (!this.isCell(i)) return;
+            if (extend && this.sel) { this.sel.r1 = i; this.sel.c1 = c; }
+            else this.sel = { r0: i, c0: c, r1: i, c1: c };
+            this.cur = { i, c };
+            this.$nextTick(() => { const el = this.$el.querySelector(`[data-cell="${i}-${c}"]`); el && el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+        },
+        down(i, c, e) {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            if (this.ed) this.commit(0, 0);
+            this.select(i, c, e.shiftKey);
+            this.drag = true;
+            this.focusGrid();
+        },
+        over(i, c) { if (this.drag && this.sel && this.isCell(i)) { this.sel.r1 = i; this.sel.c1 = c; } },
+        step(i, d) {
+            let j = i + d;
+            while (j >= 0 && j < this.L.length && !this.isCell(j)) j += d;
+            return j >= 0 && j < this.L.length ? j : i;
+        },
+        move(di, dc, extend) {
+            if (!this.cur) { const first = this.L.findIndex(l => l.t === 'cell'); if (first >= 0) this.select(first, 0); return; }
+            const base = extend && this.sel ? { i: this.sel.r1, c: this.sel.c1 } : this.cur;
+            const i = di ? this.step(base.i, di) : base.i;
+            const c = Math.max(0, Math.min(this.nc() - 1, base.c + dc));
+            if (extend) { this.sel.r1 = i; this.sel.c1 = c; } else this.select(i, c);
+        },
+        key(e) {
+            if (!this.g) return;
+            const ctrl = e.ctrlKey || e.metaKey;
+            if (this.ed) {
+                // the cell's input is not focused yet (it appears on the next tick): keep fast typing
+                if (document.activeElement && document.activeElement.classList.contains('pl-cell-input')) return;
+                if (e.key.length === 1 && !ctrl && !e.altKey) { e.preventDefault(); this.ed.text += e.key; this.ed.all = false; }
+                else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); this.commit(e.key === 'Enter' ? (e.shiftKey ? -1 : 1) : 0, e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0); }
+                else if (e.key === 'Escape') { e.preventDefault(); this.ed = null; }
+                return;
+            }
+            const arrows = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+            if (arrows[e.key]) { e.preventDefault(); this.move(arrows[e.key][0], arrows[e.key][1], e.shiftKey); return; }
+            if (e.key === 'Tab') { e.preventDefault(); this.move(0, e.shiftKey ? -1 : 1, false); return; }
+            if (ctrl && e.key.toLowerCase() === 'a') {
+                e.preventDefault();
+                const cells = this.L.map((l, i) => l.t === 'cell' ? i : -1).filter(i => i >= 0);
+                if (cells.length) { this.sel = { r0: cells[0], c0: 0, r1: cells[cells.length - 1], c1: this.nc() - 1 }; this.cur = { i: cells[0], c: 0 }; }
+                return;
+            }
+            if (!this.cur) return;
+            if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); this.startEdit(this.cur.i, this.cur.c, null); return; }
+            if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); this.clear(); return; }
+            if (e.key === 'Escape') { this.sel = this.cur ? { r0: this.cur.i, c0: this.cur.c, r1: this.cur.i, c1: this.cur.c } : null; return; }
+            if (!ctrl && !e.altKey && e.key.length === 1 && /[0-9.,\-+]/.test(e.key)) { e.preventDefault(); this.startEdit(this.cur.i, this.cur.c, e.key); }
+        },
+
+        // ---------------------------------------------------------------- editing
+        startEdit(i, c, first) {
+            const ln = this.L[i];
+            if (!ln || ln.t !== 'cell' || !ln.editable) { if (ln && ln.t === 'cell' && !this.editable) this.saved = 'Read only: copy the version into a draft to change it.'; return; }
+            this.select(i, c);
+            this.ed = { i, c, text: first !== null ? first : this.raw(ln.vals[c], ln.fmt), all: first === null };
+        },
+        editKey(e) {
+            if (e.key === 'Enter') { e.preventDefault(); this.commit(e.shiftKey ? -1 : 1, 0); }
+            else if (e.key === 'Tab') { e.preventDefault(); this.commit(0, e.shiftKey ? -1 : 1); }
+            else if (e.key === 'Escape') { e.preventDefault(); this.ed = null; this.focusGrid(); }
+        },
+        num(text) {
+            let t = String(text).trim().replace(/[,\s%]/g, '');
+            let neg = false;
+            if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+            if (t === '' ) return null;
+            const n = Number(t);
+            return Number.isFinite(n) ? (neg ? -n : n) : NaN;
+        },
+        commit(di, dc) {
+            if (!this.ed) return;
+            const { i, c, text } = this.ed;
+            this.ed = null;
+            const ln = this.L[i], n = this.num(text);
+            if (Number.isNaN(n)) { this.error = `"${text}" is not a number.`; }
+            else if (n !== null && this.raw(n, ln.fmt) !== this.raw(ln.vals[c], ln.fmt)) {
+                ln.vals[c] = n;                                   // shown at once; the server answer redraws
+                this.send([{ row: ln.key, ...this.at(c), metric: ln.metric, value: String(n) }]);
+            }
+            if (di || dc) this.move(di, dc, false);
+            this.focusGrid();
+        },
+        clear() {
+            const changes = this.selected().filter(([i]) => this.L[i].editable && this.L[i].vals !== undefined)
+                .filter(([i, c]) => this.L[i].vals[c])
+                .map(([i, c]) => { const ln = this.L[i];
+                    return { row: ln.key, ...this.at(c), metric: ln.metric === 'adr' ? 'revenue' : ln.metric, value: '0' }; });
+            if (changes.length) this.send(changes);
+        },
+
+        // ---------------------------------------------------------------- clipboard
+        copy(e) {
+            if (this.ed) return;
+            const r = this.rect();
+            if (!r) return;
+            const lines = [];
+            for (let i = r.r0; i <= r.r1; i++) {
+                if (!this.isCell(i)) continue;
+                const row = [];
+                for (let c = r.c0; c <= r.c1; c++) row.push(this.raw(this.L[i].vals[c], this.L[i].fmt));
+                lines.push(row.join('\t'));
+            }
+            e.clipboardData.setData('text/plain', lines.join('\n'));
+            e.preventDefault();
+            this.saved = `Copied ${lines.length} × ${r.c1 - r.c0 + 1} cells.`;
+        },
+        paste(e) {
+            if (this.ed || !this.cur) return;
+            e.preventDefault();
+            const text = (e.clipboardData || window.clipboardData).getData('text');
+            const rows = text.replace(/\r/g, '').split('\n');
+            if (rows.length && rows[rows.length - 1] === '') rows.pop();
+            const grid = rows.map(r => r.split('\t'));
+            if (!grid.length) return;
+            const changes = [], bad = [];
+            const put = (i, c, t) => {
+                const ln = this.L[i];
+                if (!ln || ln.t !== 'cell' || !ln.editable || c > this.nc() - 1) return;
+                const n = this.num(t);
+                if (n === null) return;
+                if (Number.isNaN(n)) { bad.push(t); return; }
+                ln.vals[c] = n;
+                changes.push({ row: ln.key, ...this.at(c), metric: ln.metric, value: String(n) });
+            };
+            const r = this.rect();
+            if (grid.length === 1 && grid[0].length === 1 && this.selected().length > 1) {
+                this.selected().forEach(([i, c]) => put(i, c, grid[0][0]));       // one value fills the selection
+            } else {
+                let i = r.r0;
+                if (!this.isCell(i)) i = this.step(i, 1);
+                let lastI = i;
+                grid.forEach((cols, k) => {
+                    if (k) i = this.step(i, 1);
+                    if (k && i === lastI) return;                                  // ran out of lines
+                    lastI = i;
+                    cols.forEach((t, j) => put(i, r.c0 + j, t));
+                });
+                this.sel = { r0: r.r0, c0: r.c0, r1: lastI, c1: Math.min(this.nc() - 1, r.c0 + Math.max(...grid.map(g => g.length)) - 1) };
+            }
+            if (bad.length) this.error = `${bad.length} pasted value(s) are not numbers and were skipped (e.g. "${bad[0]}").`;
+            if (changes.length) this.send(changes);
+        },
+
+        // ---------------------------------------------------------------- server
+        send(changes) {
+            this.chain = this.chain.then(() => this.post({ op: 'batch', changes })).then(ok => {
+                if (ok) this.saved = `Saved ${changes.length} cell${changes.length > 1 ? 's' : ''} · ${new Date().toLocaleTimeString()}`;
+            });
+        },
+        async post(body) {
+            this.saving = true; this.error = '';
+            try {
+                const r = await fetch(this.gridUrl(), { method: 'POST', body: JSON.stringify(body),
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrf, 'Accept': 'application/json' } });
+                const data = await r.json();
+                if (r.ok) { this.take(data); return true; }
+                this.error = (data.error || 'Not saved.') + ' Nothing in that change was saved.';
+                await this.load();
+            } catch (e) { this.error = 'Not saved: the server could not be reached.'; }
+            finally { this.saving = false; }
+            return false;
+        },
+        adjust() {
+            const body = { op: 'adjust', metric: this.adj.metric, percent: this.adj.percent, row: this.adj.row || null, month: this.adj.month || null };
+            this.chain = this.chain.then(() => this.post(body)).then(ok => { if (ok) { this.adj.percent = ''; this.saved = 'Adjusted.'; } });
+        },
+    };
+}
+</script>
+{% endblock %}

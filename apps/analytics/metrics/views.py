@@ -1,256 +1,114 @@
-
-# apps/analytics/views/metrics.py
-
-from datetime import date
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.http import urlencode
 
-from apps.analytics.metrics.services.metrics_reader import (
-    build_chart_data,
-    build_dashboard_groups,
-)
-from apps.analytics.metrics.services.periods import resolve_period_range
-
-
-from apps.core.common.access import (
-    get_user_property_ids,
-    get_accessible_properties,
-    get_current_property,
-)
 from apps.analytics.kpi.views import AnalyticsBaseView
+from apps.analytics.metrics import home_sections
+from apps.analytics.metrics.services import dashboard_feed
+from apps.analytics.metrics.services.periods import resolve_period_range
+from apps.core.common.access import can_view_dataops, can_view_mappings, get_accessible_properties, user_is_site_owner
+from apps.properties.core.scope import get_scope
+
+PERIOD_LABELS = {
+    'MTD': 'Month to date', 'TM': 'This month', 'LM': 'Last month', 'YTD': 'Year to date',
+    'YTG': 'Year to go', 'FY': 'Full year', 'LY': 'Last year', '12M': 'Last 12 months',
+}
+
 
 class MetricsView(AnalyticsBaseView):
+    """The Dashboard: room revenue / RevPAR, business volume and room rate for the working scope,
+    then Apps, then Mappings & settings and Data management."""
+
     template_name = "analytics/metrics.html"
-    analytics_label = "Metrics"
-    page_title = "Metrics"
-
-    builder = staticmethod(lambda user, property_obj=None, start_date=None, end_date=None: {})
-
+    analytics_label = "Dashboard"
+    page_title = "Dashboard"
     period_options = ["MTD", "TM", "LM", "YTD", "YTG", "FY", "LY", "12M"]
+    default_period = "MTD"
 
-    def get_requested_property_values(self):
-        property_value = self.request.GET.get("property")
-        if property_value and str(property_value).isdigit():
-            return [int(property_value)]
+    def get_breadcrumbs(self):
+        return []  # the home page: no breadcrumb
 
-        property_id = self.request.GET.get("property_id")
-        if property_id and str(property_id).isdigit():
-            return [int(property_id)]
-
-        requested_property_ids = [
-            int(value)
-            for value in self.request.GET.getlist("property_ids")
-            if str(value).isdigit()
-        ]
-        if requested_property_ids:
-            return requested_property_ids
-
-        return []
-
-    def get_selected_property_ids(self):
-        user = self.request.user
-
-        accessible_property_ids = set(get_user_property_ids(user))
-
-        if not accessible_property_ids:
-            return []
-
-        requested_property_ids = self.get_requested_property_values()
-
-        if requested_property_ids:
-            return [
-                property_id
-                for property_id in requested_property_ids
-                if property_id in accessible_property_ids
-            ]
-
-        return list(accessible_property_ids)
-
-    def get_resolved_period(self):
-        active_period = self.request.GET.get("period", "FY")
-
-        start_date_raw = self.request.GET.get("start_date", "")
-        end_date_raw = self.request.GET.get("end_date", "")
-
-        custom_start = parse_date(start_date_raw) if start_date_raw else None
-        custom_end = parse_date(end_date_raw) if end_date_raw else None
-
-        return resolve_period_range(
-            period=active_period,
-            today=date.today(),
-            start_date=custom_start,
-            end_date=custom_end,
-        )
-
-    def get_dashboard_groups(self):
-        period_range = self.get_resolved_period()
-
-        property_ids = self.get_selected_property_ids()
-
-        if not property_ids:
-            return []
-
-        return build_dashboard_groups(
-            property_ids=property_ids,
-            start_date=period_range.start_date,
-            end_date=period_range.end_date,
-        )
-
-    def get_chart_data(self):
-        period_range = self.get_resolved_period()
-
-        property_ids = self.get_selected_property_ids()
-
-        if not property_ids:
-            return {
-                "categories": [],
-                "series": {},
-            }
-
-        return build_chart_data(
-            property_ids=property_ids,
-            start_date=period_range.start_date,
-            end_date=period_range.end_date,
-        )
-
-    def get_current_group(self, dashboard_groups):
-        active_group = self.request.GET.get("group", "performance")
-
-        if not dashboard_groups:
-            return {
-                "key": active_group,
-                "label": "Performance",
-                "cards": [],
-            }
-
-        groups_map = {group["key"]: group for group in dashboard_groups}
-        return groups_map.get(active_group, dashboard_groups[0])
-
-    def apply_active_card_options(self, current_group, current_state):
-        for card in current_group["cards"]:
-            if not card["options"]:
-                continue
-
-            param_name = f"{card['card_key']}_metric"
-            default_option_key = card["options"][0]["key"]
-            requested_option_key = self.request.GET.get(param_name, default_option_key)
-
-            selected_option = next(
-                (
-                    option
-                    for option in card["options"]
-                    if option["key"] == requested_option_key
-                ),
-                card["options"][0],
-            )
-
-            card["active_option_key"] = selected_option["key"]
-            card["active_option"] = selected_option
-            current_state[param_name] = selected_option["key"]
-
-    def apply_option_querystrings(self, current_group, current_state):
-        for card in current_group["cards"]:
-            param_name = f"{card['card_key']}_metric"
-
-            for option in card["options"]:
-                state_for_option = current_state.copy()
-                state_for_option[param_name] = option["key"]
-                option["querystring"] = urlencode(state_for_option)
-
-    def get_period_links(self, current_state, active_period, is_custom_range):
-        period_links = []
-
-        for period in self.period_options:
-            state_for_period = current_state.copy()
-            state_for_period["period"] = period
-            state_for_period["start_date"] = ""
-            state_for_period["end_date"] = ""
-
-            period_links.append(
-                {
-                    "label": period,
-                    "querystring": urlencode(state_for_period),
-                    "is_active": period == active_period and not is_custom_range,
-                }
-            )
-
-        return period_links
-
-    def get_metrics_context(self):
-        # active_period = self.request.GET.get("period", "FY")
-        # start_date = self.request.GET.get("start_date", "")
-        # end_date = self.request.GET.get("end_date", "")
-
-        # dashboard_groups = self.get_dashboard_groups()
-        # current_group = self.get_current_group(dashboard_groups)
-
-        # is_custom_range = bool(start_date and end_date)
-        
-        active_period = self.request.GET.get("period", "FY")
-
-        requested_start_date = self.request.GET.get("start_date", "")
-        requested_end_date = self.request.GET.get("end_date", "")
-
-        period_range = self.get_resolved_period()
-
-        start_date = period_range.start_date.isoformat()
-        end_date = period_range.end_date.isoformat()
-
-        dashboard_groups = self.get_dashboard_groups()
-        current_group = self.get_current_group(dashboard_groups)
-
-        is_custom_range = bool(requested_start_date and requested_end_date)
-
-        current_state = {
-            "group": current_group["key"],
-            "period": active_period,
-            "start_date": start_date,
-            "end_date": end_date,
-        }
-
-        requested_property_ids = self.get_requested_property_values()
-        if requested_property_ids:
-            if len(requested_property_ids) == 1:
-                current_state["property"] = requested_property_ids[0]
-            else:
-                current_state["property_ids"] = requested_property_ids
-
-        self.apply_active_card_options(current_group, current_state)
-        self.apply_option_querystrings(current_group, current_state)
-
-        selected_property_id = None
-        selected_property_ids = []
-        if requested_property_ids:
-            if len(requested_property_ids) == 1:
-                selected_property_id = requested_property_ids[0]
-            else:
-                selected_property_ids = requested_property_ids
-
-        return {
-            "groups": dashboard_groups,
-            "active_group": current_group["key"],
-            "current_group": current_group,
-            "active_period": active_period,
-            "period_links": self.get_period_links(
-                current_state=current_state,
-                active_period=active_period,
-                is_custom_range=is_custom_range,
-            ),
-            "calendar_querystring": urlencode(current_state),
-            "start_date": start_date,
-            "end_date": end_date,
-            "is_custom_range": is_custom_range,
-            "selected_property_id": selected_property_id,
-            "selected_property_ids": selected_property_ids,
-            "chart_data_json": self.get_chart_data(),
-            "has_metrics_data": any(
-                card["options"]
-                for group in dashboard_groups
-                for card in group["cards"]
-            ),
-        }
+    def get_filter_form(self):  # the base view's filter form is not used here
+        return None
 
     def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context.update(self.get_metrics_context())
+        context = super(AnalyticsBaseView, self).get_context_data(**kwargs)
+        user = self.request.user
+        properties, scope_label = self.get_properties()
+        period, start, end, is_custom = self.get_period()
+        resorts = [p.resort.upper() for p in properties if p.resort]
+
+        perf = dashboard_feed.performance(resorts, start, end, props=[p for p in properties if p.resort])
+        state = {'period': period}
+        if self.request.GET.get('property'):
+            state['property'] = self.request.GET['property']
+        period_links = [
+            {'label': p, 'title': PERIOD_LABELS[p], 'querystring': urlencode({**state, 'period': p}),
+             'is_active': p == period and not is_custom}
+            for p in self.period_options
+        ]
+        today = timezone.localdate()
+        fresh = dashboard_feed.freshness(perf['status'], today) if perf['status'] else []
+        as_of = [f['data_as_of'] for f in fresh if f['data_as_of']]
+
+        context.update(
+            breadcrumbs=self.get_breadcrumbs(),
+            page_title=self.page_title,  # header title (there is no breadcrumb to take it from)
+            scope_label=scope_label,
+            scope_count=len(properties),
+            perf=perf,
+            cards=perf['cards'],
+            period=period,
+            period_label='Custom range' if is_custom else PERIOD_LABELS.get(period, period),
+            period_links=period_links,
+            period_state=state,
+            start_date=start, end_date=end, is_custom_range=is_custom,
+            data_as_of=min(as_of) if as_of else None,
+            data_as_of_latest=max(as_of) if as_of else None,
+            is_site_owner=user_is_site_owner(user),
+            show_mappings=can_view_mappings(user),
+            mapping=home_sections.mapping_summary(user, [p.id for p in properties]) if can_view_mappings(user) else None,
+            show_dataops=can_view_dataops(user),
+            freshness=fresh[:8],
+            freshness_more=max(0, len(fresh) - 8),
+            freshness_behind=sum(1 for f in fresh if f['tone'] != 'ok'),
+            no_resort=[p for p in properties if not p.resort][:5],
+            apps=home_sections.visible_apps(user, self.report_groups()),
+        )
         return context
+
+    def report_groups(self):
+        """The scope's report groups; left on the request so the header's context processor reuses them."""
+        from apps.powerbi.embedded.selectors import get_accessible_report_groups, scope_property_ids
+        groups = getattr(self.request, '_accessible_report_groups', None)
+        if groups is None:
+            groups = list(get_accessible_report_groups(self.request.user, property_ids=scope_property_ids(self.request)))
+            self.request._accessible_report_groups = groups
+        return groups
+
+    def get_properties(self):
+        """?property=<id> (one accessible property) or else the navbar's working scope."""
+        raw = self.request.GET.get('property')
+        if raw and raw.isdigit():
+            prop = get_accessible_properties(self.request.user).filter(pk=int(raw)).first()
+            if prop:
+                return [prop], prop.name
+        scope = get_scope(self.request)
+        return (scope.properties, scope.label) if scope else ([], '')
+
+    @staticmethod
+    def _date(raw):
+        try:
+            return parse_date(raw) if raw else None
+        except ValueError:  # well-formed but impossible, e.g. 2026-02-30
+            return None
+
+    def get_period(self):
+        start, end = self._date(self.request.GET.get('start_date')), self._date(self.request.GET.get('end_date'))
+        if start and end and start > end:
+            start, end = end, start
+        period = self.request.GET.get('period') or self.default_period
+        if period not in self.period_options:
+            period = self.default_period
+        rng = resolve_period_range(period=period, today=timezone.localdate(), start_date=start, end_date=end)
+        return period, rng.start_date, rng.end_date, bool(start and end)

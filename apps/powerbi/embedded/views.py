@@ -1,15 +1,14 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.http import Http404, HttpResponseForbidden, JsonResponse
+from django.http import Http404, JsonResponse
 from django.urls import reverse
-from django.shortcuts import redirect
 from django.views.generic import DetailView, ListView, TemplateView, View
 from django.db.models import Q
 
 
-from apps.core.common.access import can_view_reports, get_current_property
+from apps.core.common.access import deny_access, can_view_reports, get_current_property
 from apps.core.common.mixins import BreadcrumbMixin
-from apps.powerbi.embedded.models import PowerBIReport, ReportGroup, ReportViewAuditLog
-from apps.powerbi.embedded.selectors import get_accessible_report_groups, get_accessible_reports
+from apps.powerbi.embedded.models import PowerBIReport, ReportViewAuditLog
+from apps.powerbi.embedded.selectors import get_accessible_report_groups, get_accessible_reports, scope_property_ids
 from apps.powerbi.embedded.services import PowerBIEmbedService, PowerBIServiceError
 
 
@@ -19,20 +18,27 @@ class ReportGroupListView(LoginRequiredMixin, BreadcrumbMixin, ListView):
 
     def dispatch(self, request, *args, **kwargs):
         if not can_view_reports(request.user):
-            # return HttpResponseForbidden('You do not have permission to view reports.')
-            return redirect('login')
+            return deny_access(request, 'You do not have permission to view reports.')
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        queryset = get_accessible_report_groups(self.request.user)
-        q = self.request.GET.get('q', '').strip()
-        if q:
-            queryset = queryset.filter(name__icontains=q)
+        """One search for groups and reports: a group matches by its name or by one of its reports."""
+        scope_ids = scope_property_ids(self.request)
+        queryset = get_accessible_report_groups(self.request.user, property_ids=scope_ids)
+        self.q = self.request.GET.get('q', '').strip()
+        self.matching_reports = []
+        if self.q:
+            reports = get_accessible_reports(self.request.user, property_ids=scope_ids).filter(
+                Q(name__icontains=self.q) | Q(description__icontains=self.q) | Q(report_group__name__icontains=self.q))
+            self.matching_reports = list(reports[:30])
+            queryset = queryset.filter(Q(name__icontains=self.q) | Q(id__in=[r.report_group_id for r in self.matching_reports]))
         return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['breadcrumbs'] = [('Dashboard', reverse('dashboard:home')), ('Reports', '')]
+        context['breadcrumbs'] = [('Dashboard', reverse('analytics:metrics')), ('Reports', '')]
+        context['q'] = self.q
+        context['matching_reports'] = self.matching_reports
         return context
 
 
@@ -46,7 +52,7 @@ class ReportGroupListView(LoginRequiredMixin, BreadcrumbMixin, ListView):
 #     def get_context_data(self, **kwargs):
 #         context = super().get_context_data(**kwargs)
 #         context['reports'] = get_accessible_reports(self.request.user, group=self.object)
-#         context['breadcrumbs'] = [('Dashboard', reverse('dashboard:home')), ('Reports', reverse('powerbi:group-list')), (self.object.name, '')]
+#         context['breadcrumbs'] = [('Dashboard', reverse('analytics:metrics')), ('Reports', reverse('powerbi:group-list')), (self.object.name, '')]
 #         return context
 
 
@@ -57,13 +63,13 @@ class ReportGroupDetailView(LoginRequiredMixin, BreadcrumbMixin, DetailView):
     slug_url_kwarg = 'slug'
 
     def get_queryset(self):
-        return get_accessible_report_groups(self.request.user)
+        return get_accessible_report_groups(self.request.user, property_ids=scope_property_ids(self.request))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['reports'] = get_accessible_reports(self.request.user, group=self.object)
+        context['reports'] = get_accessible_reports(self.request.user, group=self.object, property_ids=scope_property_ids(self.request))
         context['breadcrumbs'] = [
-            ('Dashboard', reverse('dashboard:home')),
+            ('Dashboard', reverse('analytics:metrics')),
             ('Reports', reverse('powerbi:group-list')),
             (self.object.name, '')
         ]
@@ -75,7 +81,7 @@ class EmbeddedReportView(LoginRequiredMixin, BreadcrumbMixin, TemplateView):
 
     def get_report(self):
         report = PowerBIReport.objects.select_related('report_group').filter(slug=self.kwargs['slug']).first()
-        if not report or not get_accessible_reports(self.request.user).filter(pk=report.pk).exists():
+        if not report or not get_accessible_reports(self.request.user, property_ids=scope_property_ids(self.request)).filter(pk=report.pk).exists():
             raise Http404('Report not found.')
         return report
 
@@ -117,7 +123,7 @@ class EmbeddedReportView(LoginRequiredMixin, BreadcrumbMixin, TemplateView):
                 'embed_config': embed_config,
                 'error_message': error_message,
                 'breadcrumbs': [
-                    ('Dashboard', reverse('dashboard:home')),
+                    ('Dashboard', reverse('analytics:metrics')),
                     ('Reports', reverse('powerbi:group-list')),
                     (report.report_group.name, reverse('powerbi:group-detail', kwargs={'slug': report.report_group.slug})),
                     (report.name, ''),
@@ -142,7 +148,7 @@ class ReportAutocompleteView(LoginRequiredMixin, View):
             return JsonResponse({'results': []})
 
         reports = (
-            get_accessible_reports(request.user)
+            get_accessible_reports(request.user, property_ids=scope_property_ids(request))
             .select_related('report_group')
             .filter(
                 Q(name__icontains=query) |

@@ -1,8 +1,6 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.http import HttpResponseForbidden
 from django.urls import reverse
 from django.views.generic import TemplateView
-from django.contrib.auth.views import redirect_to_login
 
 from apps.analytics.kpi.forms import DashboardFilterForm
 from apps.analytics.kpi.services.dashboard_builders import (
@@ -12,7 +10,7 @@ from apps.analytics.kpi.services.dashboard_builders import (
     build_property_performance_context,
     build_revenue_performance_context,
 )
-from apps.core.common.access import can_view_dashboard
+from apps.core.common.access import deny_access, can_view_dashboard
 from apps.core.common.mixins import BreadcrumbMixin
 
 
@@ -24,15 +22,14 @@ class AnalyticsBaseView(LoginRequiredMixin, BreadcrumbMixin, TemplateView):
 
     def dispatch(self, request, *args, **kwargs):
         if not can_view_dashboard(request.user):
-            # return HttpResponseForbidden('You do not have access to analytics.')
-            return redirect_to_login(request.get_full_path(), login_url="login")
+            return deny_access(request, 'You do not have access to analytics.')
         return super().dispatch(request, *args, **kwargs)
 
     def get_filter_form(self):
         return self.filter_form_class(self.request.GET or None, user=self.request.user)
 
     def get_breadcrumbs(self):
-        return [('Dashboard', reverse('dashboard:home')), ('Analytics', ''), (self.analytics_label or self.page_title, '')]
+        return [('Dashboard', reverse('analytics:metrics')), ('Analytics', ''), (self.analytics_label or self.page_title, '')]
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

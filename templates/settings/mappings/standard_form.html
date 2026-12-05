@@ -1,0 +1,65 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{{ page_title }} · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title=page_title page_subtitle=page_subtitle %}
+{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-4">
+    <div class="card card-body text-sm text-slate-600 dark:text-slate-300">
+        <p>For every property in your working scope (<strong>{{ scope.label }}</strong>, {{ scope.properties|length }} propert{{ scope.properties|length|pluralize:"y,ies" }}):</p>
+        <ul class="ml-5 mt-2 list-disc space-y-1">
+            <li>a mapping type with no standard codes yet gets the groups, categories and standard codes of the standard property;</li>
+            <li>each unmapped source code is mapped to the standard code your other properties map the same code to (majority). These codes stay flagged <em>needs review</em> so you can confirm them;</li>
+            <li>nothing is overwritten or deleted: a property's own hierarchy and existing mappings are kept.</li>
+        </ul>
+        <p class="mt-2 text-slate-500">Properties are also set up this way automatically when they are created, and new codes are mapped like the others on every <em>Sync codes from Database</em>.</p>
+    </div>
+
+    <form method="post" class="card">
+        {% csrf_token %}
+        <div class="card-body space-y-4">
+            {% if form.non_field_errors %}<div class="text-sm text-rose-600">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+            <div>
+                <label for="{{ form.template.id_for_label }}" class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">{{ form.template.label }}</label>
+                {{ form.template }}
+                <p class="mt-1 text-xs text-slate-400">{{ form.template.help_text }}</p>
+                {% for error in form.template.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+            </div>
+            {% if form.remember %}
+                <label class="flex items-center gap-2 text-sm">{{ form.remember }} {{ form.remember.label }}</label>
+            {% endif %}
+        </div>
+        <div class="flex justify-end gap-2 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+            <a href="{% url 'settings_mappings:overview' %}" class="btn btn-secondary">Cancel</a>
+            <button type="submit" name="action" value="preview" class="btn btn-secondary"><i class="fas fa-eye text-xs"></i> Preview</button>
+            <button type="submit" name="action" value="apply" class="btn btn-primary"><i class="fas fa-check text-xs"></i> Apply</button>
+        </div>
+    </form>
+
+    {% if preview is not None %}
+        <div class="card">
+            <div class="card-header">
+                <h2 class="section-title">Preview{% if template_obj %} from {{ template_obj.name }}{% endif %}</h2>
+                <span class="text-xs text-slate-500">Nothing saved yet. Click Apply to save{% if preview_more %} (all {{ preview_total }} properties, in the background){% endif %}.</span>
+            </div>
+            <div class="card-body space-y-4">
+                {% if preview_more %}<p class="text-sm text-slate-500">Showing the first {{ preview|length }} of {{ preview_total }} properties; {{ preview_more }} more are not previewed.</p>{% endif %}
+                {% for row in preview %}
+                    <div>
+                        <p class="text-sm font-semibold">{{ row.property.name }} <span class="text-xs font-normal text-slate-400">{{ row.property.resort }}</span></p>
+                        {% if row.results %}
+                            <ul class="mt-1 space-y-0.5 text-sm text-slate-600 dark:text-slate-300">
+                                {% for r in row.results %}<li>{{ r.summary }}</li>{% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="mt-1 text-sm text-slate-500">Already set up: nothing to add.</p>
+                        {% endif %}
+                    </div>
+                {% empty %}
+                    <p class="text-sm text-slate-500">No other property in the working scope.</p>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

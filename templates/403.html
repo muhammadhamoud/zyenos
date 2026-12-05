@@ -1,0 +1,4 @@
+{% extends 'errors/standalone.html' %}
+{% block title %}No access · {{ APP_NAME|default:'Zyenos' }}{% endblock %}
+{% block body %}{% with error_code=403 error_title='No access' %}{{ block.super }}{% endwith %}{% endblock %}
+{% block message %}{% if exception %}{{ exception }}{% else %}You do not have permission to open this page.{% endif %} Ask an Owner or Admin of your property if you need it.{% endblock %}

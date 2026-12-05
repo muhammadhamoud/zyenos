@@ -1,0 +1,53 @@
+{% comment %}
+One value on the property page: shows the value; with can_edit a pen opens the input(s).
+  label, display  what to show
+  fields          bound fields edited together (organization + new organization), or
+  single          one bound field
+  locked          from the PMS: shown with a lock, never editable
+  open            start in edit mode (errors)
+  focus           html_name of the field to open (after adding an attribute)
+  opera, opera_column  value used when empty (attributes)
+  add, org_id     'organization' / 'cluster': an "Add …" link next to the label (org_id preselects the cluster's organization)
+{% endcomment %}
+{% load ui_tags %}
+<div x-data="{ editing: {% if can_edit and not locked %}{% if open or single and single.html_name == focus %}true{% else %}false{% endif %}{% else %}false{% endif %} }"
+     x-init="if (editing) $nextTick(() => { const i = $refs.box && $refs.box.querySelector('input:not([type=hidden]),select,button'); if (i) i.focus(); })">
+    <span class="mb-1 flex items-center justify-between gap-2 text-sm font-medium"><span>{{ label }}</span>{% if can_edit and add %}{% if add == 'organization' %}<a class="add-link" href="{% url 'properties:organization-create' %}?next={{ request.get_full_path|urlencode }}"><i class="fas fa-plus text-[10px]"></i> Add organization</a>{% elif add == 'cluster' %}<a class="add-link" href="{% url 'properties:cluster-create' %}?{% if org_id %}organization={{ org_id }}&amp;{% endif %}next={{ request.get_full_path|urlencode }}"><i class="fas fa-plus text-[10px]"></i> Add cluster</a>{% endif %}{% endif %}</span>
+    <button type="button" x-show="!editing"
+            {% if can_edit and not locked %}@click="editing = true; $nextTick(() => { const i = $refs.box.querySelector('input:not([type=hidden]),select,button'); if (i) i.focus(); })"{% else %}disabled{% endif %}
+            class="pen-value group{% if locked %} is-locked{% elif not can_edit %} is-readonly{% endif %}">
+        {% if display %}
+            <span class="truncate text-slate-900 dark:text-slate-100" title="{{ display }}">{{ display }}</span>
+        {% elif opera %}
+            <span class="truncate text-slate-400" title="From the PMS ({{ opera_column }})">{{ opera }} <span class="text-xs">· PMS</span></span>
+        {% else %}
+            <span class="text-slate-400">—</span>
+        {% endif %}
+        {% if locked %}<i class="fas fa-lock text-[11px] text-slate-400" title="From the PMS; changed in the PMS only"></i>
+        {% elif can_edit %}<i class="fas fa-pen text-[11px] text-slate-400 group-hover:text-blue-600"></i>{% endif %}
+    </button>
+    {% if can_edit and not locked %}
+        <div x-show="editing" x-cloak x-ref="box" class="space-y-2">
+            {% if single %}
+                {{ single }}
+                {% if single.help_text %}<p class="text-xs text-slate-500">{{ single.help_text }}</p>{% endif %}
+            {% else %}
+                {% for field in fields %}
+                    {% is_checkbox field as checkbox %}
+                    {% if checkbox %}
+                        <label class="flex items-center gap-2 text-sm">{{ field }} {{ field.label }}</label>
+                    {% else %}
+                        {% if not forloop.first %}<label for="{{ field.id_for_label }}" class="block text-xs text-slate-500">{{ field.label }}</label>{% endif %}
+                        {{ field }}
+                    {% endif %}
+                    {% if field.help_text %}<p class="text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}
+                {% endfor %}
+            {% endif %}
+        </div>
+    {% endif %}
+    {% if single %}
+        {% for error in single.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+    {% else %}
+        {% for field in fields %}{% for error in field.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}{% endfor %}
+    {% endif %}
+</div>

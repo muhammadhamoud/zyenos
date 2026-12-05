@@ -1,0 +1,58 @@
+{% comment %}
+Cluster, property and portfolio choices of the working-scope switcher (partials/nav_items/property.html). Rendered
+in the header with SWITCHER_CLUSTERS clusters and the first SWITCHER_LIMIT properties, and by
+properties:switch-options for a search (matching clusters, properties and portfolios).
+`client_filter`: filter the shown buttons in the browser (small lists only).
+{% endcomment %}
+{% if switcher_clusters %}
+    <p class="px-2 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Clusters</p>
+    {% for cluster in switcher_clusters %}
+        <button type="submit" name="scope" value="cluster:{{ cluster.id }}" data-cluster
+                {% if client_filter %}x-show="q ? '{{ cluster.name|lower|escapejs }} {{ cluster.organization.name|lower|escapejs }}'.includes(q.toLowerCase()) : {{ forloop.counter }} <= {{ switcher_cluster_limit }}"{% endif %}
+                class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800 {% if property_scope.cluster and property_scope.cluster.id == cluster.id %}bg-brand-50 font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-300{% else %}text-slate-700 dark:text-slate-200{% endif %}"
+                title="{{ cluster.name }} · {{ cluster.organization.name }}">
+            <i class="fas fa-sitemap w-4 text-center text-xs text-slate-400"></i>
+            <span class="min-w-0 flex-1 truncate">{{ cluster.name }}{% if switcher_clusters_orgs > 1 %} <span class="text-xs text-slate-400">· {{ cluster.organization.name }}</span>{% endif %}</span>
+            <span class="text-xs text-slate-400">{{ cluster.n_properties }}</span>
+            {% if property_scope.cluster and property_scope.cluster.id == cluster.id %}<i class="fas fa-check text-xs"></i>{% endif %}
+        </button>
+    {% endfor %}
+    {% if switcher_clusters_more %}
+        <p class="px-2 py-1 text-xs text-slate-400"{% if client_filter %} x-show="!q"{% endif %}>{{ switcher_clusters_more }} more cluster{{ switcher_clusters_more|pluralize }}: type to find them.</p>
+    {% endif %}
+{% endif %}
+<p class="px-2 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Properties</p>
+{% for property in switcher_properties %}
+    {% with selected=property_scope.is_single %}
+    <button type="submit" name="scope" value="property:{{ property.id }}"
+            {% if client_filter %}x-show="!q || '{{ property.name|lower|escapejs }} {{ property.resort|default:''|lower|escapejs }}'.includes(q.toLowerCase())"{% endif %}
+            class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800 {% if selected and current_property.id == property.id %}bg-brand-50 font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-300{% else %}text-slate-700 dark:text-slate-200{% endif %}">
+        <i class="fas fa-building w-4 text-center text-xs text-slate-400"></i>
+        <span class="min-w-0 flex-1 truncate">{{ property.name }}</span>
+        {% if property.resort %}<span class="text-xs text-slate-400">{{ property.resort }}</span>{% endif %}
+        {% if selected and current_property.id == property.id %}<i class="fas fa-check text-xs"></i>{% endif %}
+    </button>
+    {% endwith %}
+{% empty %}
+    <p class="px-2 py-1.5 text-sm text-slate-400">No property matches.</p>
+{% endfor %}
+{% if switcher_more %}
+    <p class="px-2 py-1.5 text-xs text-slate-400">{{ switcher_more }} more: type to find them.</p>
+{% endif %}
+{% if available_portfolios %}
+    <p class="px-2 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Portfolios</p>
+    {% for portfolio in available_portfolios %}
+        <button type="submit" name="scope" value="portfolio:{{ portfolio.id }}"
+                {% if client_filter %}x-show="q ? '{{ portfolio.name|lower|escapejs }}'.includes(q.toLowerCase()) : {{ forloop.counter }} <= {{ switcher_portfolio_limit }}"{% endif %}
+                class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800 {% if property_scope.portfolio and property_scope.portfolio.id == portfolio.id %}bg-brand-50 font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-300{% else %}text-slate-700 dark:text-slate-200{% endif %}"
+                title="{{ portfolio.name }} · {{ portfolio.owner.get_full_name|default:portfolio.owner.email }}">
+            <i class="fas fa-layer-group w-4 text-center text-xs text-slate-400"></i>
+            <span class="min-w-0 flex-1 truncate">{{ portfolio.name }}{% if not portfolio.owner_id == request.user.id %} <span class="text-xs text-slate-400">· {{ portfolio.owner.get_full_name|default:portfolio.owner.email }}</span>{% endif %}</span>
+            {% if portfolio.is_shared %}<span class="badge">shared</span>{% endif %}
+            {% if property_scope.portfolio and property_scope.portfolio.id == portfolio.id %}<i class="fas fa-check text-xs"></i>{% endif %}
+        </button>
+    {% endfor %}
+    {% if switcher_portfolios_more %}
+        <p class="px-2 py-1 text-xs text-slate-400"{% if client_filter %} x-show="!q"{% endif %}>{{ switcher_portfolios_more }} more portfolio{{ switcher_portfolios_more|pluralize }}: type to find them.</p>
+    {% endif %}
+{% endif %}

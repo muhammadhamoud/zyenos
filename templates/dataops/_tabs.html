@@ -1,0 +1,4 @@
+<nav class="dm-tabs" aria-label="Data operations">
+    <a href="{% url 'dataops:dashboard' %}" class="{% if dm_tab == 'dashboard' %}is-on{% endif %}"><i class="fas fa-database text-xs"></i> Data Management{% if dataops_attention.properties %} <b class="dm-count dm-count-bad" title="{{ dataops_attention.properties }} propert{{ dataops_attention.properties|pluralize:'y,ies' }} with file problems in the last 14 days ({{ dataops_attention.days }} day{{ dataops_attention.days|pluralize }} missing, failed or loaded with warnings)"><i class="fas fa-exclamation-triangle"></i> {{ dataops_attention.properties }}</b>{% endif %}</a>
+    <a href="{% url 'dataops:requests' %}" class="{% if dm_tab == 'requests' %}is-on{% endif %}"><i class="fas fa-sync-alt text-xs"></i> Reload requests{% if dm_open_count %} <b class="dm-count">{{ dm_open_count }}</b>{% endif %}</a>
+</nav>

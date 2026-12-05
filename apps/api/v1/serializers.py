@@ -42,29 +42,82 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserCreateUpdateSerializer(UserSerializer):
+    """
+    Same rules as the web form: `role` is one of the actor's assignable roles (never
+    superuser) and `properties` are limited to the actor's own properties; Owners and Admins
+    must give at least one property when creating a user.
+    """
+
     password = serializers.CharField(write_only=True, required=False, min_length=8)
+    role = serializers.ChoiceField(write_only=True, required=False, choices=[])
+    properties = serializers.PrimaryKeyRelatedField(write_only=True, required=False, many=True, queryset=Property.objects.none())
 
     class Meta(UserSerializer.Meta):
-        fields = UserSerializer.Meta.fields + ['password']
+        fields = UserSerializer.Meta.fields + ['password', 'role', 'properties']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.core.common.access import assignable_role_names, get_accessible_properties
+
+        actor = self._actor
+        self.fields['role'].choices = assignable_role_names(actor)
+        self.fields['properties'].child_relation.queryset = get_accessible_properties(actor)
+
+    @property
+    def _actor(self):
+        request = self.context.get('request')
+        return getattr(request, 'user', None)
+
+    def validate(self, attrs):
+        from apps.core.common.access import user_is_site_owner
+
+        if self.instance is None and not user_is_site_owner(self._actor):
+            if not attrs.get('role'):
+                raise serializers.ValidationError({'role': 'A role is required.'})
+            if not attrs.get('properties'):
+                raise serializers.ValidationError({'properties': 'Assign at least one of your properties.'})
+        return attrs
+
+    def _sync_access(self, user, role, properties):
+        from apps.usermanagement.users.services import sync_user_properties, sync_user_role
+
+        if role is not None:
+            sync_user_role(user, role)
+        if properties is not None:
+            sync_user_properties(user, properties, assigned_by=self._actor)
 
     def create(self, validated_data):
         password = validated_data.pop('password', None)
+        role = validated_data.pop('role', None)
+        properties = validated_data.pop('properties', None)
         user = User(**validated_data)
         if password:
             user.set_password(password)
         else:
             user.set_unusable_password()
         user.save()
+        self._sync_access(user, role, properties)
         return user
 
     def update(self, instance, validated_data):
         password = validated_data.pop('password', None)
+        role = validated_data.pop('role', None)
+        properties = validated_data.pop('properties', None)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         if password:
             instance.set_password(password)
         instance.save()
+        self._sync_access(instance, role, properties)
         return instance
+
+
+class SelfUserUpdateSerializer(serializers.ModelSerializer):
+    """What users may change on their own record (no status, role or e-mail changes)."""
+
+    class Meta:
+        model = User
+        fields = ['first_name', 'last_name', 'display_name', 'phone_number', 'job_title', 'preferences']
 
 
 class ProfileSerializer(serializers.ModelSerializer):
@@ -219,7 +272,7 @@ class PropertyDailyMetricSerializer(serializers.ModelSerializer):
 class MetricsDataSerializer(serializers.ModelSerializer):
     class Meta:
         model = MetricsData
-        fields = '__all__'
+        exclude = ['id']
 
 
 class SecurityEventSerializer(serializers.ModelSerializer):

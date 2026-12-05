@@ -1,0 +1,29 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{% if object %}Edit{% else %}New{% endif %} attribute · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-5 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+    <h1 class="text-lg font-semibold">{% if object %}Edit attribute "{{ object.label }}"{% else %}New property attribute{% endif %}</h1>
+    <form method="post" class="mt-4 grid gap-5 md:grid-cols-2">
+        {% csrf_token %}
+        {% for error in form.non_field_errors %}
+            <p class="md:col-span-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
+        {% endfor %}
+        {% for field in form %}
+            <div class="{% if field.name in 'description choices_text' %}md:col-span-2{% endif %}">
+                {% if field.field.widget.input_type == 'checkbox' %}
+                    <label class="flex items-center gap-2 text-sm font-medium">{{ field }} {{ field.label }}</label>
+                {% else %}
+                    <label class="text-sm font-medium" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                {% endif %}
+                {% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}
+                {% for error in field.errors %}<p class="mt-1 text-sm text-rose-600">{{ error }}</p>{% endfor %}
+            </div>
+        {% endfor %}
+        <div class="md:col-span-2 flex gap-3">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a href="{% url 'properties:attribute-list' %}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

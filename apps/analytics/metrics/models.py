@@ -1,5 +1,4 @@
-# apps/analytics/models/metrics_data.py
-
+from django.conf import settings
 from django.db import models
 
 
@@ -29,14 +28,9 @@ class MetricsData(models.Model):
 
     class Meta:
         managed = False
-
-        # If your staging DB has search_path=data,public,
-        # this can simply be the view/table name:
-        db_table = "metrics_data"
-
-        # If you want to force schema explicitly instead, use:
-        # db_table = '"data"."metrics_data"'
-
+        # View built by the reporting layer in the Opera database (schema-qualified;
+        # Django quotes this as "reporting"."metrics_data").
+        db_table = f'{settings.OPERA_REPORTING_SCHEMA}"."metrics_data'
         ordering = ["property_id", "reservation_date"]
 
     def __str__(self):

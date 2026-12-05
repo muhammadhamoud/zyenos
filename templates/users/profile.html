@@ -1,33 +1,162 @@
 {% extends 'layouts/dashboard.html' %}
-{% block title %}My Profile · {{ APP_NAME }}{% endblock %}
+{% block title %}My profile · {{ APP_NAME }}{% endblock %}
 {% block navbar %}
-    {% include 'partials/navbar.html' with page_title=request.user.name_or_email page_subtitle=request.user.email %}
+    {% include 'partials/navbar.html' with page_title="My profile" page_subtitle="Your photo, details, preferences and password, all on one page." %}
 {% endblock %}
+
 {% block content %}
-<div class="grid gap-6 lg:grid-cols-3">
-  <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-    <!-- <div class="flex h-24 w-24 items-center justify-center rounded-full bg-brand-600 text-2xl font-bold text-white shadow-soft">
-        {{ request.user.first_name|default:request.user.email|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}
-    </div> -->
-    <h1 class="text-2xl font-semibold">{{ request.user.name_or_email }}</h1>
-    <p class="text-slate-500 dark:text-slate-400">{{ request.user.email }}</p>
-    <div class="mt-6 space-y-2 text-sm">
-      <div><span class="font-medium">Role:</span> {{ request.user.primary_role }}</div>
-      <div><span class="font-medium">Theme:</span> {{ request.user.profile.theme_preference }}</div>
-      <div><span class="font-medium">Timezone:</span> {{ request.user.profile.timezone }}</div>
+{% with pf=preferences_form uf=user_form %}
+<div class="grid gap-4 lg:grid-cols-3">
+
+    {# ------------------------------------------------ left: identity, access, password #}
+    <div class="space-y-4">
+        <div class="card" x-data="avatarPicker()">
+            <div class="card-body flex flex-col items-center text-center">
+                <div class="relative">
+                    <template x-if="preview"><img :src="preview" alt="" class="h-24 w-24 rounded-full object-cover ring-2 ring-white shadow dark:ring-slate-800"></template>
+                    <div x-show="!preview" :class="removed ? 'opacity-40' : ''">
+                        {% include 'components/avatar.html' with user=request.user size='h-24 w-24 text-2xl' %}
+                    </div>
+                    <label for="{{ pf.avatar_upload.id_for_label }}" class="btn btn-secondary btn-sm btn-icon absolute -bottom-1 -right-1 rounded-full" title="Change photo">
+                        <i class="fas fa-camera text-xs"></i>
+                    </label>
+                </div>
+                {# The file input belongs to the profile form below (form= attribute). #}
+                <input type="file" name="avatar_upload" id="{{ pf.avatar_upload.id_for_label }}" form="profile-form" class="hidden"
+                       accept="image/jpeg,image/png,image/webp,image/gif" @change="pick($event)">
+                <input type="hidden" name="remove_avatar" form="profile-form" :value="removed ? 'on' : ''">
+
+                <p class="mt-3 text-base font-semibold">{{ request.user.get_full_name|default:request.user.name_or_email }}</p>
+                <p class="text-xs text-slate-500">{{ request.user.email }}</p>
+                <div class="mt-2 flex flex-wrap justify-center gap-1">
+                    <span class="badge badge-info">{{ request.user.primary_role }}</span>
+                    {% if request.user.job_title %}<span class="badge">{{ request.user.job_title }}</span>{% endif %}
+                </div>
+
+                <div class="mt-3 flex items-center gap-2 text-xs">
+                    <span x-show="preview" x-cloak class="text-amber-600">New photo selected: save to apply.</span>
+                    <span x-show="removed" x-cloak class="text-amber-600">Photo will be removed when you save.</span>
+                    {% if profile.avatar %}
+                        <button type="button" x-show="!preview && !removed" class="link link-danger" @click="removed = true">Remove photo</button>
+                    {% endif %}
+                    <button type="button" x-show="preview || removed" x-cloak class="link" @click="reset()">Undo</button>
+                </div>
+                {% for error in pf.avatar_upload.errors %}<p class="mt-2 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+                <p class="mt-2 text-[11px] text-slate-400">JPG, PNG or WebP. Stored as a 256 px square.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h2 class="section-title">Access</h2><span class="text-xs text-slate-500">Set by your admin</span></div>
+            <dl class="card-body grid grid-cols-3 gap-x-3 gap-y-2 text-sm">
+                <dt class="text-slate-500">Role</dt><dd class="col-span-2 font-medium">{{ request.user.primary_role }}</dd>
+                <dt class="text-slate-500">Status</dt><dd class="col-span-2">{% if request.user.is_active %}<span class="badge badge-success">Active</span>{% else %}<span class="badge badge-danger">Inactive</span>{% endif %}</dd>
+                <dt class="text-slate-500">Username</dt><dd class="col-span-2">{{ request.user.username }}</dd>
+                <dt class="text-slate-500">Member since</dt><dd class="col-span-2">{{ request.user.date_joined|date:"d M Y" }}</dd>
+                <dt class="text-slate-500">Access</dt>
+                <dd class="col-span-2">{% include 'users/partials/access_badges.html' %}</dd>
+            </dl>
+        </div>
+
+        <div class="card" x-data="{ open: {% if password_open %}true{% else %}false{% endif %} }">
+            <div class="card-header">
+                <h2 class="section-title">Password</h2>
+                <button type="button" class="btn btn-ghost btn-sm" @click="open = !open" x-text="open ? 'Cancel' : 'Change'"></button>
+            </div>
+            <form method="post" class="card-body space-y-3" x-show="open" x-cloak>
+                {% csrf_token %}
+                <input type="hidden" name="action" value="password">
+                {% for field in password_form %}
+                    <div>
+                        <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">{{ field.label }}</label>
+                        {{ field }}
+                        {% for error in field.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+                    </div>
+                {% endfor %}
+                {% for error in password_form.non_field_errors %}<p class="text-xs text-rose-600">{{ error }}</p>{% endfor %}
+                <button type="submit" class="btn btn-primary btn-sm">Update password</button>
+            </form>
+            <p class="card-body pt-0 text-xs text-slate-500" x-show="!open">Last signed in {{ request.user.last_login|date:"d M Y H:i"|default:"never" }}.</p>
+        </div>
     </div>
-    <div class="mt-6 flex gap-3"><a href="{% url 'profiles:update' %}" class="rounded-xl bg-brand-primary px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700">Edit profile</a><a href="{% url 'profiles:change-password' %}" class="rounded-xl border border-brand-primary px-3.5 py-2 text-sm font-medium text-brand-primary transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10">Change password</a></div>
-  </div>
-  <div class="lg:col-span-2 space-y-6">
-    <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-      <h2 class="text-lg font-semibold">Assigned Properties</h2>
-      <div class="mt-4 flex flex-wrap gap-2">{% for assignment in request.user.property_assignments.all %}<span class="rounded-full bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800">{{ assignment.property.name }}</span>{% empty %}<span class="text-sm text-slate-500">No properties assigned.</span>{% endfor %}</div>
-    </div>
-    <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-      <h2 class="text-lg font-semibold">Preferences</h2>
-      <p class="mt-3 text-sm text-slate-500">Email alerts: {{ request.user.profile.receive_email_notifications|yesno:'Enabled,Disabled' }} · Product announcements: {{ request.user.profile.receive_product_announcements|yesno:'Enabled,Disabled' }}</p>
-      <p class="mt-2 text-sm text-slate-500">Bio: {{ request.user.profile.bio|default:'No profile biography yet.' }}</p>
-    </div>
-  </div>
+
+    {# ------------------------------------------------ right: editable details #}
+    <form method="post" enctype="multipart/form-data" id="profile-form" class="space-y-4 lg:col-span-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="profile">
+        {% if uf.non_field_errors or pf.non_field_errors %}<div class="card card-body text-sm text-rose-600">{{ uf.non_field_errors }}{{ pf.non_field_errors }}</div>{% endif %}
+
+        <div class="card">
+            <div class="card-header"><h2 class="section-title">Details</h2></div>
+            <div class="card-body grid gap-4 md:grid-cols-2">
+                {% for field in uf %}
+                    <div>
+                        <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">{{ field.label }}</label>
+                        {{ field }}
+                        {% for error in field.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+                    </div>
+                {% endfor %}
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">E-mail</label>
+                    <input type="email" value="{{ request.user.email }}" disabled class="block w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800">
+                </div>
+                <div class="md:col-span-2">
+                    <label for="{{ pf.bio.id_for_label }}" class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">About you</label>
+                    {{ pf.bio }}
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="preferences">
+            <div class="card-header"><h2 class="section-title">Preferences</h2></div>
+            <div class="card-body grid gap-4 md:grid-cols-3">
+                {% for field in pf %}
+                    {% if field.name == 'timezone' or field.name == 'theme_preference' or field.name == 'locale' %}
+                        <div>
+                            <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+                <div class="space-y-2 md:col-span-3">
+                    <label class="flex items-center gap-2 text-sm">{{ pf.receive_email_notifications }} Receive e-mail notifications</label>
+                    <label class="flex items-center gap-2 text-sm">{{ pf.receive_product_announcements }} Receive product announcements</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex justify-end gap-2">
+            <a href="{% url 'profiles:detail' %}" class="btn btn-secondary">Discard changes</a>
+            <button type="submit" class="btn btn-primary">Save profile</button>
+        </div>
+    </form>
 </div>
+{% endwith %}
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+  function avatarPicker() {
+    return {
+      preview: null,
+      removed: false,
+      pick(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        if (this.preview) URL.revokeObjectURL(this.preview);
+        this.preview = URL.createObjectURL(file);
+        this.removed = false;
+      },
+      reset() {
+        if (this.preview) URL.revokeObjectURL(this.preview);
+        this.preview = null;
+        this.removed = false;
+        const input = document.getElementById('{{ preferences_form.avatar_upload.id_for_label }}');
+        if (input) input.value = '';
+      },
+    };
+  }
+</script>
 {% endblock %}

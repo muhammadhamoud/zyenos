@@ -1,0 +1,39 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}Organizations · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Organizations" page_subtitle="Who owns the properties, who signs, and their clusters." %}
+{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="toolbar">
+        <span class="toolbar-meta">{{ organizations|length }} organization{{ organizations|length|pluralize }}</span>
+        <div class="toolbar-actions">
+            <a href="{% url 'properties:profile-list' %}" class="btn btn-secondary"><i class="fas fa-hotel text-xs"></i><span class="hidden sm:inline">Properties</span></a>
+            {% if can_add %}<a href="{% url 'properties:organization-create' %}" class="btn btn-primary"><i class="fas fa-plus text-xs"></i> Add organization</a>{% endif %}
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead><tr><th>ID</th><th>Organization</th><th>Owner</th><th>Signatory</th><th>Clusters</th><th>Properties</th><th class="col-actions"></th></tr></thead>
+            <tbody>
+                {% for row in organizations %}{% with o=row.org %}
+                    <tr class="{% if not o.is_active %}opacity-50{% endif %}">
+                        <td><code class="text-xs">{{ o.code }}</code></td>
+                        <td class="font-medium"><a class="link" href="{% url 'properties:organization-detail' o.pk %}">{{ o.name }}</a>{% if o.legal_name %}<div class="text-xs font-normal text-slate-500">{{ o.legal_name }}</div>{% endif %}</td>
+                        <td>{{ o.owner_name|default:"—" }}</td>
+                        <td>{{ o.signatory_name|default:"—" }}{% if o.signatory_title %}<div class="text-xs text-slate-500">{{ o.signatory_title }}</div>{% endif %}</td>
+                        <td>{{ o.n_clusters }}</td>
+                        <td>{{ o.n_properties }}</td>
+                        <td class="col-actions">
+                            <a class="btn btn-ghost btn-sm btn-icon" title="View" href="{% url 'properties:organization-detail' o.pk %}"><i class="fas fa-eye text-xs"></i></a>
+                            {% if row.can_edit %}<a class="btn btn-ghost btn-sm btn-icon" title="Edit" href="{% url 'properties:organization-update' o.pk %}"><i class="fas fa-pen text-xs"></i></a>{% endif %}
+                        </td>
+                    </tr>
+                {% endwith %}{% empty %}
+                    <tr><td colspan="7" class="py-8 text-center text-slate-500">No organization yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
