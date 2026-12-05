@@ -5,7 +5,7 @@ from datetime import date
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count, Q, Sum
-from django.http import FileResponse, JsonResponse
+from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -22,7 +22,7 @@ from apps.planning.budget import services
 from apps.planning.budget.feed import budget_series
 from apps.planning.base import planning_year, planning_years
 from apps.planning.budget import approval, currency as cur, phasing, publish
-from apps.planning.budget.loading import EXCEL_MAX_ROWS, load_file, template_rows
+from apps.planning.budget.loading import EXCEL_MAX_ROWS, build_template, load_file, template_rows
 from apps.planning.budget.models import BudgetLine, BudgetPhasing, BudgetVersion, budgets_in_force
 from apps.planning.budget.plan import PLANS
 from apps.planning.budget.segments import in_scope
@@ -203,6 +203,12 @@ class TrendDaysView(PlanMixin, LoginRequiredMixin, View):
         return JsonResponse(trend.day_data(props, year, month, series, _rooms(list(series))))
 
 
+# Templates up to this many rows are built during the request and downloaded at once, like the mappings
+# Excel export (every monthly template, and daily ones up to about 45 s). Bigger daily templates (up to the
+# Excel limit, a few minutes) are built in the background and announced in the bell, so no request waits that long.
+DIRECT_MAX_ROWS = 250_000
+
+
 class TemplateDownloadView(PlanMixin, LoginRequiredMixin, View):
     def get(self, request):
         year = _year(request)
@@ -214,12 +220,9 @@ class TemplateDownloadView(PlanMixin, LoginRequiredMixin, View):
         else:
             scope = get_scope(request)
             props = [p for p in (scope.properties if scope else []) if p.resort]
-        wants_json = 'application/json' in request.headers.get('Accept', '')
         back = (self.plan.url('version', pk=version.pk) if version else self.home(year) + '#step-import')
 
         def refuse(text):
-            if wants_json:
-                return JsonResponse({'error': text}, status=400)
             messages.error(request, text)
             return redirect(back)
 
@@ -231,20 +234,28 @@ class TemplateDownloadView(PlanMixin, LoginRequiredMixin, View):
             return refuse(f'That template would need {n:,} rows, more than one Excel sheet holds ({EXCEL_MAX_ROWS:,}). '
                           f'Download it by month, or by day for at most about {EXCEL_MAX_ROWS // per:,} properties at a time '
                           f'(pick a cluster, portfolio or property in the switcher).')
-        # built in the background: the page shows the progress and downloads it; the bell links to it too
-        from apps.jobs.runner import submit
         name = template_job.file_name(props, self.kind, year, gran == G.MONTH)
+
+        if n <= DIRECT_MAX_ROWS:
+            try:
+                data = build_template(props, year, gran, rooms=_rooms([p.resort for p in props]))
+            except ValueError as exc:
+                return refuse(str(exc))
+            response = HttpResponse(data, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            response['Content-Disposition'] = f'attachment; filename="{name}"'
+            response['Cache-Control'] = 'no-store'
+            return response
+
+        # very large (daily, many properties): built in the background; the bell links to the file
+        from apps.jobs.runner import submit
         ids = sorted(p.pk for p in props)
-        job, _ = submit(template_job.KIND, {
+        submit(template_job.KIND, {
             'kind': self.kind, 'year': year, 'granularity': gran, 'property_ids': ids, 'filename': name,
             'version_id': version.pk if version else None, 'file_url_name': self.plan.u['template_file'],
         }, user=request.user, title=f'{self.plan.Label} template {name}',
             dedupe_key=f'tpl:{request.user.pk}:{name}:{hash(tuple(ids)) & 0xffffffff}'[:200])
-        if wants_json:
-            return JsonResponse({'job': job.pk, 'filename': name, 'rows': n,
-                                 'status_url': self.plan.url('template_job', pk=job.pk),
-                                 'file_url': self.plan.url('template_file', pk=job.pk)})
-        messages.info(request, f'Preparing {name} in the background. The bell tells you when it is ready to download.')
+        messages.info(request, f'{name} has {n:,} rows, too many to download at once: it is being prepared in the '
+                               f'background. The bell tells you when it is ready to download.')
         return redirect(back)
 
 

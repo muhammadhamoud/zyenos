@@ -90,8 +90,8 @@
                 </header>
                 <div class="vp-row">
                     <span class="ps-label">Template</span>
-                    <a href="{% url plan.u.template %}?version={{ version.pk }}&amp;granularity=month" class="btn btn-secondary btn-sm js-tpl"><i class="fas fa-download" aria-hidden="true"></i> By month</a>
-                    <a href="{% url plan.u.template %}?version={{ version.pk }}&amp;granularity=day" class="btn btn-secondary btn-sm js-tpl"><i class="fas fa-download" aria-hidden="true"></i> By day</a>
+                    <a href="{% url plan.u.template %}?version={{ version.pk }}&amp;granularity=month" class="btn btn-secondary btn-sm"><i class="fas fa-download" aria-hidden="true"></i> By month</a>
+                    <a href="{% url plan.u.template %}?version={{ version.pk }}&amp;granularity=day" class="btn btn-secondary btn-sm"><i class="fas fa-download" aria-hidden="true"></i> By day</a>
                 </div>
                 <form method="post" enctype="multipart/form-data" action="{% url plan.u.upload pk=version.pk %}" class="vp-card-foot">{% csrf_token %}
                     <input type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
@@ -273,5 +273,4 @@
         {% if version.status == 'draft' and published.available %}<p class="db-small db-muted vp-text"><i class="fas fa-lock" aria-hidden="true"></i> <em>Load into database</em> is available once the {{ plan.noun }} is approved (step 3).</p>{% endif %}
     </section>
 </div>
-<script src="{% static 'js/plan_template.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}" defer></script>
 {% endblock %}

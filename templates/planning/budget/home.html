@@ -241,7 +241,7 @@
                     </ul>
                 </aside>
                 <div class="ps-body ps-two">
-                    <form method="get" action="{% url plan.u.template %}" class="ps-card js-tpl">
+                    <form method="get" action="{% url plan.u.template %}" class="ps-card">
                         <h3><span class="pl-num">a</span> Download the template</h3>
                         <div class="ps-fields">
                             <label class="ps-field"><span class="ps-label">Year</span>
@@ -368,5 +368,4 @@
     {% if plan.is_forecast %}{% include 'planning/forecast/system_section.html' %}{% endif %}
 
 </div>
-<script src="{% static 'js/plan_template.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}" defer></script>
 {% endblock %}

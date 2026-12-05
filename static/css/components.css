@@ -1223,7 +1223,6 @@ button.ps-radio:hover { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,
 .job-toast a { color: #2563eb; font-weight: 600; }
 .dark .job-toast { background: #1e293b; border-color: #334155; color: #cbd5e1; }
 .dark .job-toast-head { color: #f1f5f9; }
-.js-tpl.is-busy, .js-tpl .is-busy { opacity: .6; pointer-events: none; }
 .job-toast-actions { display: flex; gap: .75rem; margin-top: .4rem; font-size: .75rem; }
 .job-toast-actions a, .job-toast-actions button { background: none; border: 0; padding: 0; color: #2563eb; font-weight: 600; cursor: pointer; }
 .job-toast-actions .is-stop { color: #b91c1c; }
