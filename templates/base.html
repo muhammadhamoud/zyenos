@@ -41,7 +41,15 @@
     [x-cloak] {
       display: none !important;
     }
+    .theme-icon-dark, .dark .theme-icon-light { display: none; }
+    .dark .theme-icon-dark { display: inline-block; }
   </style>
+  {% comment %}
+    Page to page: the browser keeps showing the old page until the new page's <main> has arrived, so the
+    sidebar and the whole navbar are swapped in one go (over the internet a page otherwise arrives in
+    pieces and paints a half-drawn navbar first).
+  {% endcomment %}
+  <link rel="expect" href="#page-main" blocking="render">
   {% include 'partials/extra_headers.html' %}
   {% block extra_head %}{% endblock %}
   {% block extra_head1 %}{% endblock %}

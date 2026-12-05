@@ -9,6 +9,9 @@
     <span
         class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-soft transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
     >
-        <i :class="theme === 'dark' ? 'fas fa-moon' : 'fas fa-sun'"></i>
+        {% comment %}Both icons are in the HTML and CSS shows the one for the current look (html.dark is set
+           before the first paint), so the button is never empty while the page's scripts are still starting.{% endcomment %}
+        <i class="fas fa-sun theme-icon-light" aria-hidden="true"></i>
+        <i class="fas fa-moon theme-icon-dark" aria-hidden="true"></i>
     </span>
 </label>

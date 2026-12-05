@@ -102,14 +102,7 @@
                     <span>Reset</span>
                 </a>
 
-                <a
-                    href="?{% if current_query %}{{ current_query }}&{% endif %}export=csv"
-                    class="btn btn-secondary"
-                    title="This list as CSV (the rows shown, with the filters)"
-                >
-                    <i class="fas fa-file-csv text-xs" aria-hidden="true"></i>
-                    <span>CSV</span>
-                </a>
+                {# CSV download removed from the toolbar (2026-12-05): Export / Import to Excel replace it. ?export=csv still works. #}
                 {% mapping_excel_tools domain.key %}
                 {% if domain.key == 'special-days' or domain.key == 'special-events' %}
                     <a href="{% url 'settings_mappings:calendar' %}?show={% if domain.key == 'special-days' %}days{% else %}events{% endif %}" class="btn btn-secondary">
