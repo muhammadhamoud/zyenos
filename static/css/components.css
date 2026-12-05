@@ -25,11 +25,7 @@
  */
 
 :root {
-  --brand-primary: #1a237e;
-  --brand-300: #a5b4fc;
-  --brand-800: #111c4e;
-  --brand-accent: #fbbf24;
-  --brand-accent-dark: #f59e0b;
+  /* Colours live in static/css/theme.css (one place to change them). */
   --radius-card: 0.75rem;      /* = Tailwind --radius-xl: cards, tables, panels */
   --radius-control: 0.5rem;    /* = Tailwind --radius-lg: buttons, inputs, selects */
   --control-height: 2.25rem;   /* buttons, inputs and selects share one height */
@@ -93,22 +89,22 @@
 
 /* ---------------------------------------------------------------- colours */
 .btn.btn-primary {
-  background-color: var(--brand-primary);
+  background-color: var(--button-bg);
   border-color: transparent;
-  color: #fff;
+  color: var(--button-text);
   font-weight: 600;
 }
 .btn.btn-primary:hover {
-  background-color: var(--brand-800);
-  color: #fff;
+  background-color: var(--button-bg-hover);
+  color: var(--button-text);
 }
 .dark .btn.btn-primary {
-  background-color: var(--brand-accent);
-  color: #020617;
+  background-color: var(--button-bg-dark);
+  color: var(--button-text-dark);
 }
 .dark .btn.btn-primary:hover {
-  background-color: var(--brand-accent-dark);
-  color: #020617;
+  background-color: var(--button-bg-dark-hover);
+  color: var(--button-text-dark);
 }
 
 .btn.btn-secondary,
@@ -1269,10 +1265,8 @@ ul.xl-result-list { list-style: disc; }
    A bar in the theme colour (--theme-primary; a deeper shade in dark mode) with Material-style round
    icon buttons: no border, white icons, a soft light highlight on hover and while a menu is open. Plain CSS
    loaded into the components layer: rules that must beat Tailwind utilities or Font Awesome use !important. */
-/* Theme colour: one place to change it (tried #006064 teal; now #01579B, Material light blue 900, and its dark
-   shade #002f6c). The navbar and the logo follow it. */
-:root { --theme-primary: #01579B; --theme-primary-dark: #002f6c; --theme-primary-light: #0288D1;
-    --app-bar-bg: var(--theme-primary); --app-bar-bg-dark: var(--theme-primary-dark); --app-bar-fg: #ffffff; }
+/* The theme colours themselves are in static/css/theme.css. */
+:root { --app-bar-bg: var(--theme-primary); --app-bar-bg-dark: var(--theme-primary-dark); --app-bar-fg: #ffffff; }
 /* The logo mark (partials/logo_mark.html) in the theme colour on light backgrounds; white in dark mode and
    on the coloured bar. */
 .souq-logo { --souq-logo-color: var(--theme-primary); }
