@@ -58,23 +58,10 @@ class BulkMappingCopyForm(StyledFormMixin, forms.Form):
         self._apply_custom_ui()
 
     def _apply_custom_ui(self):
-        select_classes = (
-            "w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm "
-            "text-slate-900 shadow-sm outline-none transition "
-            "focus:border-blue-500 focus:ring-2 focus:ring-blue-200 "
-            "dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 "
-            "dark:focus:border-blue-400 dark:focus:ring-blue-500/20"
-        )
-
-        checkbox_classes = (
-            "h-4 w-4 rounded border-slate-300 text-blue-600 "
-            "focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800"
-        )
-
-        radio_classes = (
-            "h-4 w-4 border-slate-300 text-blue-600 "
-            "focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-800"
-        )
+        # Looks: .field and the checkbox/radio style in static/css/design.css.
+        select_classes = "field w-full"
+        checkbox_classes = ""
+        radio_classes = ""
 
         self.fields["source_property"].widget.attrs.update({
             "class": select_classes,

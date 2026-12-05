@@ -17,10 +17,12 @@ def _is_property_field(name, field) -> bool:
 
 
 class StyledFormMixin:
-    input_classes = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-950'
+    # Look of text inputs, selects and textareas: .field in static/css/design.css. Checkboxes and radios are
+    # styled for every page there too, so they need no classes.
+    input_classes = 'field mt-1 block w-full'
     select_classes = input_classes
     textarea_classes = input_classes + ' min-h-[110px]'
-    checkbox_classes = 'h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900'
+    checkbox_classes = ''
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

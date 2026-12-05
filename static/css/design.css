@@ -14,6 +14,29 @@
      8. Dashboard       KPI boxes, apps, panels (analytics/metrics.html)
    ===================================================================================================== */
 
+/* ---------------------------------------------------------------- 0. one accent colour */
+/* Tailwind v4 reads every colour utility from a variable (text-blue-600 -> var(--color-blue-600)). Pointing the
+   blue, indigo and brand variables at the teal accent scale (theme.css group 5) recolours all of those
+   utilities on every page, without touching a template. This layer comes after Tailwind's theme layer. */
+:root {
+  --color-blue-50: var(--accent-50);   --color-blue-100: var(--accent-100); --color-blue-200: var(--accent-200);
+  --color-blue-300: var(--accent-300); --color-blue-400: var(--accent-400); --color-blue-500: var(--accent-500);
+  --color-blue-600: var(--accent-600); --color-blue-700: var(--accent-700); --color-blue-800: var(--accent-800);
+  --color-blue-900: var(--accent-900); --color-blue-950: var(--accent-950);
+  --color-indigo-50: var(--accent-50);   --color-indigo-100: var(--accent-100); --color-indigo-200: var(--accent-200);
+  --color-indigo-300: var(--accent-300); --color-indigo-400: var(--accent-400); --color-indigo-500: var(--accent-500);
+  --color-indigo-600: var(--accent-600); --color-indigo-700: var(--accent-700); --color-indigo-800: var(--accent-800);
+  --color-indigo-900: var(--accent-900); --color-indigo-950: var(--accent-950);
+  --color-brand-50: var(--accent-50);   --color-brand-100: var(--accent-100); --color-brand-200: var(--accent-200);
+  --color-brand-300: var(--accent-300); --color-brand-400: var(--accent-400); --color-brand-500: var(--accent-500);
+  --color-brand-600: var(--accent-600); --color-brand-700: var(--accent-700); --color-brand-800: var(--accent-800);
+  --color-brand-900: var(--accent-900); --color-brand-950: var(--accent-950);
+  --color-slate-50: var(--neutral-50);   --color-slate-100: var(--neutral-100); --color-slate-200: var(--neutral-200);
+  --color-slate-300: var(--neutral-300); --color-slate-400: var(--neutral-400); --color-slate-500: var(--neutral-500);
+  --color-slate-600: var(--neutral-600); --color-slate-700: var(--neutral-700); --color-slate-800: var(--neutral-800);
+  --color-slate-900: var(--neutral-900); --color-slate-950: var(--neutral-950);
+}
+
 /* ---------------------------------------------------------------- 1. tokens */
 :root {
   --radius-card: 1.25rem;
@@ -350,3 +373,52 @@ input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.c
   .db-range { display: flex; width: 100%; }
   .db-range input { flex: 1 1 0; min-width: 0; }
 }
+
+/* ---------------------------------------------------------------- 9. form fields */
+/* Text inputs, selects and textareas of every Django form (class "field", set by StyledFormMixin in
+   apps/core/common/forms.py) and the searchable pickers that take the same class. */
+.field {
+  min-height: var(--control-height); padding: .45rem .8rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); border-radius: var(--radius-control);
+  background-color: var(--surface-strong); color: var(--ink); font-size: .875rem; line-height: 1.25rem;
+  box-shadow: var(--highlight), 0 1px 2px rgba(16, 42, 52, .04);
+  outline: none; transition: border-color .15s, box-shadow .15s, background-color .15s;
+}
+.field::placeholder { color: var(--ink-3); }
+.field:hover { border-color: color-mix(in srgb, var(--accent-400) 60%, transparent); }
+.field:focus, .field:focus-within, .field[aria-expanded="true"] { border-color: var(--accent-400); box-shadow: var(--ring); }
+.field:disabled, .field[readonly] { background-color: var(--track); color: var(--ink-2); cursor: not-allowed; }
+.field[aria-invalid="true"], .field.is-invalid { border-color: #f43f5e; }
+select.field {
+  appearance: none; -webkit-appearance: none; padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%237F9399' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .7rem center; background-size: 1rem;
+}
+select.field[multiple] { background-image: none; padding-right: .8rem; }
+.dark .field { background-color: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .12); color: var(--ink); color-scheme: dark; }
+.dark .field:hover { border-color: color-mix(in srgb, var(--navbar-glow) 40%, transparent); }
+.dark .field:focus, .dark .field:focus-within, .dark .field[aria-expanded="true"] { border-color: color-mix(in srgb, var(--navbar-glow) 70%, transparent); }
+.dark .field:disabled, .dark .field[readonly] { background-color: rgba(255, 255, 255, .02); }
+.dark select.field option { background: var(--surface-strong); color: var(--ink); }
+
+/* ---------------------------------------------------------------- 10. tabs */
+/* Page tabs (Data Management / Reload requests): the chosen one has a glowing underline. */
+.dm-tabs, .dark .dm-tabs { border-bottom-color: var(--line); gap: .35rem; }
+.dm-tabs a { border-radius: .6rem .6rem 0 0; color: var(--ink-2); transition: color .15s, background-color .15s; }
+.dm-tabs a:hover, .dark .dm-tabs a:hover { color: var(--ink); background: var(--track); }
+.dm-tabs a.is-on { color: var(--theme-primary); border-bottom: 2px solid transparent; position: relative; }
+.dm-tabs a.is-on::after { content: ""; position: absolute; left: .5rem; right: .5rem; bottom: -1px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--theme-primary), var(--theme-primary-light)); }
+.dark .dm-tabs a.is-on { color: var(--navbar-glow); border-bottom-color: transparent; }
+.dark .dm-tabs a.is-on::after { background: var(--navbar-glow); box-shadow: 0 0 10px var(--navbar-glow); }
+
+/* ---------------------------------------------------------------- 11. page pieces */
+/* Mappings overview, "Working on": scope text and the action buttons side by side when they fit; otherwise
+   the buttons wrap under the text (the text keeps at least 16rem, it was squeezed to one word per line). */
+.map-scope { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.map-scope > :first-child { flex: 1 1 16rem; min-width: 0; }
+.map-scope-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
+/* Property tags (badge-brand): a soft glow in dark mode instead of loud amber. */
+.dark .badge.badge-brand { background-color: color-mix(in srgb, var(--navbar-glow) 16%, transparent); color: var(--navbar-glow);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--navbar-glow) 30%, transparent); }

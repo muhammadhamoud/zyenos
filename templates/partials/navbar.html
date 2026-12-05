@@ -73,7 +73,7 @@
 </style>
 <header id="top-header" class="app-bar app-bar-glass glass relative z-20 shrink-0">
     <div class="app-bar-row flex items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-        <div class="flex min-w-0 items-center gap-2">
+        <div class="flex min-w-0 flex-1 items-center gap-2">
             <button type="button" @click="mobileSidebarOpen = true" class="app-bar-icon app-bar-mobile-only" aria-label="Open menu">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round"
@@ -85,11 +85,11 @@
                 {% include 'partials/site_logo.html' with img_class='h-9 w-9' %}
             </a>
 
-            <div class="app-bar-title hidden md:block">
+            <div class="app-bar-title hidden min-w-0 md:block">
                 <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
                     {% page_heading %}
                 </h2>
-                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400"><span class="app-bar-sub">
                     {% if page_subtitle %}
                       {{ page_subtitle|truncatechars:80 }}
                     {% elif property_scope and not property_scope.is_single %}
@@ -99,7 +99,7 @@
                     {% else %}
                       {{ "Monitor your platform, users, and live business metrics."|truncatechars:80 }}
                     {% endif %}
-                </p>
+                </span></p>
             </div>
         </div>
 

@@ -47,6 +47,36 @@
   --ink:                  #0F2A33;   /* main text */
   --ink-2:                #4B6168;   /* secondary text */
   --ink-3:                #7F9399;   /* hints */
+
+  /* 5. Accent scale: every "blue", "indigo" and "brand" colour of the app (Tailwind classes such as
+        text-blue-600 or bg-brand-50, and the blues in components.css) now uses these teal steps.
+        500 and up carry white text (500: 4.6:1); 300-400 are the dark-mode text colours. */
+  --accent-50:            #EFF7F9;
+  --accent-100:           #DAEEF2;
+  --accent-200:           #B9DDE6;
+  --accent-300:           #8CC5D3;
+  --accent-400:           #5BA6BA;
+  --accent-500:           #367F93;
+  --accent-600:           #2F6F82;
+  --accent-700:           #2A5360;
+  --accent-800:           #1E3E48;
+  --accent-900:           #152E36;
+  --accent-950:           #0C1D23;
+
+  /* 6. Neutral scale: every Tailwind "slate" grey (text-slate-500, bg-slate-900, border-slate-200, ...)
+        uses these steps, a grey with a hint of the theme teal instead of Tailwind's blue-grey, so plain
+        Tailwind boxes match the glass cards in both modes. 500 is 4.8:1 on white. */
+  --neutral-50:           #F6F9FA;
+  --neutral-100:          #EDF2F4;
+  --neutral-200:          #DFE7EA;
+  --neutral-300:          #C5D2D6;
+  --neutral-400:          #93A6AC;
+  --neutral-500:          #5F747B;
+  --neutral-600:          #4B6168;
+  --neutral-700:          #37494F;
+  --neutral-800:          #22323A;
+  --neutral-900:          #142329;
+  --neutral-950:          #0A161B;
 }
 
 /* Dark mode values of group 4. */
