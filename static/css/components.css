@@ -1391,9 +1391,9 @@ ul.xl-result-list { list-style: disc; }
 .sidebar-brand.app-bar-glass::after { background: rgba(255, 255, 255, .10); }
 /* Title: lighter weight, tight; subtitle with a small glowing dot in front. */
 .app-bar-glass .app-bar-title h2 { font-weight: 600 !important; letter-spacing: -.015em; }
-.app-bar-glass .app-bar-title p { display: flex; align-items: center; gap: .5rem; letter-spacing: .01em; }
+.app-bar-glass .app-bar-title p { display: flex; align-items: flex-start; gap: .5rem; letter-spacing: .01em; }
 .app-bar-glass .app-bar-title p::before { content: ""; width: .375rem; height: .375rem; flex-shrink: 0; border-radius: 9999px;
-    background: var(--navbar-glow); box-shadow: 0 0 8px var(--navbar-glow); }
+    background: var(--navbar-glow); box-shadow: 0 0 8px var(--navbar-glow); margin-top: .45rem; }  /* on the first line when the subtitle wraps */
 /* Glass pills (scope switcher, Reports). */
 .app-bar-glass .app-bar-pill { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .10);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background-color .2s ease, box-shadow .2s ease; }

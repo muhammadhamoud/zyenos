@@ -35,4 +35,30 @@
   --brand-800:            #1E3E48;
   --brand-accent:         #fbbf24;   /* badges and counters, dark mode */
   --brand-accent-dark:    #f59e0b;
+
+  /* 4. Surfaces and text (static/css/design.css): page background, cards, lines, text. */
+  --canvas-top:           #F5F8F9;   /* page background, top */
+  --canvas-bottom:        #E7EEF0;   /* page background, bottom */
+  --surface:              rgba(255, 255, 255, .84);  /* cards and panels */
+  --surface-strong:       #ffffff;   /* inputs, secondary buttons, the active tab */
+  --surface-border:       rgba(16, 42, 52, .09);
+  --line:                 rgba(16, 42, 52, .07);     /* dividers, table rows */
+  --track:                rgba(16, 42, 52, .06);     /* progress tracks, hover backgrounds */
+  --ink:                  #0F2A33;   /* main text */
+  --ink-2:                #4B6168;   /* secondary text */
+  --ink-3:                #7F9399;   /* hints */
+}
+
+/* Dark mode values of group 4. */
+.dark {
+  --canvas-top:           #08161B;
+  --canvas-bottom:        #0B1C22;
+  --surface:              rgba(20, 42, 50, .55);
+  --surface-strong:       #10252C;
+  --surface-border:       rgba(255, 255, 255, .08);
+  --line:                 rgba(255, 255, 255, .06);
+  --track:                rgba(255, 255, 255, .07);
+  --ink:                  #EAF4F6;
+  --ink-2:                #A3B8BE;
+  --ink-3:                #6F8990;
 }

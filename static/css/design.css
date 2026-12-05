@@ -1,0 +1,352 @@
+/* =====================================================================================================
+   ZYENTH DESIGN LAYER "GLASS" (2026-12-06): the look of every page, on top of components.css.
+   Loaded right after components.css into the same layer (base.html), so a selector here beats the same
+   selector there. Colours come from static/css/theme.css (groups 1-4); nothing here needs editing to
+   change a colour. Shapes: cards 1.25rem, controls .75rem, pills fully round.
+
+     1. Tokens          radii, shadows, focus ring
+     2. Canvas          page background and sidebar glass
+     3. Buttons         btn-primary / secondary / ghost
+     4. Choices         checkboxes, radios, choice chips
+     5. Surfaces        card, panels, notes, chips, badges, links
+     6. Tables          data-table
+     7. Controls        segmented control (db-seg), date inputs (db-range)
+     8. Dashboard       KPI boxes, apps, panels (analytics/metrics.html)
+   ===================================================================================================== */
+
+/* ---------------------------------------------------------------- 1. tokens */
+:root {
+  --radius-card: 1.25rem;
+  --radius-control: .75rem;
+  --shadow-card: 0 1px 1px rgba(16, 42, 52, .03), 0 12px 32px -20px rgba(16, 42, 52, .28);
+  --shadow-card-hover: 0 1px 2px rgba(16, 42, 52, .05), 0 22px 44px -22px rgba(16, 42, 52, .4);
+  --highlight: inset 0 1px 0 rgba(255, 255, 255, .9);       /* the light top edge of glass */
+  --ring: 0 0 0 3px color-mix(in srgb, var(--navbar-glow) 45%, transparent);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+.dark {
+  --shadow-card: 0 18px 40px -26px rgba(0, 0, 0, .85);
+  --shadow-card-hover: 0 26px 50px -24px rgba(0, 0, 0, .95);
+  --highlight: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+/* ---------------------------------------------------------------- 2. canvas */
+/* Page background (layouts/dashboard.html): a soft glow of the navbar colours over the canvas gradient.
+   It sits behind the scrolling area, so the glow stays put while the page scrolls. */
+.app-canvas {
+  background:
+    radial-gradient(70rem 36rem at 105% -10%, color-mix(in srgb, var(--navbar-glow) 18%, transparent), transparent 60%),
+    radial-gradient(50rem 30rem at -10% 110%, color-mix(in srgb, var(--navbar-via) 10%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--canvas-top), var(--canvas-bottom));
+}
+.dark .app-canvas {
+  background:
+    radial-gradient(70rem 36rem at 105% -10%, color-mix(in srgb, var(--navbar-glow) 9%, transparent), transparent 60%),
+    radial-gradient(50rem 30rem at -10% 110%, color-mix(in srgb, var(--navbar-via) 24%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--canvas-top), var(--canvas-bottom));
+}
+/* Sidebar (partials/sidebar.html): frosted glass over the canvas. */
+.app-sidebar { background: color-mix(in srgb, var(--surface-strong) 70%, transparent); border-right: 1px solid var(--surface-border); }
+.dark .app-sidebar { background: color-mix(in srgb, var(--canvas-top) 72%, transparent); }
+.app-sidebar-drawer { background: color-mix(in srgb, var(--surface-strong) 94%, transparent); }
+.dark .app-sidebar-drawer { background: color-mix(in srgb, var(--canvas-top) 94%, transparent); }
+.sidebar-foot-icon { background: linear-gradient(135deg, var(--theme-primary), var(--theme-primary-light)); }
+
+/* ---------------------------------------------------------------- 3. buttons */
+.btn { transition: background-color .2s var(--ease), border-color .2s, color .2s, box-shadow .2s, transform .2s var(--ease); }
+.btn:active { transform: scale(.98); }
+.btn:focus-visible, .dark .btn:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* Main action: the button colour with a light top edge and a soft coloured glow underneath. */
+.btn.btn-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--button-bg) 84%, #fff) 0%, var(--button-bg) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 2px rgba(16, 42, 52, .18),
+              0 8px 18px -10px color-mix(in srgb, var(--button-bg) 85%, transparent);
+}
+.btn.btn-primary:hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--button-bg) 92%, #fff) 0%, var(--button-bg-hover) 100%);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 2px 4px rgba(16, 42, 52, .16),
+              0 14px 26px -12px color-mix(in srgb, var(--button-bg) 90%, transparent);
+}
+.dark .btn.btn-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--button-bg-dark) 82%, #fff) 0%, var(--button-bg-dark) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 8px 22px -10px color-mix(in srgb, var(--navbar-glow) 70%, transparent);
+}
+.dark .btn.btn-primary:hover {
+  background: linear-gradient(180deg, var(--button-bg-dark-hover) 0%, var(--button-bg-dark) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 12px 28px -10px color-mix(in srgb, var(--navbar-glow) 85%, transparent);
+}
+.btn.btn-primary:focus-visible, .dark .btn.btn-primary:focus-visible { box-shadow: var(--ring); }
+
+/* Alternative action: a white glass key. */
+.btn.btn-secondary, .btn.btn-outline {
+  background: var(--surface-strong); border-color: var(--surface-border); color: var(--ink);
+  box-shadow: var(--highlight), 0 1px 2px rgba(16, 42, 52, .06);
+}
+.btn.btn-secondary:hover, .btn.btn-outline:hover {
+  background: var(--surface-strong); color: var(--theme-primary);
+  border-color: color-mix(in srgb, var(--theme-primary-light) 45%, transparent);
+  box-shadow: var(--highlight), 0 6px 14px -10px color-mix(in srgb, var(--theme-primary) 60%, transparent);
+}
+.dark .btn.btn-secondary, .dark .btn.btn-outline { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .1); color: var(--ink); }
+.dark .btn.btn-secondary:hover, .dark .btn.btn-outline:hover {
+  background: rgba(255, 255, 255, .09); color: #fff;
+  border-color: color-mix(in srgb, var(--navbar-glow) 40%, transparent);
+  box-shadow: 0 0 18px -8px var(--navbar-glow);
+}
+/* A secondary button that shows a state that is on (e.g. Apply on the Dashboard with custom dates). */
+.btn.btn-secondary.is-active { color: var(--theme-primary); border-color: color-mix(in srgb, var(--theme-primary-light) 55%, transparent);
+  background: color-mix(in srgb, var(--theme-primary-light) 8%, var(--surface-strong)); }
+.dark .btn.btn-secondary.is-active { color: var(--navbar-glow); border-color: color-mix(in srgb, var(--navbar-glow) 45%, transparent);
+  background: color-mix(in srgb, var(--navbar-glow) 10%, transparent); }
+
+.btn.btn-ghost:hover { background: var(--track); color: var(--ink); }
+.dark .btn.btn-ghost:hover { background: var(--track); color: #fff; }
+
+/* ---------------------------------------------------------------- 4. checkboxes and radios */
+/* Every visible checkbox and radio. Hidden ones (sr-only, opacity-0, inside choice chips) keep their own
+   look. Size and corner radius are zero-specificity (utilities such as h-4 w-4 win); the checked colour
+   uses !important because some forms still put Tailwind colour utilities on the input. */
+:where(input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.choice-chip input)) {
+  appearance: none; -webkit-appearance: none;
+  display: inline-grid; place-content: center; flex-shrink: 0; vertical-align: -.2em;
+  width: 1.05rem; height: 1.05rem; margin: 0;
+  border: 1.5px solid color-mix(in srgb, var(--ink-3) 70%, transparent); border-radius: .35rem;
+  background: var(--surface-strong) no-repeat center / 72% 72%;
+  cursor: pointer; transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+:where(input[type="radio"]:not(.sr-only):not(.opacity-0):not(.choice-chip input)) { border-radius: 9999px; }
+input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.choice-chip input):hover {
+  border-color: var(--theme-primary-light);
+}
+input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.choice-chip input):focus-visible {
+  outline: none; box-shadow: var(--ring);
+}
+input[type="checkbox"]:not(.sr-only):not(.opacity-0):not(.choice-chip input):checked {
+  background-color: var(--theme-primary) !important; border-color: var(--theme-primary) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+}
+input[type="checkbox"]:not(.sr-only):not(.opacity-0):not(.choice-chip input):indeterminate {
+  background-color: var(--theme-primary) !important; border-color: var(--theme-primary) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+}
+input[type="radio"]:not(.sr-only):not(.opacity-0):not(.choice-chip input):checked {
+  border-color: var(--theme-primary) !important; background-color: var(--surface-strong) !important;
+  background-image: radial-gradient(circle, var(--theme-primary) 0 42%, transparent 46%);
+  background-size: 100% 100%;
+}
+input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.choice-chip input):disabled { opacity: .5; cursor: not-allowed; }
+.dark :where(input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.choice-chip input)) {
+  background-color: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .24);
+}
+.dark input[type="checkbox"]:not(.sr-only):not(.opacity-0):not(.choice-chip input):checked,
+.dark input[type="checkbox"]:not(.sr-only):not(.opacity-0):not(.choice-chip input):indeterminate {
+  background-color: var(--navbar-glow) !important; border-color: var(--navbar-glow) !important;
+  box-shadow: 0 0 12px -3px var(--navbar-glow);
+}
+.dark input[type="checkbox"]:not(.sr-only):not(.opacity-0):not(.choice-chip input):checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230F2229' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+}
+.dark input[type="checkbox"]:not(.sr-only):not(.opacity-0):not(.choice-chip input):indeterminate {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230F2229' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+}
+.dark input[type="radio"]:not(.sr-only):not(.opacity-0):not(.choice-chip input):checked {
+  border-color: var(--navbar-glow) !important; background-color: transparent !important;
+  background-image: radial-gradient(circle, var(--navbar-glow) 0 42%, transparent 46%);
+}
+
+/* Choice chips (ChoiceChips / RadioChips widgets) in the theme colours. */
+.choice-chip span { border-color: var(--surface-border); background: var(--surface-strong); color: var(--ink-2); box-shadow: var(--highlight); }
+.choice-chip span::before { border-color: var(--ink-3); }
+.choice-chip:hover span { border-color: color-mix(in srgb, var(--theme-primary-light) 45%, transparent); color: var(--ink); }
+.choice-chip input:checked + span { background: color-mix(in srgb, var(--theme-primary-light) 10%, var(--surface-strong));
+  border-color: var(--theme-primary-light); color: var(--theme-primary); }
+.choice-chip input:checked + span::before { background: var(--theme-primary); border-color: var(--theme-primary); }
+.choice-chip input:focus-visible + span { outline: none; box-shadow: var(--ring); }
+.dark .choice-chip span { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .1); color: var(--ink-2); }
+.dark .choice-chip input:checked + span { background: color-mix(in srgb, var(--navbar-glow) 12%, transparent);
+  border-color: color-mix(in srgb, var(--navbar-glow) 55%, transparent); color: var(--navbar-glow); }
+.dark .choice-chip input:checked + span::before { background: var(--navbar-glow); border-color: var(--navbar-glow); box-shadow: 0 0 8px var(--navbar-glow); }
+
+/* ---------------------------------------------------------------- 5. surfaces */
+/* Cards and panels: frosted white (dark: smoked teal glass), hairline border, light top edge, soft shadow. */
+.card, .dark .card, .db-panel, .dark .db-panel, .db-card, .dark .db-card, .kpi-card {
+  background: var(--surface); border: 1px solid var(--surface-border); border-radius: var(--radius-card);
+  box-shadow: var(--highlight), var(--shadow-card);
+}
+:where(.card-header), .dark :where(.card-header) { border-color: var(--line); }
+
+/* Notes (dm-note): a tinted glass strip in the theme colour. */
+.dm-note, .dark .dm-note {
+  padding: .7rem 1rem; border-radius: var(--radius-control); color: var(--ink);
+  background: color-mix(in srgb, var(--navbar-glow) 12%, var(--surface-strong));
+  border: 1px solid color-mix(in srgb, var(--theme-primary-light) 28%, transparent);
+  box-shadow: var(--highlight);
+}
+.dark .dm-note { background: color-mix(in srgb, var(--navbar-glow) 8%, transparent); border-color: color-mix(in srgb, var(--navbar-glow) 22%, transparent); }
+.dm-note > i:first-child { color: var(--theme-primary); margin-right: .25rem; }
+.dark .dm-note > i:first-child { color: var(--navbar-glow); }
+
+/* "Info" tone and badge in the theme colour (was blue). */
+.tone-info { --tone-bg: color-mix(in srgb, var(--theme-primary-light) 10%, #fff); --tone-fg: var(--navbar-via); --tone-bd: color-mix(in srgb, var(--theme-primary-light) 32%, #fff); }
+.dark .tone-info { --tone-bg: color-mix(in srgb, var(--navbar-glow) 12%, transparent); --tone-fg: var(--navbar-glow); --tone-bd: color-mix(in srgb, var(--navbar-glow) 30%, transparent); }
+.badge.badge-info { background-color: color-mix(in srgb, var(--theme-primary-light) 12%, #fff); color: var(--navbar-via); }
+.dark .badge.badge-info { background-color: color-mix(in srgb, var(--navbar-glow) 14%, transparent); color: var(--navbar-glow); }
+.dm-chip { font-weight: 500; }
+
+/* ---------------------------------------------------------------- 6. tables */
+.data-table thead th { background: color-mix(in srgb, var(--ink) 3.5%, transparent); color: var(--ink-2); border-bottom-color: var(--line); }
+.dark .data-table thead th { background: rgba(255, 255, 255, .035); color: var(--ink-2); border-color: var(--line); }
+.data-table tbody tr + tr, .dark .data-table tbody tr + tr { border-top-color: var(--line); }
+.data-table tbody tr { transition: background-color .15s; }
+.data-table tbody tr:hover { background-color: color-mix(in srgb, var(--navbar-glow) 9%, transparent); }
+.dark .data-table tbody tr:hover { background-color: color-mix(in srgb, var(--navbar-glow) 6%, transparent); }
+/* A table at the top or bottom of a card follows the card's round corners. */
+.card > .data-table:first-child thead tr:first-child th:first-child,
+.card > .table-wrap:first-child .data-table thead tr:first-child th:first-child { border-top-left-radius: calc(var(--radius-card) - 1px); }
+.card > .data-table:first-child thead tr:first-child th:last-child,
+.card > .table-wrap:first-child .data-table thead tr:first-child th:last-child { border-top-right-radius: calc(var(--radius-card) - 1px); }
+.card > .data-table:last-child tbody tr:last-child td:first-child,
+.card > .table-wrap:last-child .data-table tbody tr:last-child td:first-child { border-bottom-left-radius: calc(var(--radius-card) - 1px); }
+.card > .data-table:last-child tbody tr:last-child td:last-child,
+.card > .table-wrap:last-child .data-table tbody tr:last-child td:last-child { border-bottom-right-radius: calc(var(--radius-card) - 1px); }
+
+/* ---------------------------------------------------------------- 7. controls */
+/* Segmented control (period buttons, KPI tabs): a glass track with a raised white key for the one chosen. */
+.db-seg, .dark .db-seg {
+  gap: 2px; padding: 3px; border-radius: .85rem;
+  border: 1px solid var(--surface-border); background: color-mix(in srgb, var(--surface-strong) 55%, transparent);
+  box-shadow: var(--highlight);
+}
+.dark .db-seg { background: rgba(255, 255, 255, .04); }
+.db-seg a, .db-seg button, .dark .db-seg a, .dark .db-seg button {
+  padding: .35rem .7rem; border-radius: .6rem; color: var(--ink-2); font-weight: 500;
+  transition: color .15s, background-color .2s, box-shadow .2s;
+}
+.db-seg-sm a, .db-seg-sm button, .dark .db-seg-sm a, .dark .db-seg-sm button { padding: .25rem .5rem; font-size: .7rem; }
+.db-seg a:hover, .db-seg button:hover, .dark .db-seg a:hover, .dark .db-seg button:hover { color: var(--ink); background: var(--track); }
+.db-seg .is-active, .db-seg .is-active:hover {
+  background: var(--surface-strong); color: var(--ink); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16, 42, 52, .12), 0 4px 10px -6px rgba(16, 42, 52, .3);
+}
+.dark .db-seg .is-active, .dark .db-seg .is-active:hover {
+  background: color-mix(in srgb, var(--navbar-glow) 16%, transparent); color: #fff;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--navbar-glow) 35%, transparent), 0 0 16px -6px var(--navbar-glow);
+}
+/* Date inputs (Dashboard custom range). */
+.db-range { color: var(--ink-2); }
+.db-range > i { color: var(--theme-primary); }
+.dark .db-range > i { color: var(--navbar-glow); }
+.db-range input, .dark .db-range input {
+  height: var(--control-height-sm); padding: 0 .65rem; border-radius: .7rem;
+  border: 1px solid var(--surface-border); background: var(--surface-strong); color: var(--ink);
+  box-shadow: var(--highlight); transition: border-color .15s, box-shadow .15s;
+}
+.dark .db-range input { background: rgba(255, 255, 255, .05); color-scheme: dark; }
+.db-range input:hover { border-color: color-mix(in srgb, var(--theme-primary-light) 40%, transparent); }
+.db-range input:focus { outline: none; border-color: var(--theme-primary-light); box-shadow: var(--ring); }
+
+/* ---------------------------------------------------------------- 8. dashboard */
+.db { gap: 1.5rem; }
+.db h2, .dark .db h2 { color: var(--ink); letter-spacing: -.01em; }
+.db-scope, .dark .db-scope { color: var(--ink); font-size: 1.15rem; letter-spacing: -.015em; }
+.db-sub { color: var(--ink-2); }
+.db-muted, .dark .db-muted { color: var(--ink-3); }
+
+/* KPI boxes (analytics/partials/kpi_box.html). */
+.kpi-card { position: relative; padding: 1.15rem 1.25rem 1.25rem; transition: transform .25s var(--ease), box-shadow .25s, border-color .25s; }
+/* A thin light line on the top edge, bright in the middle: shows under the pointer (always, faintly, in dark mode). */
+.kpi-card::before { content: ""; position: absolute; top: -1px; left: 14%; right: 14%; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--navbar-glow) 85%, transparent), transparent);
+  opacity: 0; transition: opacity .3s; }
+.dark .kpi-card::before { opacity: .45; }
+.kpi-card:hover { transform: translateY(-2px); box-shadow: var(--highlight), var(--shadow-card-hover);
+  border-color: color-mix(in srgb, var(--theme-primary-light) 28%, var(--surface-border)); }
+.kpi-card:hover::before { opacity: 1; }
+.kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.1rem; }
+.kpi-title { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.kpi-title p { margin: 0; font-size: .875rem; font-weight: 500; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.1rem; height: 2.1rem; border-radius: .75rem;
+  background: color-mix(in srgb, var(--theme-primary-light) 12%, transparent); color: var(--theme-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-primary-light) 24%, transparent); }
+.kpi-icon svg { width: 1.05rem; height: 1.05rem; }
+.kpi-icon.is-up { background: rgba(16, 185, 129, .1); color: #047857; box-shadow: inset 0 0 0 1px rgba(16, 185, 129, .24); }
+.kpi-icon.is-down { background: rgba(244, 63, 94, .1); color: #be123c; box-shadow: inset 0 0 0 1px rgba(244, 63, 94, .24); }
+.dark .kpi-icon { background: color-mix(in srgb, var(--navbar-glow) 12%, transparent); color: var(--navbar-glow);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--navbar-glow) 24%, transparent); }
+.dark .kpi-icon.is-up { background: rgba(16, 185, 129, .12); color: #6ee7b7; box-shadow: inset 0 0 0 1px rgba(16, 185, 129, .3); }
+.dark .kpi-icon.is-down { background: rgba(244, 63, 94, .12); color: #fda4af; box-shadow: inset 0 0 0 1px rgba(244, 63, 94, .3); }
+.kpi-pill { display: inline-flex; align-items: center; padding: .3rem .75rem; border-radius: 9999px; font-size: .72rem; font-weight: 600;
+  color: var(--ink-2); background: var(--track); border: 1px solid var(--surface-border); }
+.kpi-value { margin: 0; font-size: 2.25rem; line-height: 2.5rem; font-weight: 700; letter-spacing: -.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kpi-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.25rem; margin-top: 1.25rem; }
+.kpi-row-top { display: flex; align-items: flex-end; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.kpi-row-label { margin: 0; font-size: .72rem; font-weight: 500; letter-spacing: .02em; color: var(--ink-3); }
+.kpi-row-value { margin: .1rem 0 0; font-size: .9rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-row-value.is-empty { color: var(--ink-3); font-weight: 500; }
+.kpi-track { height: .375rem; border-radius: 9999px; background: var(--track); overflow: hidden; }
+.kpi-fill { display: block; height: 100%; border-radius: inherit; transition: width .6s var(--ease); }
+.kpi-fill-budget   { background: linear-gradient(90deg, var(--theme-primary), var(--theme-primary-light)); }
+.kpi-fill-forecast { background: linear-gradient(90deg, #0E7490, var(--navbar-glow)); }
+.kpi-fill-stly     { background: linear-gradient(90deg, #059669, #34D399); }
+.kpi-fill-ly       { background: linear-gradient(90deg, #D97706, #FBBF24); }
+.dark .kpi-fill-budget { background: linear-gradient(90deg, var(--theme-primary-light), #9CC9D5); }
+.kpi-note { margin: .6rem 0 0; font-size: .72rem; color: var(--ink-3); }
+.db-change { font-size: .7rem; padding: .12rem .45rem; white-space: nowrap; }
+
+/* Apps: glass tiles that lift under the pointer. */
+.db-section-head { margin-bottom: .75rem; }
+.db-section-head h2 { font-size: 1rem; }
+.db-section-head p { color: var(--ink-3); }
+.db-apps { gap: .85rem; }
+.db-app, .dark .db-app {
+  padding: .8rem .9rem; border: 1px solid var(--surface-border); border-radius: 1rem; background: var(--surface);
+  box-shadow: var(--highlight), var(--shadow-card);
+  transition: transform .25s var(--ease), box-shadow .25s, border-color .25s;
+}
+.db-app:hover, .dark .db-app:hover {
+  transform: translateY(-2px); border-color: color-mix(in srgb, var(--theme-primary-light) 40%, transparent);
+  box-shadow: var(--highlight), var(--shadow-card-hover);
+}
+.dark .db-app:hover { border-color: color-mix(in srgb, var(--navbar-glow) 35%, transparent); box-shadow: var(--highlight), var(--shadow-card-hover), 0 0 22px -12px var(--navbar-glow); }
+.db-app-icon { width: 2.4rem; height: 2.4rem; border-radius: .8rem; box-shadow: inset 0 0 0 1px rgba(16, 42, 52, .05); transition: transform .25s var(--ease); }
+.db-app:hover .db-app-icon { transform: scale(1.06); }
+.app-indigo { background: color-mix(in srgb, var(--theme-primary-light) 12%, #fff); color: var(--theme-primary); }
+.dark .db-app-icon { background: rgba(255, 255, 255, .06); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.db-app-text strong, .dark .db-app-text strong { color: var(--ink); }
+.db-app-text em { color: var(--ink-3); }
+
+/* Panels: Mappings & settings, Data management. */
+.db-panel { padding: 1.2rem 1.3rem; gap: 1rem; }
+.db-panel-head p { color: var(--ink-2); }
+.db-icon { width: 2.25rem; height: 2.25rem; border-radius: .75rem; }
+.db-meter-top, .dark .db-meter-top { color: var(--ink-2); }
+.db-meter-top strong { font-size: 1.5rem; letter-spacing: -.02em; color: var(--ink); }
+.db-bar, .dark .db-bar { height: .4rem; background: var(--track); }
+.db-bar span { background: linear-gradient(90deg, var(--theme-primary), var(--theme-primary-light) 70%, var(--navbar-glow));
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--navbar-glow) 60%, transparent); }
+/* Lists: no rules between rows; each row lights up under the pointer. */
+.db-list, .dark .db-list { border-top: 0; display: flex; flex-direction: column; gap: 2px; }
+.db-list li, .dark .db-list li { border-bottom: 0; }
+.db-list a, .db-row, .dark .db-list a, .dark .db-row { padding: .55rem .6rem; border-radius: .65rem; color: var(--ink); transition: background-color .15s, color .15s; }
+.db-list li:nth-child(odd) > a, .db-list li:nth-child(odd) > .db-row { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+.db-list a:hover, .dark .db-list a:hover, .db-list li:nth-child(odd) > a:hover { background: color-mix(in srgb, var(--navbar-glow) 12%, transparent); color: var(--theme-primary); }
+.dark .db-list a:hover { color: var(--navbar-glow); }
+.db-list em { color: var(--ink-3); }
+.db-list a i { transition: transform .2s var(--ease); }
+.db-list a:hover i { transform: translateX(2px); color: currentColor; }
+.db-links { border-top: 1px solid var(--line); padding-top: .85rem; gap: .4rem 1.1rem; }
+.db-links a, .dark .db-links a { color: var(--theme-primary-light); font-weight: 500; }  /* #3F7A8C: 4.8:1 on white */
+.dark .db-links a { color: var(--brand-300); }
+.db-links a i { opacity: .8; }
+.db-empty { color: var(--ink-2); }
+
+/* Phones: the period buttons and the date row each take the full width (they ran 2px past the screen). */
+@media (max-width: 639px) {
+  .db-periods { width: 100%; }
+  .db-periods .db-seg { display: flex; width: 100%; justify-content: space-between; }
+  .db-periods .db-seg a { flex: 1 1 0; text-align: center; padding-left: 0; padding-right: 0; }
+  .db-range { display: flex; width: 100%; }
+  .db-range input { flex: 1 1 0; min-width: 0; }
+}

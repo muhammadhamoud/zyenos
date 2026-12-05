@@ -63,7 +63,7 @@
 </style>
 
 <aside id="sidebar"
-    class="fixed inset-y-0 left-0 z-40 hidden border-r border-slate-200/70 bg-white/80 glass dark:border-white/10 dark:bg-slate-900/80 lg:flex lg:flex-col"
+    class="app-sidebar glass fixed inset-y-0 left-0 z-40 hidden lg:flex lg:flex-col"
 >
   <div class="sidebar-brand app-bar-glass relative flex h-20 items-center border-b border-white/10 px-5">
       <div class="relative z-10 min-w-0">
@@ -104,7 +104,7 @@
     <div class="border-t border-white/10 p-4">
         <div class="rounded-xl border border-white/10 bg-white/5 p-2 shadow-soft">
             <div class="flex items-center gap-3">
-                <div class="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500">
+                <div class="sidebar-foot-icon h-9 w-9 rounded-xl">
                    {% include 'settings/partials/settings.nav.html' %}
                 </div>
                 <div class="sidebar-footer-text min-w-0">
@@ -125,7 +125,7 @@
     x-transition:leave="transition ease-in duration-200"
     x-transition:leave-start="translate-x-0 opacity-100"
     x-transition:leave-end="-translate-x-full opacity-0"
-    class="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white/95 glass dark:border-white/10 dark:bg-slate-900/95 lg:hidden"
+    class="app-sidebar app-sidebar-drawer glass fixed inset-y-0 left-0 z-50 flex w-72 flex-col lg:hidden"
 >
     <div class="sidebar-brand app-bar-glass flex h-20 items-center justify-between border-b border-white/10 px-5">
         {% include 'partials/logo.html' %}
@@ -146,7 +146,7 @@
     <div class="border-t border-white/10 p-4">
         <div class="rounded-xl border border-white/10 bg-white/5 p-2 shadow-soft">
             <div class="flex items-center gap-3">
-                <div class="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500">
+                <div class="sidebar-foot-icon h-9 w-9 rounded-xl">
                    {% include 'settings/partials/settings.nav.html' %}
                 </div>
                 <div class="sidebar-footer-text min-w-0">

@@ -211,10 +211,10 @@ CARDS = [
 
 # The four comparison rows under each value, in the order of the original cards.
 COMPARISONS = [
-    ('budget', 'Budget', 'from-brand-500 to-violet-500'),
-    ('forecast', 'Forecast', 'from-cyan-500 to-sky-500'),
-    ('stly', 'Same Time LY', 'from-emerald-500 to-teal-500'),
-    ('ly', 'Actual LY', 'from-amber-400 to-orange-500'),
+    ('budget', 'Budget', 'budget'),          # bar colour: .kpi-fill-<key> in static/css/design.css
+    ('forecast', 'Forecast', 'forecast'),
+    ('stly', 'Same Time LY', 'stly'),
+    ('ly', 'Actual LY', 'ly'),
 ]
 
 

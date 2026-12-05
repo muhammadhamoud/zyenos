@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="{% static 'css/theme.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}">
   <link rel="stylesheet" href="{% static 'css/components.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}">
+  <link rel="stylesheet" href="{% static 'css/design.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}">
   {% else %}
   {# Compiled Tailwind v4 keeps utilities in @layer utilities; unlayered CSS would beat every utility #}
   {# (e.g. lg:hidden on a .btn). Loading ours into the components layer lets utilities win again. #}
@@ -26,6 +27,7 @@
     @import url("{% static 'css/theme.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}") layer(components);
     @import url("{% static 'css/app.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}") layer(components);
     @import url("{% static 'css/components.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}") layer(components);
+    @import url("{% static 'css/design.css' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}") layer(components);
   </style>
   {% endif %}
 
