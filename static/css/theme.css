@@ -5,10 +5,10 @@
    ===================================================================================================== */
 :root {
   /* 1. Main theme colour: the logo (on light backgrounds) and the selected sidebar item. */
-  /* Palette "Electric Indigo" (2026-12-06). Earlier: #01579B light blue, #006064 teal. */
-  --theme-primary:        #4338CA;   /* logo, selected item */
-  --theme-primary-dark:   #1E1B4B;   /* deeper shade (dark mode) */
-  --theme-primary-light:  #7C3AED;   /* end of the selected sidebar item's gradient (violet) */
+  /* Palette "Slate Teal" (2026-12-06), the navbar's colours. Earlier: #4338CA Electric Indigo, #01579B, #006064. */
+  --theme-primary:        #1E3E48;   /* logo, selected item (= navbar left) */
+  --theme-primary-dark:   #0F2229;   /* deeper shade (dark mode) */
+  --theme-primary-light:  #3F7A8C;   /* end of the selected sidebar item's gradient (= navbar right) */
 
   /* 1b. Top navbar: a gradient, darker on the left, lighter on the right (built on #2A5360). */
   --navbar-from:          #1E3E48;   /* light mode, left */
@@ -18,17 +18,17 @@
   --navbar-to-dark:       #244A56;   /* dark mode, right */
 
   /* 2. Main buttons (Save, Apply, Download, Sign in: class "btn btn-primary"). */
-  --button-bg:            #4338CA;   /* light mode (= theme indigo; earlier #1e354a ink) */
-  --button-bg-hover:      #3730A3;   /* light mode, under the pointer */
+  --button-bg:            #2A5360;   /* light mode (= navbar middle; earlier #4338CA indigo) */
+  --button-bg-hover:      #1E3E48;   /* light mode, under the pointer */
   --button-text:          #ffffff;
-  --button-bg-dark:       #818CF8;   /* dark mode (light indigo; earlier #fbbf24 amber) */
-  --button-bg-dark-hover: #A5B4FC;   /* dark mode, under the pointer */
+  --button-bg-dark:       #7FB8C8;   /* dark mode (light teal, dark text 8:1; earlier #818CF8 indigo) */
+  --button-bg-dark-hover: #A7D0DB;   /* dark mode, under the pointer */
   --button-text-dark:     #0f172a;
 
   /* 3. Links, counters and "brand" badges. */
-  --brand-primary:        #4338CA;   /* links and badges, light mode */
-  --brand-300:            #a5b4fc;   /* links, dark mode */
-  --brand-800:            #312E81;
+  --brand-primary:        #2A5360;   /* links and badges, light mode */
+  --brand-300:            #9CC9D5;   /* links, dark mode */
+  --brand-800:            #1E3E48;
   --brand-accent:         #fbbf24;   /* badges and counters, dark mode */
   --brand-accent-dark:    #f59e0b;
 }
