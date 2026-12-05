@@ -1,8 +1,8 @@
 {% for item in header_menu %}
     {% if item.type == "icon_link" %}
-        <div class="relative">
+        <div class="relative{% if item.hide_on_mobile %} app-bar-desktop-only{% endif %}">
             <a href="{{ item.url }}"
-               class="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white/70 text-slate-700 shadow-soft transition hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+               class="app-bar-icon"
                aria-label="{{ item.label }}"
                title="{{ item.label }}">
                 <i class="{{ item.icon }} text-base"></i>

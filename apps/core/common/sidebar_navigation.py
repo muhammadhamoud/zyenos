@@ -4,7 +4,7 @@ from typing import Callable, Optional
 
 from django.urls import NoReverseMatch, reverse
 
-from apps.core.common.access import can_manage_users, can_view_mappings, can_view_reports
+from apps.core.common.access import can_manage_users, can_view_dataops, can_view_mappings, can_view_reports
 
 
 def safe_reverse(url_name: str, **kwargs) -> str:
@@ -132,6 +132,35 @@ SIDEBAR_MENU = [
                 "url_name": "budget:home",
                 "active_names": [("budget", "home"), ("budget", "version"), ("budget", "editor")],
                 "icon_classes": "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400",
+            },
+        ],
+        "card": True,
+    },
+    {
+        # Same pages as the database menu in the navbar, kept here too so they are one tap away on a phone.
+        "title": "Data management",
+        "visible_if": can_view_dataops,
+        "items": [
+            {
+                "label": "Data overview",
+                "icon": "fas fa-database",
+                "url_name": "dataops:dashboard",
+                "active_names": [("dataops", "dashboard"), ("dataops", "day")],
+                "icon_classes": "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-400",
+            },
+            {
+                "label": "Reload requests",
+                "icon": "fas fa-sync-alt",
+                "url_name": "dataops:requests",
+                "active_names": [("dataops", "requests")],
+                "icon_classes": "bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400",
+            },
+            {
+                "label": "Background jobs",
+                "icon": "fas fa-tasks",
+                "url_name": "jobs:list",
+                "active_names": [("jobs", "list")],
+                "icon_classes": "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
             },
         ],
         "card": True,

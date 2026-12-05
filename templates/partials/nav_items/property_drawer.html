@@ -1,0 +1,68 @@
+{% comment %}
+Working-scope switcher in the sidebar drawer (phone/tablet: the navbar has no room for it). Same form, choices
+and search as partials/nav_items/property.html, but the list opens inline under the button instead of as a
+pop-up. The search results go to #switcher-options-drawer, so it never clashes with the navbar's copy.
+{% endcomment %}
+{% if available_properties %}
+    {% if available_properties|length > 1 or available_portfolios %}
+        <div x-data="{ open: false, q: '' }" class="rounded-xl border border-slate-200 bg-white/70 dark:border-white/10 dark:bg-white/5">
+            <button
+                type="button"
+                @click="open = !open; if (open) $nextTick(() => $refs.drawerSearch && $refs.drawerSearch.focus())"
+                :aria-expanded="open"
+                class="flex w-full items-center gap-3 px-3 py-2.5 text-left"
+            >
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+                    {% if property_scope.kind == 'portfolio' %}<i class="fas fa-layer-group"></i>
+                    {% elif property_scope.kind == 'cluster' %}<i class="fas fa-sitemap"></i>
+                    {% elif property_scope.kind == 'all' %}<i class="fas fa-city"></i>
+                    {% else %}<i class="fas fa-building"></i>{% endif %}
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">Working on{% if not property_scope.is_single %} · {{ property_scope.properties|length }} propert{{ property_scope.properties|length|pluralize:"y,ies" }}{% elif current_property.resort %} · {{ current_property.resort }}{% endif %}</span>
+                    <span class="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100" title="{{ property_scope.label }}">{{ property_scope.label|default:"Select property" }}</span>
+                </span>
+                <i class="fas fa-chevron-down text-xs text-slate-400 transition" :class="open ? 'rotate-180' : ''"></i>
+            </button>
+
+            <div x-show="open" x-cloak x-transition.opacity.duration.150ms class="border-t border-slate-200 dark:border-white/10">
+                <form method="post" action="{% url 'properties:switch' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+
+                    {% if available_properties|length > 6 or not switcher_client_filter %}
+                        <div class="p-2">
+                            <input x-ref="drawerSearch" x-model="q" type="search" name="q" placeholder="Find a property, cluster or portfolio…" autocomplete="off"
+                                   {% if not switcher_client_filter %}hx-get="{% url 'properties:switch-options' %}" hx-trigger="input changed delay:250ms, search"
+                                   hx-target="#switcher-options-drawer" hx-swap="innerHTML" hx-sync="this:replace"{% endif %}
+                                   @keydown.enter.prevent
+                                   class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                        </div>
+                    {% endif %}
+
+                    <div class="overflow-y-auto p-1.5" style="max-height: 50vh">
+                        {% if available_properties|length > 1 %}
+                            <button type="submit" name="scope" value="all" x-show="!q"
+                                    class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 {% if property_scope.kind == 'all' %}bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300{% else %}text-slate-700 dark:text-slate-200{% endif %}">
+                                <i class="fas fa-city w-4 text-center text-xs text-slate-400"></i>
+                                <span class="flex-1">All properties</span>
+                                <span class="text-xs text-slate-400">{{ available_properties|length }}</span>
+                                {% if property_scope.kind == 'all' %}<i class="fas fa-check text-xs"></i>{% endif %}
+                            </button>
+                        {% endif %}
+
+                        <div id="switcher-options-drawer">
+                            {% include 'partials/nav_items/property_options.html' with client_filter=switcher_client_filter %}
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% else %}
+        <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white/70 px-3 py-2.5 dark:border-white/10 dark:bg-white/5" title="{{ available_properties.0.name }}">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"><i class="fas fa-building"></i></span>
+            <span class="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{{ available_properties.0.name }}</span>
+            {% if available_properties.0.resort %}<span class="text-xs text-slate-400">{{ available_properties.0.resort }}</span>{% endif %}
+        </div>
+    {% endif %}
+{% endif %}

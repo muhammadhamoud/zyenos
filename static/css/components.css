@@ -1265,3 +1265,52 @@ ul.xl-result-list { list-style: disc; }
 .xl-result-list li { margin: .1rem 0; }
 .xl-result-more { margin: .35rem 0 0 1.6rem; font-size: .75rem; opacity: .8; }
 .dark .xl-pop { background: #0f172a; border-color: #334155; color: #cbd5e1; }
+
+/* ---- Top app bar (partials/navbar.html and partials/nav_items/*) -------------------------------------------
+   A bar in the theme colour (--app-bar-bg, #006064; a deeper shade in dark mode) with Material-style round
+   icon buttons: no border, white icons, a soft light highlight on hover and while a menu is open. Plain CSS
+   loaded into the components layer: rules that must beat Tailwind utilities or Font Awesome use !important. */
+:root { --app-bar-bg: #006064; --app-bar-bg-dark: #00363a; --app-bar-fg: #ffffff; }
+.app-bar { background: var(--app-bar-bg); color: var(--app-bar-fg); border-bottom: 1px solid rgba(0, 0, 0, .12);
+    box-shadow: 0 2px 6px -2px rgba(0, 0, 0, .25); }
+.dark .app-bar { background: var(--app-bar-bg-dark); border-bottom-color: rgba(255, 255, 255, .06); }
+/* Page title and subtitle on the bar (they carry slate text utilities). */
+.app-bar .app-bar-title h2 { color: #fff !important; }
+.app-bar .app-bar-title p { color: rgba(255, 255, 255, .72) !important; }
+.app-bar-icon { position: relative; display: inline-flex; width: 2.5rem; height: 2.5rem; flex-shrink: 0; align-items: center; justify-content: center;
+    border-radius: 9999px; color: rgba(255, 255, 255, .9); font-size: 1rem; transition: background-color .15s ease, color .15s ease; }
+.app-bar-icon:hover, .app-bar-icon[aria-expanded="true"] { background: rgba(255, 255, 255, .14); color: #fff; }
+.app-bar-icon:focus-visible, .app-bar-pill:focus-visible, .app-bar-user-button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.app-bar-icon > .app-bar-badge { position: absolute; top: .1rem; right: .1rem; box-shadow: 0 0 0 2px var(--app-bar-bg); }
+.dark .app-bar-icon > .app-bar-badge { box-shadow: 0 0 0 2px var(--app-bar-bg-dark); }
+/* Text buttons in the bar (scope switcher, Reports): a tonal pill. */
+.app-bar-pill { display: inline-flex; height: 2.5rem; align-items: center; gap: .5rem; padding: 0 .875rem; border-radius: 9999px;
+    background: rgba(255, 255, 255, .12); color: #fff; font-size: .875rem; font-weight: 500; transition: background-color .15s ease; }
+.app-bar-pill:hover, .app-bar-pill[aria-expanded="true"] { background: rgba(255, 255, 255, .22); }
+.app-bar-pill i, .app-bar-pill .text-slate-400 { color: rgba(255, 255, 255, .75) !important; }
+.app-bar-pill .rounded-full { background: rgba(255, 255, 255, .2) !important; color: #fff !important; }
+.app-bar-gap { display: flex; align-items: center; gap: .25rem; }
+@media (min-width: 640px) { .app-bar-gap { gap: .5rem; } }
+/* Pop-up menus of the bar: on a phone they span the screen under the bar instead of hanging off its edge. */
+.app-bar-menu { max-height: calc(100vh - 6rem); overflow-y: auto; color: #0f172a; }
+.dark .app-bar-menu { color: #e2e8f0; }
+@media (max-width: 639px) {
+    .app-bar-menu { position: fixed !important; left: .5rem !important; right: .5rem !important; top: 4.5rem !important;
+        width: auto !important; max-width: none !important; margin-top: 0 !important; }
+}
+.app-bar-row { height: 4rem; }
+@media (min-width: 640px) { .app-bar-row { height: 5rem; } }
+/* Shown only on a phone/tablet (the sidebar is a drawer below 1024px) or only on a desktop. */
+@media (min-width: 1024px) { .app-bar-mobile-only { display: none !important; } }
+@media (max-width: 1023px) { .app-bar-desktop-only { display: none !important; } }
+/* The account button: just the avatar on a phone (same 40px circle as the icons), name + avatar pill above. */
+.app-bar-user-button { display: inline-flex; height: 2.5rem; align-items: center; gap: .625rem; border-radius: 9999px; color: #fff; transition: background-color .15s ease; }
+.app-bar-user-button:hover, .app-bar-user-button[aria-expanded="true"] { background: rgba(255, 255, 255, .14); }
+.app-bar-user-button p:first-child { color: #fff !important; }
+.app-bar-user-button p + p { color: rgba(255, 255, 255, .72) !important; }
+.app-bar-user-button { width: 2.5rem; justify-content: center; }
+.app-bar-user-button .app-bar-user-chevron { display: none !important; }  /* beats Font Awesome (unlayered) */
+@media (min-width: 640px) {
+    .app-bar-user-button { width: auto; padding: 0 .625rem 0 .875rem; height: 3rem; }
+    .app-bar-user-button .app-bar-user-chevron { display: inline-block !important; }
+}

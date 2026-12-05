@@ -71,19 +71,21 @@
   }
 }
 </style>
-<header id="top-header"
-      class="relative z-20 shrink-0 border-b border-slate-200/70 bg-white/70 glass dark:border-white/10 dark:bg-slate-950/60">  
-    <div class="flex h-20 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center gap-3">
-            <button @click="mobileSidebarOpen = true"
-                class="btn btn-secondary btn-icon lg:hidden">
+<header id="top-header" class="app-bar glass relative z-20 shrink-0">
+    <div class="app-bar-row flex items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+        <div class="flex min-w-0 items-center gap-2">
+            <button type="button" @click="mobileSidebarOpen = true" class="app-bar-icon app-bar-mobile-only" aria-label="Open menu">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round"
                         d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                 </svg>
             </button>
+            {# Phone/tablet: the sidebar (and its logo) is a drawer, so the bar carries the logo. #}
+            <a href="{% url 'dashboard:home' %}" class="app-bar-mobile-only inline-flex shrink-0 items-center" aria-label="{{ APP_NAME }}">
+                {% include 'partials/site_logo.html' with img_class='h-9 w-9' %}
+            </a>
 
-            <div class="hidden md:block">
+            <div class="app-bar-title hidden md:block">
                 <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
                     {% page_heading %}
                 </h2>
@@ -101,7 +103,7 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="app-bar-gap">
             {% include "partials/header_items.html" %}
         </div>
     </div>

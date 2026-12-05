@@ -47,12 +47,8 @@ HEADER_MENU = [
         "icon": "fas fa-chart-line",
         "visible_if": can_view_reports,
         "items_var": "report_menu",
-        "trigger_classes": (
-            # Same box as the scope switcher and the icon buttons next to it.
-            "inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 "
-            "text-sm font-medium text-slate-700 shadow-soft transition hover:bg-slate-50 "
-            "dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-        ),
+        # Same tonal pill as the scope switcher (static/css/components.css, "Top app bar").
+        "trigger_classes": "app-bar-pill",
     },
     {
         "key": "dataops",
@@ -83,6 +79,7 @@ HEADER_MENU = [
         "icon": "fas fa-cog",
         "url_name": "settings_mappings:overview",
         "visible_if": can_view_mappings,
+        "hide_on_mobile": True,  # in the sidebar drawer's footer on a phone
     },
     {
         "key": "user_menu",
@@ -109,6 +106,7 @@ def build_header_menu(request) -> list[dict]:
             "component": item.get("component"),
             "items_var": item.get("items_var"),
             "trigger_classes": item.get("trigger_classes", ""),
+            "hide_on_mobile": item.get("hide_on_mobile", False),
             "button_classes": item.get(
                 "button_classes",
                 "inline-flex items-center gap-2 rounded-xl border border-slate-200 "

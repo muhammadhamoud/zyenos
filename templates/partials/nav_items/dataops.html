@@ -8,15 +8,15 @@
         href="{% url 'dataops:dashboard' %}"
         @click.prevent="open = !open"
         :aria-expanded="open"
-        class="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        class="app-bar-icon"
         aria-label="Data operations"
         title="Data operations"
     >
         <i class="fas fa-database text-base"></i>
         {% if dataops_attention.properties %}
-            <span class="dm-count dm-count-bad absolute -right-1 -top-1" title="{{ dataops_attention.properties }} propert{{ dataops_attention.properties|pluralize:'y,ies' }} with file problems in the last 14 days ({{ dataops_attention.days }} day{{ dataops_attention.days|pluralize }} missing, failed or loaded with warnings)">{{ dataops_attention.properties }}</span>
+            <span class="dm-count dm-count-bad app-bar-badge" title="{{ dataops_attention.properties }} propert{{ dataops_attention.properties|pluralize:'y,ies' }} with file problems in the last 14 days ({{ dataops_attention.days }} day{{ dataops_attention.days|pluralize }} missing, failed or loaded with warnings)">{{ dataops_attention.properties }}</span>
         {% elif dataops_open_count %}
-            <span class="dm-count absolute -right-1 -top-1" title="{{ dataops_open_count }} open reload request{{ dataops_open_count|pluralize }}">{{ dataops_open_count }}</span>
+            <span class="dm-count app-bar-badge" title="{{ dataops_open_count }} open reload request{{ dataops_open_count|pluralize }}">{{ dataops_open_count }}</span>
         {% endif %}
     </a>
 
@@ -29,7 +29,7 @@
         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
         x-transition:leave-end="opacity-0 translate-y-2 scale-95"
         x-cloak
-        class="dm-menu absolute right-0 top-12 z-50 rounded-xl border border-slate-200 bg-white p-2 shadow-panel dark:border-slate-700 dark:bg-slate-900"
+        class="dm-menu app-bar-menu absolute right-0 top-12 z-50 rounded-xl border border-slate-200 bg-white p-2 shadow-panel dark:border-slate-700 dark:bg-slate-900"
     >
         <p class="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Data operations</p>
         <a href="{% url 'dataops:dashboard' %}" class="dm-menu-item">
