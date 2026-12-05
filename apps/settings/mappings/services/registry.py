@@ -164,7 +164,7 @@ DOMAINS: list[MappingDomain] = [
                                  extra={'parent_market_code': 'parent_market_code'}),
     ),
     standard_domain(
-        'room-types', 'Room Type', 'PMS room categories mapped to standard room types.',
+        'room-types', 'Room Type', 'Room categories mapped to standard room types.',
         'sky', 'fas fa-bed', (RoomTypeGroup, RoomTypeCategory, RoomTypeMapping, RoomTypeDetail),
         detail_extra_fields=('room_category', 'room_class', 'number_of_rooms'),
         opera_source=OperaSource(
@@ -177,13 +177,13 @@ DOMAINS: list[MappingDomain] = [
         ),
     ),
     standard_domain(
-        'packages', 'Package', 'PMS products (packages) mapped to standard package types.',
+        'packages', 'Package', 'Products (packages) mapped to standard package types.',
         'emerald', 'fas fa-box-open', (PackageGroup, PackageCategory, PackageMapping, PackageDetail),
         opera_source=OperaSource('config.resort_products', 'product', 'description', label='PMS products'),
     ),
     MappingDomain(
         key='rate-codes', label='Rate Code',
-        description='PMS rate codes linked to their market segment and origin.',
+        description='Rate codes linked to their market segment and origin.',
         color='violet', icon='fas fa-tags',
         detail_model=RateCodeDetail, detail_form=RateCodeDetailForm,
         opera_source=OperaSource('config.rate_header', 'rate_code', 'description', label='PMS rate codes',
@@ -246,7 +246,7 @@ DOMAINS: list[MappingDomain] = [
                                  extra={'revenue_group': 'rev_group', 'fb_class': 'fb_class'}),
     ),
     two_level_domain(
-        'transaction-codes', 'Transaction Code', 'PMS transaction codes grouped into standard revenue, tax and payment codes.',
+        'transaction-codes', 'Transaction Code', 'Transaction codes grouped into standard revenue, tax and payment codes.',
         'blue', 'fas fa-receipt', (TransactionCodeCategory, TransactionCodeMapping, TransactionCodeDetail),
         opera_source=OperaSource('config.trx_codes', 'trx_code', 'description', label='PMS transaction codes',
                                  extra={'trx_code_type': 'trx_code_type', 'tax_inclusive': 'tax_inclusive_yn'}),
