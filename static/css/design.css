@@ -2,7 +2,7 @@
    ZYENTH DESIGN LAYER "GLASS" (2026-12-06): the look of every page, on top of components.css.
    Loaded right after components.css into the same layer (base.html), so a selector here beats the same
    selector there. Colours come from static/css/theme.css (groups 1-4); nothing here needs editing to
-   change a colour. Shapes: cards 1.25rem, controls .75rem, pills fully round.
+   change a colour. Shapes: cards and controls .75rem (--radius-card, --radius-control), pills fully round.
 
      1. Tokens          radii, shadows, focus ring
      2. Canvas          page background and sidebar glass
@@ -39,7 +39,7 @@
 
 /* ---------------------------------------------------------------- 1. tokens */
 :root {
-  --radius-card: 1.25rem;
+  --radius-card: .75rem;    /* = Tailwind rounded-xl, so cards and plain Tailwind boxes match (was 1.25rem) */
   --radius-control: .75rem;
   --shadow-card: 0 1px 1px rgba(16, 42, 52, .03), 0 12px 32px -20px rgba(16, 42, 52, .28);
   --shadow-card-hover: 0 1px 2px rgba(16, 42, 52, .05), 0 22px 44px -22px rgba(16, 42, 52, .4);
@@ -238,13 +238,13 @@ input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.c
 /* ---------------------------------------------------------------- 7. controls */
 /* Segmented control (period buttons, KPI tabs): a glass track with a raised white key for the one chosen. */
 .db-seg, .dark .db-seg {
-  gap: 2px; padding: 3px; border-radius: .85rem;
+  gap: 2px; padding: 3px; border-radius: var(--radius-control);
   border: 1px solid var(--surface-border); background: color-mix(in srgb, var(--surface-strong) 55%, transparent);
   box-shadow: var(--highlight);
 }
 .dark .db-seg { background: rgba(255, 255, 255, .04); }
 .db-seg a, .db-seg button, .dark .db-seg a, .dark .db-seg button {
-  padding: .35rem .7rem; border-radius: .6rem; color: var(--ink-2); font-weight: 500;
+  padding: .35rem .7rem; border-radius: .5rem; color: var(--ink-2); font-weight: 500;
   transition: color .15s, background-color .2s, box-shadow .2s;
 }
 .db-seg-sm a, .db-seg-sm button, .dark .db-seg-sm a, .dark .db-seg-sm button { padding: .25rem .5rem; font-size: .7rem; }
@@ -290,7 +290,7 @@ input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.c
 .kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.1rem; }
 .kpi-title { display: flex; align-items: center; gap: .65rem; min-width: 0; }
 .kpi-title p { margin: 0; font-size: .875rem; font-weight: 500; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kpi-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.1rem; height: 2.1rem; border-radius: .75rem;
+.kpi-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.1rem; height: 2.1rem; border-radius: .625rem;
   background: color-mix(in srgb, var(--theme-primary-light) 12%, transparent); color: var(--theme-primary);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-primary-light) 24%, transparent); }
 .kpi-icon svg { width: 1.05rem; height: 1.05rem; }
@@ -324,7 +324,7 @@ input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.c
 .db-section-head p { color: var(--ink-3); }
 .db-apps { gap: .85rem; }
 .db-app, .dark .db-app {
-  padding: .8rem .9rem; border: 1px solid var(--surface-border); border-radius: 1rem; background: var(--surface);
+  padding: .8rem .9rem; border: 1px solid var(--surface-border); border-radius: var(--radius-card); background: var(--surface);
   box-shadow: var(--highlight), var(--shadow-card);
   transition: transform .25s var(--ease), box-shadow .25s, border-color .25s;
 }
@@ -333,7 +333,7 @@ input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.c
   box-shadow: var(--highlight), var(--shadow-card-hover);
 }
 .dark .db-app:hover { border-color: color-mix(in srgb, var(--navbar-glow) 35%, transparent); box-shadow: var(--highlight), var(--shadow-card-hover), 0 0 22px -12px var(--navbar-glow); }
-.db-app-icon { width: 2.4rem; height: 2.4rem; border-radius: .8rem; box-shadow: inset 0 0 0 1px rgba(16, 42, 52, .05); transition: transform .25s var(--ease); }
+.db-app-icon { width: 2.4rem; height: 2.4rem; border-radius: .625rem; box-shadow: inset 0 0 0 1px rgba(16, 42, 52, .05); transition: transform .25s var(--ease); }
 .db-app:hover .db-app-icon { transform: scale(1.06); }
 .app-indigo { background: color-mix(in srgb, var(--theme-primary-light) 12%, #fff); color: var(--theme-primary); }
 .dark .db-app-icon { background: rgba(255, 255, 255, .06); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
@@ -343,7 +343,7 @@ input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.c
 /* Panels: Mappings & settings, Data management. */
 .db-panel { padding: 1.2rem 1.3rem; gap: 1rem; }
 .db-panel-head p { color: var(--ink-2); }
-.db-icon { width: 2.25rem; height: 2.25rem; border-radius: .75rem; }
+.db-icon { width: 2.25rem; height: 2.25rem; border-radius: .625rem; }
 .db-meter-top, .dark .db-meter-top { color: var(--ink-2); }
 .db-meter-top strong { font-size: 1.5rem; letter-spacing: -.02em; color: var(--ink); }
 .db-bar, .dark .db-bar { height: .4rem; background: var(--track); }
