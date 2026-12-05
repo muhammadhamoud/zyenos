@@ -9,7 +9,7 @@ from django.shortcuts import render
 from apps.core.common.access import can_manage_mappings, filter_queryset_for_user, get_accessible_properties
 from apps.core.common.http import parse_int
 from apps.core.common.mixins import BreadcrumbMixin
-from apps.settings.mappings.views.common import DomainViewMixin, MappingAccessMixin
+from apps.settings.mappings.views.common import DomainViewMixin, MappingAccessMixin, hierarchy_property_context
 from apps.settings.mappings.models import (
     SegmentGroup,
     SegmentCategory,
@@ -57,7 +57,7 @@ class DomainHierarchyTreeView(MappingAccessMixin, BreadcrumbMixin, DomainViewMix
         context['domain'] = domain
         context['domain_slug'] = self.kwargs.get(self.domain_key_url_kwarg, '')
         context['page_title'] = f"{domain['label']} hierarchy"
-        context['properties'] = get_accessible_properties(self.request.user)
+        context.update(hierarchy_property_context(self.request))
         context['breadcrumbs'] = [
             ('Dashboard', reverse('analytics:metrics')),
             ('Settings', ''),

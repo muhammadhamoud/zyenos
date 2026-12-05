@@ -1422,6 +1422,24 @@ class DomainMappingOptionsView(BaseDomainOptionsView):
     model_key = 'mapping_model'
 
 
+def hierarchy_property_context(request):
+    """
+    Property choices of the hierarchy pages and the one shown first: `?property=` when the user can
+    open it, otherwise the navbar's working scope (its property, or the first property of the
+    portfolio, cluster or "all properties" scope).
+    """
+    from apps.properties.core.scope import get_scope
+
+    properties = list(get_accessible_properties(request.user).order_by('name'))
+    ids = {p.id for p in properties}
+    selected = parse_int(request.GET.get('property'))
+    if selected not in ids:
+        scope = get_scope(request)
+        in_scope = [p.id for p in (scope.properties if scope else []) if p.id in ids]
+        selected = in_scope[0] if in_scope else (properties[0].id if properties else None)
+    return {'properties': properties, 'selected_property_id': selected}
+
+
 class DomainHierarchyView(MappingAccessMixin, BreadcrumbMixin, DomainViewMixin, TemplateView):
     template_name = 'settings/mappings/domain_hierarchy.html'
 
@@ -1436,7 +1454,7 @@ class DomainHierarchyView(MappingAccessMixin, BreadcrumbMixin, DomainViewMixin, 
         domain = self.get_domain()
         context['domain'] = domain
         context['page_title'] = f"{domain['label']} hierarchy"
-        context['properties'] = get_accessible_properties(self.request.user)
+        context.update(hierarchy_property_context(self.request))
         context['breadcrumbs'] = [
             ('Dashboard', reverse('analytics:metrics')),
             ('Settings', ''),

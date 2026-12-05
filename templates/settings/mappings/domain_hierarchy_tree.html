@@ -8,21 +8,7 @@
 
 {% block content %}
 <div class="space-y-4">
-    <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-        <div class="grid gap-4 md:grid-cols-3">
-            <div>
-                <label for="property-select" class="mb-1 block text-sm font-medium">Property</label>
-                <select id="property-select" class="w-full rounded-xl border border-slate-300 px-4 py-3 dark:border-slate-700 dark:bg-slate-900">
-                    <option value="">Select property</option>
-                    {% for property in properties %}
-                        <option value="{{ property.id }}" {% if request.GET.property == property.id|stringformat:"s" %}selected{% endif %}>
-                            {{ property.name }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-    </section>
+    {% include 'settings/mappings/partials/hierarchy_property_picker.html' %}
 
     <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
         <div id="hierarchy-tree"></div>

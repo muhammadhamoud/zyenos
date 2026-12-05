@@ -64,7 +64,12 @@ window.selectPicker = function () {
       this.$watch('q', () => { this.active = 0; });
     },
     read() {
-      this.options = Array.from(this.select.options).map(o => ({ value: o.value, label: o.textContent.trim(), search: o.textContent.toLowerCase() }));
+      // An option may carry a short code (data-code, e.g. a property's resort code): shown beside the
+      // name and searchable too.
+      this.options = Array.from(this.select.options).map(o => {
+        const code = o.dataset.code || '';
+        return { value: o.value, label: o.textContent.trim(), code, search: (o.textContent + ' ' + code).toLowerCase() };
+      });
       this.value = this.select.value;
       this.disabled = this.select.disabled;
       const current = this.options.find(o => o.value === this.value);
