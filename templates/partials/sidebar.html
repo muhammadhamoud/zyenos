@@ -16,25 +16,28 @@
             gap: 0;
         }
 
-        html.sidebar-collapsed #sidebar .sidebar-group-links {
+        /* Collapsed: every link (top-level and in the boxed groups) shrinks to its icon, so the selected
+           item is a compact square round the icon, not a wide pill. */
+        html.sidebar-collapsed #sidebar .sidebar-group-links,
+        html.sidebar-collapsed #sidebar nav {
             display: flex;
             flex-direction: column;
             align-items: center;
         }
 
-        html.sidebar-collapsed #sidebar .sidebar-group-links .sidebar-link {
+        html.sidebar-collapsed #sidebar .sidebar-link {
             width: auto;
             justify-content: center;
             padding-left: 0.5rem;
             padding-right: 0.5rem;
         }
 
-        html.sidebar-collapsed #sidebar .sidebar-group-links .sidebar-link-inner {
+        html.sidebar-collapsed #sidebar .sidebar-link-inner {
             justify-content: center;
             gap: 0;
         }
 
-        html.sidebar-collapsed #sidebar .sidebar-group-links .sidebar-link i.sidebar-label {
+        html.sidebar-collapsed #sidebar .sidebar-link i.sidebar-label {
             display: none;
         }
 
