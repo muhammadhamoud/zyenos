@@ -1272,12 +1272,16 @@ ul.xl-result-list { list-style: disc; }
    loaded into the components layer: rules that must beat Tailwind utilities or Font Awesome use !important. */
 /* Theme colour: one place to change it (tried #006064 teal; now #01579B, Material light blue 900, and its dark
    shade #002f6c). The navbar and the logo follow it. */
-:root { --theme-primary: #01579B; --theme-primary-dark: #002f6c;
+:root { --theme-primary: #01579B; --theme-primary-dark: #002f6c; --theme-primary-light: #0288D1;
     --app-bar-bg: var(--theme-primary); --app-bar-bg-dark: var(--theme-primary-dark); --app-bar-fg: #ffffff; }
 /* The logo mark (partials/logo_mark.html) in the theme colour on light backgrounds; white in dark mode and
    on the coloured bar. */
 .souq-logo { --souq-logo-color: var(--theme-primary); }
 .dark .souq-logo, .app-bar .souq-logo { --souq-logo-color: #ffffff; }
+/* The selected sidebar item (partials/sidebar_menu.html): the theme colour into a lighter step of it. */
+.sidebar-link-active { background: linear-gradient(90deg, var(--theme-primary) 0%, var(--theme-primary) 35%, var(--theme-primary-light) 100%);
+    color: #fff; box-shadow: 0 8px 20px -10px var(--theme-primary); }
+.dark .sidebar-link-active { background: linear-gradient(90deg, var(--theme-primary) 0%, var(--theme-primary-light) 100%); }
 .app-bar { background: var(--app-bar-bg); color: var(--app-bar-fg); border-bottom: 1px solid rgba(0, 0, 0, .12);
     box-shadow: 0 2px 6px -2px rgba(0, 0, 0, .25); }
 .dark .app-bar { background: var(--app-bar-bg-dark); border-bottom-color: rgba(255, 255, 255, .06); }

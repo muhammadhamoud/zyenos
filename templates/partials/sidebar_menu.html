@@ -9,7 +9,7 @@
                 <div class="space-y-1 sidebar-group-links">
                     {% for item in section.items %}
                         <a href="{{ item.url }}"
-                           class="sidebar-link flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition {% if item.active %}bg-gradient-to-r from-brand-600 via-brand-600 to-brand-secondary text-white shadow-panel{% else %}text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-900{% endif %}">
+                           class="sidebar-link flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition {% if item.active %}sidebar-link-active{% else %}text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-900{% endif %}">
                             <span class="sidebar-link-inner flex items-center gap-3">
                                 <span class="flex h-8 w-8 items-center justify-center rounded-xl {% if item.active %}bg-white/10 text-white{% else %}{{ item.icon_classes }}{% endif %}">
                                     {% if item.icon %}
@@ -33,7 +33,7 @@
                 <nav class="space-y-2">
                     {% for item in section.items %}
                         <a href="{{ item.url }}"
-                           class="sidebar-link flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium transition {% if item.active %}bg-gradient-to-r from-brand-600 via-brand-600 to-brand-secondary text-white shadow-panel{% else %}text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white{% endif %}">
+                           class="sidebar-link flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium transition {% if item.active %}sidebar-link-active{% else %}text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white{% endif %}">
                             <span class="sidebar-link-inner flex items-center gap-3">
                                 <span class="flex h-8 w-8 items-center justify-center rounded-xl {% if item.active %}bg-white/10 text-white{% else %}{{ item.icon_classes }}{% endif %}">
                                     {% if item.icon %}
