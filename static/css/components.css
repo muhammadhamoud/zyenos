@@ -1341,6 +1341,8 @@ ul.xl-result-list { list-style: disc; }
 
 /* Sidebar logo area (partials/sidebar.html): the navbar's left colour, so the top bar runs across the full width. */
 .sidebar-brand { background: var(--navbar-from); color: #ffffff; }
+/* Cover the sidebar's right border at this height, so the logo area and the navbar join without a line. */
+#sidebar > .sidebar-brand { margin-right: -1px; }
 .dark .sidebar-brand { background: var(--navbar-from-dark); }
 .sidebar-brand h1 { color: #ffffff !important; }
 .sidebar-brand p { color: rgba(255, 255, 255, 0.72) !important; }
