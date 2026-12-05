@@ -2,7 +2,7 @@
 <div class="flex min-w-0 items-center gap-3">
     <a
         href="{% url 'analytics:metrics' %}"
-        class="group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.1rem] border border-slate-200/80 bg-white shadow-[0_10px_30px_-12px_rgba(15,23,42,0.35)] ring-1 ring-white/60 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-14px_rgba(15,23,42,0.42)] dark:border-slate-700/80 dark:bg-slate-900 dark:ring-white/5"
+        class="sidebar-brand-mark group relative flex h-12 w-12 shrink-0 items-center justify-center transition duration-200 hover:-translate-y-0.5"
         aria-label="{{ APP_NAME|default:'Dashboard' }}"
     >
         {% if SITE.logo_url %}{% include 'partials/site_logo.html' with img_class='h-10 w-10 rounded-lg' %}{% else %}{% include 'partials/site_logo.html' with img_class='h-12 w-12' %}{% endif %}

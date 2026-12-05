@@ -1347,4 +1347,69 @@ ul.xl-result-list { list-style: disc; }
 .sidebar-brand h1 { color: #ffffff !important; }
 .sidebar-brand p { color: rgba(255, 255, 255, 0.72) !important; }
 .sidebar-brand > button { color: rgba(255, 255, 255, 0.8) !important; }
-.sidebar-brand a[aria-label] { border-color: rgba(255, 255, 255, 0.25) !important; }
+
+/* ---------------------------------------------------------------------------------------------------
+   Glass navbar (class app-bar-glass on partials/navbar.html's header and the sidebar logo area).
+   The bar floats over the page: the content scrolls under it and shows through, blurred, behind a
+   see-through tint of the navbar colours (--navbar-glass in theme.css sets how solid). A fine light top
+   edge, a glowing hairline along the bottom, glass pills, icons that glow under the pointer.
+   The tint runs from --navbar-from to --navbar-via (not the lighter --navbar-to) so white text stays
+   readable (5:1 and up) even with a white card behind it.
+   --------------------------------------------------------------------------------------------------- */
+.app-bar-glass { position: relative; isolation: isolate; }
+.app-bar.app-bar-glass { position: absolute !important; top: 0; left: 0; right: 0;  /* !important: the header also carries "relative" */
+    background:
+        radial-gradient(ellipse 38% 140% at 88% -30%, color-mix(in srgb, var(--navbar-glow) 20%, transparent), transparent 70%),
+        linear-gradient(90deg, color-mix(in srgb, var(--navbar-from) var(--navbar-glass), transparent) 0%,
+                               color-mix(in srgb, var(--navbar-via) var(--navbar-glass), transparent) 100%);
+    backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border-bottom-color: transparent;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 12px 32px -20px rgba(8, 25, 31, .6); }
+.dark .app-bar.app-bar-glass {
+    background:
+        radial-gradient(ellipse 38% 140% at 88% -30%, color-mix(in srgb, var(--navbar-glow) 14%, transparent), transparent 70%),
+        linear-gradient(90deg, color-mix(in srgb, var(--navbar-from-dark) var(--navbar-glass), transparent) 0%,
+                               color-mix(in srgb, var(--navbar-to-dark) var(--navbar-glass), transparent) 100%); }
+/* #page-wrapper leaves room for the fixed sidebar with padding-left (layouts/dashboard.html: 18rem, 6rem when
+   collapsed), and an absolute box starts at the padding edge: start the bar after the sidebar instead. */
+@media (min-width: 1024px) {
+    html.sidebar-expanded .app-bar.app-bar-glass { left: 18rem; }
+    html.sidebar-collapsed .app-bar.app-bar-glass { left: 6rem; }
+}
+/* The page scrolls under the bar: start its content below it (bar 4rem on phones, 5rem from 640px, + 1rem). */
+#page-wrapper { position: relative; }
+#page-wrapper:has(> .app-bar-glass) > #page-main { padding-top: 5rem !important; }
+@media (min-width: 640px) { #page-wrapper:has(> .app-bar-glass) > #page-main { padding-top: 6rem !important; } }
+/* The sidebar's logo area: the same see-through tint over the sidebar, so the two still read as one bar. */
+.sidebar-brand.app-bar-glass { background: color-mix(in srgb, var(--navbar-from) var(--navbar-glass), transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); border-bottom-color: transparent !important; }
+.dark .sidebar-brand.app-bar-glass { background: color-mix(in srgb, var(--navbar-from-dark) var(--navbar-glass), transparent); }
+/* The glowing hairline along the bottom: faint at the left (it carries on under the sidebar's logo area),
+   bright towards the right. */
+.app-bar-glass::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none; z-index: 1;
+    background: linear-gradient(90deg, rgba(255, 255, 255, .10), color-mix(in srgb, var(--navbar-glow) 70%, transparent) 70%, rgba(255, 255, 255, .12)); }
+.sidebar-brand.app-bar-glass::after { background: rgba(255, 255, 255, .10); }
+/* Title: lighter weight, tight; subtitle with a small glowing dot in front. */
+.app-bar-glass .app-bar-title h2 { font-weight: 600 !important; letter-spacing: -.015em; }
+.app-bar-glass .app-bar-title p { display: flex; align-items: center; gap: .5rem; letter-spacing: .01em; }
+.app-bar-glass .app-bar-title p::before { content: ""; width: .375rem; height: .375rem; flex-shrink: 0; border-radius: 9999px;
+    background: var(--navbar-glow); box-shadow: 0 0 8px var(--navbar-glow); }
+/* Glass pills (scope switcher, Reports). */
+.app-bar-glass .app-bar-pill { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .10);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background-color .2s ease, box-shadow .2s ease; }
+.app-bar-glass .app-bar-pill:hover, .app-bar-glass .app-bar-pill[aria-expanded="true"] { background: rgba(255, 255, 255, .13);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--navbar-glow) 55%, transparent), 0 0 18px -6px var(--navbar-glow); }
+/* Icons: quiet until the pointer is on them, then a soft glass circle with a glow. */
+.app-bar-glass .app-bar-icon { color: rgba(255, 255, 255, .82); transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.app-bar-glass .app-bar-icon:hover, .app-bar-glass .app-bar-icon[aria-expanded="true"] { background: rgba(255, 255, 255, .10); color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 0 16px -6px var(--navbar-glow); }
+/* Counters in the glow colour. */
+.app-bar-glass .app-bar-badge { background: var(--navbar-glow) !important; color: var(--navbar-glow-ink) !important; font-weight: 700;
+    box-shadow: 0 0 0 2px var(--app-bar-bg), 0 0 10px -2px var(--navbar-glow) !important; }
+.dark .app-bar-glass .app-bar-badge { box-shadow: 0 0 0 2px var(--app-bar-bg-dark), 0 0 10px -2px var(--navbar-glow) !important; }
+/* Account button: a thin glowing ring round the avatar. */
+.app-bar-glass .app-bar-user-button img, .app-bar-glass .app-bar-user-button .rounded-full:not(.app-bar-user-chevron) {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .18), 0 0 14px -4px var(--navbar-glow); }
+/* The logo in the bar and the sidebar's logo area: white, no tile, a faint glow. */
+.app-bar-glass .souq-logo { --souq-logo-color: #ffffff; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--navbar-glow) 45%, transparent)); }
+.sidebar-brand-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: .75rem; }

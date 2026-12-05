@@ -16,6 +16,10 @@
   --navbar-to:            #3F7A8C;   /* light mode, right (white text still 4.8:1) */
   --navbar-from-dark:     #0F2229;   /* dark mode, left */
   --navbar-to-dark:       #244A56;   /* dark mode, right */
+  --navbar-glass:         84%;       /* glass navbar (class app-bar-glass): how solid the tint is (lower = more see-through;
+                                        below about 80% white text gets hard to read over white cards) */
+  --navbar-glow:          #7DD3E0;   /* glass navbar: bottom edge, glows, counters */
+  --navbar-glow-ink:      #0F2229;   /* text on the glow colour (counters) */
 
   /* 2. Main buttons (Save, Apply, Download, Sign in: class "btn btn-primary"). */
   --button-bg:            #2A5360;   /* light mode (= navbar middle; earlier #4338CA indigo) */
