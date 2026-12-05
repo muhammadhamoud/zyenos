@@ -1,11 +1,11 @@
-{# Export to Excel / Import from Excel (Settings > Mappings). Both run in the background: the card in the corner follows them. #}
+{# Export to Excel / Import from Excel (Settings > Mappings). Export downloads at once, like CSV; import runs in the background (the card in the corner follows it). #}
 <div class="relative inline-flex gap-2" x-data="{ open: '' }" @keydown.escape.window="open = ''" @click.outside="open = ''">
     {% if domain_key %}
     <button type="button" class="btn btn-secondary" @click="open = open === 'export' ? '' : 'export'" :aria-expanded="open === 'export'"
             title="This mapping type for every property of your working scope: standards and codes, with the property code on every row">
         <i class="fas fa-file-excel text-xs" aria-hidden="true"></i> <span>Export to Excel</span> <i class="fas fa-chevron-down text-[10px]" aria-hidden="true"></i>
     </button>
-    <form x-show="open === 'export'" x-cloak method="post" action="{% url 'settings_mappings:excel-export' %}" data-job-form="download"
+    <form x-show="open === 'export'" x-cloak method="post" action="{% url 'settings_mappings:excel-export' %}"
           class="xl-pop" @submit="open = ''">
         <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
         <input type="hidden" name="domain" value="{{ domain_key }}">
@@ -24,7 +24,7 @@
     <button type="button" class="btn btn-secondary" @click="open = open === 'export' ? '' : 'export'" :aria-expanded="open === 'export'">
         <i class="fas fa-file-excel text-xs" aria-hidden="true"></i> <span>Export to Excel</span> <i class="fas fa-chevron-down text-[10px]" aria-hidden="true"></i>
     </button>
-    <form x-show="open === 'export'" x-cloak method="post" action="{% url 'settings_mappings:excel-export' %}" data-job-form="download"
+    <form x-show="open === 'export'" x-cloak method="post" action="{% url 'settings_mappings:excel-export' %}"
           class="xl-pop" @submit="open = ''">
         <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
         <input type="hidden" name="next" value="{{ request.get_full_path }}">

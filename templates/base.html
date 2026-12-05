@@ -58,11 +58,13 @@
   <script src="{% static 'js/job_toasts.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}"></script>
   {% endif %}
   {% block extra_js %}{% endblock %}
+  
+  {% comment %}
   {% if DEBUG %}
     {% load django_browser_reload %}
     {% django_browser_reload_script %}
   {% endif %}
-  {% comment %}
+
   {% endcomment %}
 
 

@@ -1,9 +1,8 @@
-"""Settings > Mappings: Export to Excel / Import from Excel (background jobs, see services/workbook.py)."""
-
-import hashlib
+"""Settings > Mappings: Export to Excel (a direct download, like CSV) / Import from Excel (a background job,
+see services/workbook.py)."""
 
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.views import View
 
@@ -18,11 +17,11 @@ def _wants_json(request):
 
 
 class MappingExportView(MappingAccessMixin, View):
-    """POST: queue the export of the working scope's mappings (one mapping type, or the ones ticked)."""
+    """POST: the working scope's mappings (one mapping type, or the ones ticked) as an Excel download, built
+    during the request like the CSV export: no background job, nothing to wait for."""
 
     def post(self, request):
-        from apps.jobs.runner import submit
-        from apps.properties.core.setup_workbook import domain_choices
+        from apps.properties.core.setup_workbook import SetupError, build_workbook, domain_choices
         known = {k: label for k, label, _ in domain_choices()}
         keys = [k for k in request.POST.getlist('domain') if k in known]
         props = [p for p in get_scope(request).properties if p.resort]
@@ -43,16 +42,15 @@ class MappingExportView(MappingAccessMixin, View):
         # filters on the codes (the standards sheets stay complete): needs review, active
         code_filter = {k: True for k in ('review', 'active') if request.POST.get(k)}
         name = wbk.export_name(props, label, code_filter)
-        ids = sorted(p.pk for p in props)
-        job, _ = submit(wbk.KIND_EXPORT, {'property_ids': ids, 'domain_keys': keys or None, 'filename': name,
-                                          'code_filter': code_filter, 'user_id': request.user.pk},
-                        user=request.user, title=f'Export mappings {name}',
-                        dedupe_key=f'mapx:{request.user.pk}:' + hashlib.md5(
-                            f'{",".join(keys)}|{",".join(map(str, ids))}|{",".join(sorted(code_filter))}'.encode()).hexdigest())
-        if _wants_json(request):
-            return JsonResponse({'job': job.pk, 'filename': name})
-        messages.info(request, f'Preparing {name} in the background: the card in the corner downloads it when ready.')
-        return redirect(back)
+        try:
+            data = build_workbook(properties=props, domain_keys=keys or None, user=request.user, mode='mappings',
+                                  code_filter=code_filter or None)
+        except SetupError as exc:
+            return refuse(str(exc))
+        response = HttpResponse(data, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = f'attachment; filename="{name}"'
+        response['Cache-Control'] = 'no-store'
+        return response
 
 
 class MappingImportView(MappingManageMixin, View):
