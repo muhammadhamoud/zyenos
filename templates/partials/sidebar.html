@@ -38,6 +38,16 @@
             display: none;
         }
 
+        /* Collapsed (6rem wide): logo a little to the left, expand arrow at the right edge, so they don't overlap. */
+        html.sidebar-collapsed #sidebar > .sidebar-brand {
+            padding-left: 0.75rem;
+        }
+
+        html.sidebar-collapsed #sidebar > .sidebar-brand > button {
+            right: 0.125rem;
+            padding: 0.25rem;
+        }
+
         html.sidebar-collapsed #sidebar .sidebar-card {
             padding: 0;
             border-color: transparent;
