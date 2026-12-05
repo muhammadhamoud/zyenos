@@ -10,7 +10,6 @@ class Command(BaseCommand):
             'seed_roles',
             'seed_properties',
             'seed_demo_users',
-            'seed_analytics_demo',
             'seed_notifications_demo',
             'seed_powerbi_demo',
             'seed_dataops_demo',

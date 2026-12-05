@@ -29,9 +29,6 @@ CREATE TABLE IF NOT EXISTS `django_migrations` (
   `applied` datetime(6) NOT NULL
 );
 
--- analyticskpi.PropertyDailyMetric
-CREATE TABLE `analytics_property_daily_metrics` (`id` bigint AUTO_INCREMENT NOT NULL PRIMARY KEY, `created_at` datetime(6) NOT NULL, `updated_at` datetime(6) NOT NULL, `metric_date` date NOT NULL, `available_rooms` integer UNSIGNED NOT NULL CHECK (`available_rooms` >= 0), `rooms_sold` integer UNSIGNED NOT NULL CHECK (`rooms_sold` >= 0), `room_revenue` numeric(14, 2) NOT NULL, `total_revenue` numeric(14, 2) NOT NULL, `revenue_goal` numeric(14, 2) NOT NULL, `occupancy_goal` numeric(7, 2) NOT NULL, `property_id` bigint NOT NULL, CONSTRAINT `property_daily_metric_uniq` UNIQUE (`property_id`, `metric_date`));
-
 -- notificationsannouncements.AnnouncementAcknowledgement
 CREATE TABLE `announcement_acknowledgements` (`id` bigint AUTO_INCREMENT NOT NULL PRIMARY KEY, `created_at` datetime(6) NOT NULL, `updated_at` datetime(6) NOT NULL, `read_at` datetime(6) NULL, `dismissed_at` datetime(6) NULL, `announcement_id` bigint NOT NULL, `user_id` bigint NOT NULL, CONSTRAINT `announcement_ack_uniq` UNIQUE (`announcement_id`, `user_id`));
 
@@ -367,8 +364,6 @@ CREATE TABLE `users_groups` (`id` bigint AUTO_INCREMENT NOT NULL PRIMARY KEY, `u
 CREATE TABLE `users_user_permissions` (`id` bigint AUTO_INCREMENT NOT NULL PRIMARY KEY, `user_id` bigint NOT NULL, `permission_id` integer NOT NULL);
 
 -- foreign keys and remaining indexes
-ALTER TABLE `analytics_property_daily_metrics` ADD CONSTRAINT `analytics_property_d_property_id_afe0bd95_fk_propertie` FOREIGN KEY (`property_id`) REFERENCES `properties` (`id`);
-CREATE INDEX `analytics_property_daily_metrics_metric_date_885f27d9` ON `analytics_property_daily_metrics` (`metric_date`);
 ALTER TABLE `announcement_acknowledgements` ADD CONSTRAINT `announcement_acknowl_announcement_id_eae429bf_fk_announcem` FOREIGN KEY (`announcement_id`) REFERENCES `announcements` (`id`);
 ALTER TABLE `announcement_acknowledgements` ADD CONSTRAINT `announcement_acknowledgements_user_id_1a1ef4e1_fk_users_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
 ALTER TABLE `announcements` ADD CONSTRAINT `announcements_created_by_id_191f571f_fk_users_id` FOREIGN KEY (`created_by_id`) REFERENCES `users` (`id`);
@@ -913,8 +908,7 @@ INSERT INTO `django_migrations` (`app`, `name`, `applied`) VALUES
   ('admin', '0002_logentry_remove_auto_add', '2026-12-05 15:09:33'),
   ('admin', '0003_logentry_add_action_flag_choices', '2026-12-05 15:09:33'),
   ('analyticmetrics', '0001_initial', '2026-12-05 15:09:33'),
-  ('analyticskpi', '0001_initial', '2026-12-05 15:09:33'),
-  ('analyticskpi', '0002_initial', '2026-12-05 15:09:33'),
+  ('analyticmetrics', '0002_remove_analytics_kpi', '2026-12-05 23:50:00'),
   ('coresecurity', '0001_initial', '2026-12-05 15:09:33'),
   ('coresecurity', '0002_initial', '2026-12-05 15:09:33'),
   ('coresecurity', '0003_initial', '2026-12-05 15:09:33'),

@@ -2,7 +2,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from rest_framework import serializers
 
-from apps.analytics.kpi.models import PropertyDailyMetric
 from apps.analytics.metrics.models import MetricsData
 from apps.core.security.models import SecurityEvent
 from apps.dataops.files.models import (
@@ -259,14 +258,6 @@ class FileDownloadHistorySerializer(serializers.ModelSerializer):
         model = FileDownloadHistory
         fields = ['id', 'file_record', 'user', 'property', 'reason', 'source_workflow', 'ip_address', 'created_at', 'updated_at']
         read_only_fields = fields
-
-
-class PropertyDailyMetricSerializer(serializers.ModelSerializer):
-    property_name = serializers.CharField(source='property.name', read_only=True)
-
-    class Meta:
-        model = PropertyDailyMetric
-        fields = ['id', 'property', 'property_name', 'metric_date', 'available_rooms', 'rooms_sold', 'room_revenue', 'total_revenue', 'revenue_goal', 'occupancy_goal', 'created_at', 'updated_at']
 
 
 class MetricsDataSerializer(serializers.ModelSerializer):

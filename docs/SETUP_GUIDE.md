@@ -337,7 +337,7 @@ class MonthlyRevenueView(LoginRequiredMixin, TemplateView):
         return ctx
 ```
 
-**3. The URL.** In `apps/analytics/kpi/urls.py`, add `path('monthly-revenue/', MonthlyRevenueView.as_view(), name='monthly-revenue')`. The page is then at `/analytics/monthly-revenue/`.
+**3. The URL.** In `apps/analytics/metrics/urls.py` (namespace `analytics`), add `path('monthly-revenue/', MonthlyRevenueView.as_view(), name='monthly-revenue')`. The page is then at `/analytics/monthly-revenue/`.
 
 **4. The template.** `templates/analytics/monthly_revenue.html`:
 

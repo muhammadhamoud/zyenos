@@ -69,7 +69,6 @@ class SeedOptions:
     unmapped: float = 0.05                # share of source codes left unmapped (for the audit pages)
     batch: int = 25                       # properties per bulk insert batch
     seed: int = 7
-    metrics: bool = True                  # analytics KPI rows (portal table)
     feed: bool = True                     # dashboard demo feed, when scripts in apps/demos/sql are installed
 
 
@@ -113,7 +112,7 @@ class Seeder:
                 self.subscribe_reports(props)
             with self.step('users and access'), transaction.atomic():
                 self.make_users(orgs, clusters, props)
-            if self.o.metrics or self.o.feed:
+            if self.o.feed:
                 with self.step('daily figures'):
                     self.daily_figures(props)
             run.status = DemoRun.Status.DONE
@@ -425,8 +424,6 @@ class Seeder:
 
     # ------------------------------------------------------------------ daily figures
     def daily_figures(self, props):
-        from apps.analytics.kpi.models import PropertyDailyMetric
-
         if not relation_ready(dashboard('property_daily')):
             self.log('  no dashboard.property_daily to copy daily figures from: skipped')
             return
@@ -442,7 +439,6 @@ class Seeder:
         for i, p in enumerate(props):
             groups[sources[i % len(sources)]].append(p)
 
-        kpi = PropertyDailyMetric._meta.db_table
         feed = self.o.feed and relation_ready(dashboard('demo_daily'), 'INSERT') and relation_ready(dashboard('demo_status'), 'INSERT')
         if self.o.feed and not feed:
             self.log('  dashboard demo feed not installed (apps/demos/sql/demo_feed.sql, as postgres): Dashboard figures skipped')
@@ -463,15 +459,6 @@ class Seeder:
                  where upper(p.resort) = %s'''
             params = [pids, resorts, factors, capacity, src]
             with transaction.atomic(), connection.cursor() as cur:
-                if self.o.metrics:
-                    cur.execute(f'''
-                        insert into {kpi} (created_at, updated_at, property_id, metric_date, available_rooms, rooms_sold,
-                                           room_revenue, total_revenue, revenue_goal, occupancy_goal)
-                        select now(), now(), x.pid, x.stay_date, x.rooms, x.nights, round(x.adr * x.nights, 2),
-                               round(x.adr * x.nights * x.extra, 2), round(x.base_revenue * 1.05, 2), 80
-                          from ({source_rows}) x
-                        on conflict (property_id, metric_date) do nothing''', params)
-                    self.counts['KPI rows'] += cur.rowcount
                 if feed:
                     cur.execute(f'''
                         insert into {dashboard("demo_daily")} (resort, stay_date, capacity, room_nights, room_revenue, total_revenue)

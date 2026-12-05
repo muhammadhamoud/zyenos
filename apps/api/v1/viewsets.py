@@ -5,7 +5,7 @@ and every property-scoped queryset is limited to the caller's accessible propert
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
@@ -17,7 +17,6 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.analytics.kpi.models import PropertyDailyMetric
 from apps.analytics.metrics.models import MetricsData
 from apps.analytics.metrics.services.metrics_reader import metrics_source_available
 from apps.api.permissions import CanManageUsersOrSelf, HasPropertyAccess, IsAdminOrReadOnly, IsPlatformAdmin
@@ -51,7 +50,6 @@ from .serializers import (
     OrganizationSerializer,
     PowerBIReportSerializer,
     ProfileSerializer,
-    PropertyDailyMetricSerializer,
     PropertySerializer,
     ReportGroupSerializer,
     SelfUserUpdateSerializer,
@@ -299,21 +297,6 @@ class FileRecordViewSet(BaseModelViewSet):
 
 
 # --------------------------------------------------------------------------- analytics
-class PropertyDailyMetricViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    serializer_class = PropertyDailyMetricSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
-    search_fields = ['property__name', 'property__code']
-    ordering_fields = ['metric_date', 'property__name', 'room_revenue', 'total_revenue']
-
-    def get_queryset(self):
-        qs = filter_queryset_for_user(PropertyDailyMetric.objects.select_related('property'), self.request.user)
-        if start := self.request.query_params.get('start'):
-            qs = qs.filter(metric_date__gte=start)
-        if end := self.request.query_params.get('end'):
-            qs = qs.filter(metric_date__lte=end)
-        return qs
-
-
 class MetricsDataViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     serializer_class = MetricsDataSerializer
     filter_backends = [filters.OrderingFilter]
@@ -329,14 +312,10 @@ class MetricsDataViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 class DashboardSummaryAPIView(APIView):
     def get(self, request):
         files_qs = filter_queryset_for_user(FileRecord.objects.all(), request.user)
-        metrics = filter_queryset_for_user(PropertyDailyMetric.objects.all(), request.user).aggregate(
-            rooms_sold=Sum('rooms_sold'), total_revenue=Sum('total_revenue'), room_revenue=Sum('room_revenue')
-        )
         return Response({
             'properties': len(get_user_property_ids(request.user)),
             'files_by_status': list(files_qs.values('status').annotate(count=Count('id')).order_by('status')),
             'unread_notifications': Notification.objects.filter(recipient=request.user, read_at__isnull=True).count(),
-            'metrics': metrics,
         })
 
 

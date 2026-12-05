@@ -60,16 +60,6 @@ def mapping_summary(user, property_ids: list[int]) -> dict | None:
 # --------------------------------------------------------------------------- apps
 
 APPS = [
-    {'key': 'executive', 'label': 'Executive overview', 'text': 'Headline KPIs across properties',
-     'icon': 'fas fa-briefcase', 'tone': 'indigo', 'url_name': 'analytics:executive'},
-    {'key': 'occupancy', 'label': 'Daily occupancy', 'text': 'Day-by-day rooms sold and occupancy',
-     'icon': 'fas fa-bed', 'tone': 'cyan', 'url_name': 'analytics:occupancy'},
-    {'key': 'revenue', 'label': 'Revenue', 'text': 'Room and total revenue trends',
-     'icon': 'fas fa-coins', 'tone': 'emerald', 'url_name': 'analytics:revenue'},
-    {'key': 'performance', 'label': 'Property performance', 'text': 'Compare properties side by side',
-     'icon': 'fas fa-building', 'tone': 'blue', 'url_name': 'analytics:properties'},
-    {'key': 'goals', 'label': 'Goals & scorecard', 'text': 'Targets and achievement',
-     'icon': 'fas fa-bullseye', 'tone': 'rose', 'url_name': 'analytics:goals'},
     {'key': 'reports', 'label': 'Report library', 'text': 'All Power BI report groups',
      'icon': 'fas fa-file-alt', 'tone': 'violet', 'url_name': 'powerbi:group-list', 'visible_if': can_view_reports},
     {'key': 'users', 'label': 'Users', 'text': 'People, roles and property access',

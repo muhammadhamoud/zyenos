@@ -59,7 +59,7 @@ class SwitchPropertyView(LoginRequiredMixin, View):
         else:
             messages.error(request, 'Unable to switch scope.')
 
-        next_url = safe_next_url(request, 'dashboard:home')
+        next_url = safe_next_url(request, 'analytics:metrics')
         parts = urlsplit(next_url)
         query = dict(parse_qsl(parts.query, keep_blank_values=True))
         query.pop('page', None)

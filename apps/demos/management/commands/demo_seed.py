@@ -31,7 +31,6 @@ class Command(BaseCommand):
         parser.add_argument('--unmapped', type=float, default=0.05, help='Share of source codes left unmapped (0-1).')
         parser.add_argument('--batch', type=int, default=25, help='Properties per insert batch.')
         parser.add_argument('--seed', type=int, default=7, help='Random seed (same seed, same data).')
-        parser.add_argument('--no-metrics', action='store_true', help='No analytics KPI rows.')
         parser.add_argument('--no-feed', action='store_true', help='No Dashboard demo feed rows.')
 
     def handle(self, *args, **o):
@@ -40,7 +39,7 @@ class Command(BaseCommand):
         options = SeedOptions(
             properties=o['properties'], organizations=o['organizations'], clusters=o['clusters'], users=o['users'],
             templates=o['template'], data_templates=o['data_template'], skip_domains=o['skip_domain'],
-            unmapped=o['unmapped'], batch=o['batch'], seed=o['seed'], metrics=not o['no_metrics'], feed=not o['no_feed'],
+            unmapped=o['unmapped'], batch=o['batch'], seed=o['seed'], feed=not o['no_feed'],
         )
         seeder = Seeder(options, log=self.stdout.write)
         try:

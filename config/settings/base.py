@@ -62,8 +62,6 @@ INSTALLED_APPS = [
     'apps.usermanagement.users.apps.UserManagementUsersConfig',
     'apps.usermanagement.profiles.apps.UserManagementProfilesConfig',
     'apps.usermanagement.roles.apps.UserManagementRolesConfig',
-    'apps.dashboard.home.apps.DashboardHomeConfig',
-    'apps.analytics.kpi.apps.AnalyticsKPIConfig',
     'apps.analytics.metrics.apps.AnalyticsMetricsConfig',
     'apps.notifications.inbox.apps.NotificationsInboxConfig',
     'apps.notifications.announcements.apps.NotificationsAnnouncementsConfig',
@@ -220,7 +218,7 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = 'login'
-LOGIN_REDIRECT_URL = 'analytics:metrics'   # the Dashboard page (Overview is dashboard:home)
+LOGIN_REDIRECT_URL = 'analytics:metrics'   # the Dashboard page
 LOGOUT_REDIRECT_URL = 'login'
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Zyenos <noreply@example.com>')

@@ -65,7 +65,7 @@ def seed_default_groups():
         groups[role].permissions.set(Permission.objects.all())
 
     manager = groups[ROLE_MANAGER]
-    _grant_app_permissions(manager, ['analyticskpi', 'notificationsinbox', 'powerbiembedded', 'dataopsfiles'], ['view'])
+    _grant_app_permissions(manager, ['notificationsinbox', 'powerbiembedded', 'dataopsfiles'], ['view'])
     _grant_app_permissions(manager, ['settingsmappings'], ['view', 'add', 'change'])
     _grant_explicit_permissions(
         manager,
@@ -81,11 +81,11 @@ def seed_default_groups():
     )
 
     operator = groups[ROLE_OPERATOR]
-    _grant_app_permissions(operator, ['analyticskpi', 'notificationsinbox', 'powerbiembedded', 'dataopsfiles', 'settingsmappings'], ['view'])
+    _grant_app_permissions(operator, ['notificationsinbox', 'powerbiembedded', 'dataopsfiles', 'settingsmappings'], ['view'])
     _grant_explicit_permissions(operator, ['propertycore.view_dashboard', 'propertycore.view_reports', 'propertycore.view_dataops'])
 
     viewer = groups[ROLE_VIEWER]
-    _grant_app_permissions(viewer, ['analyticskpi', 'notificationsinbox', 'powerbiembedded', 'dataopsfiles', 'settingsmappings'], ['view'])
+    _grant_app_permissions(viewer, ['notificationsinbox', 'powerbiembedded', 'dataopsfiles', 'settingsmappings'], ['view'])
     _grant_explicit_permissions(viewer, ['propertycore.view_dashboard', 'propertycore.view_reports', 'propertycore.view_dataops'])
 
     return groups

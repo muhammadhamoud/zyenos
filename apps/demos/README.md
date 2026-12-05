@@ -43,13 +43,13 @@ DEMOS_ALLOWED=True
 psql -U postgres -d opera_perf -f apps/demos/sql/demo_feed.sql
 ```
 
-Without it, demo properties still get Analytics KPI rows (`analytics_property_daily_metrics`), but the Dashboard shows them empty. Re-running `scripts/dashboard_views.sql` switches the demo rows off again. `apps/demos/sql/demo_feed_remove.sql` removes the feed completely.
+Without it, the Dashboard shows demo properties empty. Re-running `scripts/dashboard_views.sql` switches the demo rows off again. `apps/demos/sql/demo_feed_remove.sql` removes the feed completely.
 
 **4. Seed, measure, remove.**
 
 ```powershell
 python manage.py demo_seed --properties 1000 --users 600      # about 20-25 minutes, see timings below
-python manage.py demo_benchmark                                # time 16 pages for 4 kinds of user
+python manage.py demo_benchmark                                # time 15 pages for 4 kinds of user
 python manage.py demo_status                                   # what exists, last runs
 python manage.py demo_purge --yes                              # remove everything demo
 ```
@@ -70,7 +70,7 @@ Afterwards set `DB_NAME` back to `opera` and `DEMOS_ALLOWED=False` (or remove it
 | `--unmapped 0.05` | 5% | Extra share of source codes left unmapped, so the mapping audit and auto-mapping have work |
 | `--batch N` | 25 | Properties per insert batch (memory vs. speed) |
 | `--seed N` | 7 | Random seed: the same seed gives the same data |
-| `--no-metrics`, `--no-feed` | | Skip the KPI rows or the Dashboard feed rows |
+| `--no-feed` | | Skip the Dashboard feed rows |
 
 What it creates, in order (each step is timed):
 
@@ -93,7 +93,7 @@ It signs in as these users, through the Django test client:
 - a demo Manager, who sees a cluster or portfolio;
 - a demo Viewer, who sees a few properties.
 
-Each user's scope is set to *All properties*. Then it opens 16 pages: the Dashboard (default period and this year), property profiles, portfolios, mappings overview, mapping audit, segmentation, unmapped rate and company codes, reports, budget, users, data management, the executive analytics page and two API calls. For each page and user it records:
+Each user's scope is set to *All properties*. Then it opens 15 pages: the Dashboard (default period and this year), property profiles, portfolios, mappings overview, mapping audit, segmentation, unmapped rate and company codes, reports, budget, users, data management and two API calls. For each page and user it records:
 
 - **cold**: the first load, with empty caches;
 - **warm**: the median of `--repeat` further loads;
@@ -109,7 +109,7 @@ A warm time that grows with the number of properties, or a query count that does
 `demo_purge --yes` deletes the demo users, then the demo properties in batches of `--batch` (default 50), then the demo organizations.
 
 - **Links.** It follows every foreign key: cascades, `SET NULL` links and many-to-many link tables.
-- **Feed tables.** It also empties the demo feed tables and the KPI rows of demo resorts.
+- **Feed tables.** It also empties the demo feed tables.
 - **Transactions.** Each batch is its own transaction, so a stopped purge can simply be run again.
 - **Without `--yes`.** It only shows what it would delete.
 
@@ -122,7 +122,7 @@ The test ran on the development machine against a copy of the live data, rolled 
 | Step | Time | Volume |
 |---|---|---|
 | Mappings | 18.3 s | 221,260 rows (about 12,000 rows/s with `COPY`; `bulk_create` took 34 s) |
-| Daily figures | 21.9 s | 28,480 KPI rows and 28,480 Dashboard feed rows |
+| Daily figures | 21.9 s | 28,480 Dashboard feed rows (measured when KPI rows were written too) |
 | Everything else | under 2 s | |
 
 Profiling shows the mapping step spends about 60% of its time waiting on PostgreSQL, so a faster server speeds it up directly.

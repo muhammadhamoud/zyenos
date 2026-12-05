@@ -37,7 +37,6 @@ PAGES = [
     ('Budget', '/planning/budget/'),
     ('Users', '/users/'),
     ('Data management', '/dataops/'),
-    ('Analytics: executive', '/analytics/executive/'),
     ('API: properties', '/api/v1/properties/'),
     ('API: search', '/api/v1/search/?q=hotel'),
 ]

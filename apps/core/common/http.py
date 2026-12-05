@@ -6,7 +6,7 @@ from django.shortcuts import resolve_url
 from django.utils.http import url_has_allowed_host_and_scheme
 
 
-def safe_next_url(request, fallback: str = 'dashboard:home', *, candidates: tuple[str, ...] = ('next',), use_referer: bool = True) -> str:
+def safe_next_url(request, fallback: str = 'analytics:metrics', *, candidates: tuple[str, ...] = ('next',), use_referer: bool = True) -> str:
     """
     Return the first redirect target from POST/GET `next` (or the Referer header) that points
     at this site, otherwise `fallback` (a URL name or path). Prevents open redirects.

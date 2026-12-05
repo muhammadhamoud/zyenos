@@ -7,7 +7,7 @@ from .viewsets import (
     AnnouncementViewSet, DashboardSummaryAPIView, ExpectedFileDefinitionViewSet,
     FileRecordViewSet, LoginAPIView, LogoutAPIView, MeAPIView, MetricsDataViewSet,
     NotificationViewSet, OrganizationViewSet, PowerBIReportViewSet,
-    ProfileViewSet, PropertyDailyMetricViewSet, PropertyViewSet, ReportGroupViewSet,
+    ProfileViewSet, PropertyViewSet, ReportGroupViewSet,
     SearchAPIView, SettingsAPIView, SourceSystemViewSet, UserPropertyAccessViewSet,
     UserViewSet,
 )
@@ -25,7 +25,6 @@ router.register('reports', PowerBIReportViewSet, basename='reports')
 router.register('source-systems', SourceSystemViewSet, basename='source-systems')
 router.register('expected-files', ExpectedFileDefinitionViewSet, basename='expected-files')
 router.register('files', FileRecordViewSet, basename='files')
-router.register('property-daily-metrics', PropertyDailyMetricViewSet, basename='property-daily-metrics')
 router.register('metrics-data', MetricsDataViewSet, basename='metrics-data')
 
 urlpatterns = [

@@ -81,7 +81,7 @@
                 </svg>
             </button>
             {# Phone/tablet: the sidebar (and its logo) is a drawer, so the bar carries the logo. #}
-            <a href="{% url 'dashboard:home' %}" class="app-bar-mobile-only inline-flex shrink-0 items-center" aria-label="{{ APP_NAME }}">
+            <a href="{% url 'analytics:metrics' %}" class="app-bar-mobile-only inline-flex shrink-0 items-center" aria-label="{{ APP_NAME }}">
                 {% include 'partials/site_logo.html' with img_class='h-9 w-9' %}
             </a>
 

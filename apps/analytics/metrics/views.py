@@ -2,11 +2,16 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.http import urlencode
 
-from apps.analytics.kpi.views import AnalyticsBaseView
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.views.generic import TemplateView
+
 from apps.analytics.metrics import home_sections
 from apps.analytics.metrics.services import dashboard_feed
 from apps.analytics.metrics.services.periods import resolve_period_range
-from apps.core.common.access import can_view_dataops, can_view_mappings, get_accessible_properties, user_is_site_owner
+from apps.core.common.access import (
+    can_view_dashboard, can_view_dataops, can_view_mappings, deny_access, get_accessible_properties, user_is_site_owner,
+)
+from apps.core.common.mixins import BreadcrumbMixin
 from apps.properties.core.scope import get_scope
 
 PERIOD_LABELS = {
@@ -15,7 +20,7 @@ PERIOD_LABELS = {
 }
 
 
-class MetricsView(AnalyticsBaseView):
+class MetricsView(LoginRequiredMixin, BreadcrumbMixin, TemplateView):
     """The Dashboard: room revenue / RevPAR, business volume and room rate for the working scope,
     then Apps, then Mappings & settings and Data management."""
 
@@ -25,14 +30,16 @@ class MetricsView(AnalyticsBaseView):
     period_options = ["MTD", "TM", "LM", "YTD", "YTG", "FY", "LY", "12M"]
     default_period = "MTD"
 
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and not can_view_dashboard(request.user):
+            return deny_access(request, 'You do not have access to analytics.')
+        return super().dispatch(request, *args, **kwargs)
+
     def get_breadcrumbs(self):
         return []  # the home page: no breadcrumb
 
-    def get_filter_form(self):  # the base view's filter form is not used here
-        return None
-
     def get_context_data(self, **kwargs):
-        context = super(AnalyticsBaseView, self).get_context_data(**kwargs)
+        context = super().get_context_data(**kwargs)
         user = self.request.user
         properties, scope_label = self.get_properties()
         period, start, end, is_custom = self.get_period()

@@ -69,54 +69,6 @@ SIDEBAR_MENU = [
     #     ],
     # },
     {
-        "title": "Analytics",
-        "items": [
-            {
-                "label": "Overview",
-                "icon": "fas fa-chart-line",
-                "url_name": "dashboard:home",
-                "active_names": [("dashboard", "home")],
-                "icon_classes": "bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400",
-            },
-            {
-                "label": "Executive Overview",
-                "icon": "fas fa-chart-bar",
-                "url_name": "analytics:executive",
-                "active_names": [("analytics", "executive")],
-                "icon_classes": "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400",
-            },
-            {
-                "label": "Daily Occupancy",
-                "icon": "fas fa-bed",
-                "url_name": "analytics:occupancy",
-                "active_names": [("analytics", "occupancy")],
-                "icon_classes": "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-400",
-            },
-            {
-                "label": "Total Revenue",
-                "icon": "fas fa-coins",
-                "url_name": "analytics:revenue",
-                "active_names": [("analytics", "revenue")],
-                "icon_classes": "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400",
-            },
-            {
-                "label": "Performance",
-                "icon": "fas fa-building",
-                "url_name": "analytics:properties",
-                "active_names": [("analytics", "properties")],
-                "icon_classes": "bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400",
-            },
-            {
-                "label": "Goals & Scorecard",
-                "icon": "fas fa-bullseye",
-                "url_name": "analytics:goals",
-                "active_names": [("analytics", "goals")],
-                "icon_classes": "bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400",
-            },
-        ],
-        "card": True,
-    },
-    {
         "title": "Budget & Forecast",
         "items": [
             {
