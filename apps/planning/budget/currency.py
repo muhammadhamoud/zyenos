@@ -18,6 +18,7 @@ import re
 
 from django.core.cache import cache
 from django.db import DatabaseError, connection, transaction
+from apps.core.common.dbvendor import opera_data_available
 
 CODE = re.compile(r'^[A-Z]{3}$')
 
@@ -35,6 +36,8 @@ def base_currency(prop) -> str:
 def opera_codes(resort: str) -> set | None:
     """The property's currencies in Opera (config.foreign_currency), or None when that list cannot be read."""
     if not resort:
+        return None
+    if not opera_data_available():
         return None
     key = f'budget:currencies:v1:{resort.upper()}'
     found = cache.get(key)

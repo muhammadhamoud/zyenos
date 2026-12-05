@@ -16,6 +16,7 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
 from django.db import connection
 
+from apps.core.common.dbvendor import is_postgres, opera_data_available
 from apps.properties.core.models import PropertyAttribute
 
 PROFILE_VIEW = 'property_profile'
@@ -127,12 +128,31 @@ def property_profiles(property_ids) -> dict[int, dict]:
     """{property_id: {'attributes': {key: value}, 'opera': {...property_def...} or None}}."""
     if not property_ids:
         return {}
+    if not is_postgres():
+        return _profiles_orm(property_ids)
     with connection.cursor() as cur:
         cur.execute(
             f'select property_id, attributes, opera_property_def from {PROFILE_VIEW} where property_id = any(%s)',
             [list(property_ids)],
         )
         return {pid: {'attributes': _json(attrs) or {}, 'opera': _json(opera)} for pid, attrs, opera in cur.fetchall()}
+
+
+def _profiles_orm(property_ids) -> dict[int, dict]:
+    """The property_profile view built with the ORM, for databases without it (MySQL): the portal values of
+    the organization's active attributes, plus the cluster. No Opera fallback (no Opera data there)."""
+    from apps.properties.core.models import Property, PropertyAttributeValue
+    props = {p.pk: p for p in Property.objects.filter(pk__in=list(property_ids)).select_related('cluster')}
+    out = {pid: {'attributes': {}, 'opera': None} for pid in props}
+    values = (PropertyAttributeValue.objects.filter(property_id__in=list(props), attribute__is_active=True)
+              .values_list('property_id', 'attribute__key', 'value', 'attribute__organization_id'))
+    for pid, key, value, org_id in values:
+        if value not in (None, '') and org_id == props[pid].organization_id:
+            out[pid]['attributes'][key] = value
+    for pid, prop in props.items():
+        if prop.cluster_id:
+            out[pid]['attributes']['cluster'] = prop.cluster.name
+    return out
 
 
 def _json(value):
@@ -145,6 +165,10 @@ def filter_property_ids(property_ids, filters: dict[str, str]) -> list[int]:
     property_ids = list(property_ids)
     if not filters or not property_ids:
         return property_ids
+    if not is_postgres():
+        wanted = {k: str(v).lower() for k, v in filters.items()}
+        return [pid for pid, profile in _profiles_orm(property_ids).items()
+                if all(str(profile['attributes'].get(k, '')).lower() == v for k, v in wanted.items())]
     where, params = ['property_id = any(%s)'], [property_ids]
     for key, value in filters.items():
         where.append('lower(attributes ->> %s) = lower(%s)')
@@ -177,6 +201,8 @@ def filter_options(attributes, property_ids) -> dict[str, list[str]]:
 def _opera_rows(where: str = '', params=()) -> list[dict]:
     from django.conf import settings
     schema = settings.OPERA_CONFIG_SCHEMA
+    if not opera_data_available():
+        return []
     with connection.cursor() as cur:
         cur.execute('select to_regclass(%s) is not null', [f'{schema}.property_def'])
         if not cur.fetchone()[0]:

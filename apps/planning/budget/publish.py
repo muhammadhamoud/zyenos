@@ -19,6 +19,7 @@ import logging
 
 from django.conf import settings
 from django.db import DatabaseError, connection, transaction
+from apps.core.common.dbvendor import opera_data_available
 
 from apps.planning.budget.models import BudgetLine, BudgetVersion
 
@@ -38,6 +39,8 @@ COLUMNS = ('in_force', 'scope', 'capacity', 'currency')     # added after the fi
 
 def state(kind: str = BudgetVersion.Kind.BUDGET) -> str:
     """'ok', 'outdated' (table from an older script: run it again) or 'missing'."""
+    if not opera_data_available():
+        return 'missing'
     try:
         with transaction.atomic(), connection.cursor() as cur:
             cur.execute("""SELECT c.relkind = 'r' AND has_table_privilege(c.oid, 'INSERT') AND has_table_privilege(c.oid, 'DELETE'),

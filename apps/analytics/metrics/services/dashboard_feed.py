@@ -20,6 +20,7 @@ from itertools import accumulate
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
+from apps.core.common.dbvendor import opera_data_available
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +34,8 @@ def schema() -> str:
 
 
 def _rows(sql, params=()):
+    if not opera_data_available():
+        return []
     with connection.cursor() as cur:
         cur.execute(sql, params)
         cols = [c.name for c in cur.description]
@@ -45,6 +48,8 @@ _READY = False
 def source_ready() -> bool:
     """True once scripts/dashboard_views.sql has been run (and portal_app may read it)."""
     global _READY
+    if not opera_data_available():
+        return False
     if not _READY:
         try:
             _READY = _rows(

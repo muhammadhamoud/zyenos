@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from django.db import connection
 from django.db.models import Sum
+from apps.core.common.dbvendor import opera_data_available
 
 from apps.analytics.metrics.models import MetricsData
 
@@ -49,6 +50,8 @@ _SOURCE_AVAILABLE: bool | None = None
 def metrics_source_available() -> bool:
     """True once the reporting view exists. Until then the Metrics page shows an empty state."""
     global _SOURCE_AVAILABLE
+    if not opera_data_available():
+        return False
     if not _SOURCE_AVAILABLE:  # re-check until found; cheap catalog lookup
         with connection.cursor() as cursor:
             cursor.execute('SELECT to_regclass(%s) IS NOT NULL', [MetricsData._meta.db_table.replace('"."', '.')])

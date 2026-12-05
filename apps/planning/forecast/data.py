@@ -24,6 +24,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 from django.db import connection
+from apps.core.common.dbvendor import opera_data_available
 
 NEVER, NOT_HELD = -10 ** 6, 10 ** 6
 UNMAPPED = '_UNMAPPED'
@@ -50,9 +51,11 @@ SELECT d.resort, d.stay_date, coalesce(nullif(trim(d.market_code), ''), '?') AS 
 
 
 def load_bookings(resorts: list[str]) -> pd.DataFrame:
-    with connection.cursor() as cur:
-        cur.execute(_SQL, [NEVER, NOT_HELD, [r.upper() for r in resorts]])
-        rows = cur.fetchall()
+    rows = []
+    if opera_data_available():
+        with connection.cursor() as cur:
+            cur.execute(_SQL, [NEVER, NOT_HELD, [r.upper() for r in resorts]])
+            rows = cur.fetchall()
     df = pd.DataFrame(rows, columns=['resort', 'stay_date', 'mc', 'b', 'c', 'n', 'rev', 'an', 'arev'])
     if df.empty:
         return df
@@ -64,6 +67,8 @@ def load_bookings(resorts: list[str]) -> pd.DataFrame:
 
 def loaded_resorts() -> set[str]:
     """Resorts with reservations loaded (in capitals)."""
+    if not opera_data_available():
+        return set()
     with connection.cursor() as cur:
         cur.execute('SELECT DISTINCT upper(resort) FROM reservation.reservations WHERE resort IS NOT NULL')
         return {r for (r,) in cur.fetchall()}
@@ -72,6 +77,8 @@ def loaded_resorts() -> set[str]:
 def data_dates(resorts: list[str]) -> dict[str, date]:
     """{RESORT: last business date loaded} (dashboard.property_status.data_as_of), else the latest booking."""
     out = {}
+    if not opera_data_available():
+        return out
     with connection.cursor() as cur:
         try:
             cur.execute('SELECT resort, data_as_of FROM dashboard.property_status WHERE resort = ANY(%s)', [resorts])
@@ -87,6 +94,8 @@ def data_dates(resorts: list[str]) -> dict[str, date]:
 
 def capacity(resorts: list[str]) -> tuple[pd.DataFrame, dict[str, float]]:
     """Rooms available per resort and stay date (dashboard.property_daily); latest rooms for dates without."""
+    if not opera_data_available():
+        return pd.DataFrame({'resort': [], 'stay_date': pd.to_datetime([]), 'capacity': []}), {}
     with connection.cursor() as cur:
         try:
             cur.execute('SELECT resort, stay_date, capacity FROM dashboard.property_daily WHERE resort = ANY(%s)', [resorts])
@@ -154,12 +163,14 @@ def add_segments(df: pd.DataFrame, seg_map) -> pd.DataFrame:
 def actuals(resort: str, start: date, end: date, seg_map=None) -> pd.DataFrame:
     """Actual nights and room revenue per day and standard segment code (or market code, without seg_map)
     for stays start..end."""
+    rows = []
     with connection.cursor() as cur:
-        cur.execute("""SELECT stay_date, coalesce(nullif(trim(market_code), ''), '?'), sum(greatest(coalesce(room_nights, 0), 0))::float8,
+        if opera_data_available():
+            cur.execute("""SELECT stay_date, coalesce(nullif(trim(market_code), ''), '?'), sum(greatest(coalesce(room_nights, 0), 0))::float8,
                               sum(CASE WHEN room_nights > 0 THEN coalesce(room_revenue, 0) ELSE 0 END)::float8
                          FROM reservation.reservation_daily WHERE resort = %s AND stay_date BETWEEN %s AND %s GROUP BY 1, 2""",
                     [resort.upper(), start, end])
-        rows = cur.fetchall()
+            rows = cur.fetchall()
     m = (seg_map or {}).get(resort.upper(), {})
     key = (lambda mc: m.get(mc.upper(), (None, UNMAPPED))[1]) if seg_map is not None else (lambda mc: mc.upper())
     df = pd.DataFrame([(d, key(mc), n, r) for d, mc, n, r in rows],

@@ -8,6 +8,7 @@ from zoneinfo import available_timezones
 
 from django.core.cache import cache
 from django.db import DatabaseError, connection, transaction
+from apps.core.common.dbvendor import opera_data_available
 
 DEFAULT_COUNTRY = 'AE'
 DEFAULT_CURRENCY = 'AED'
@@ -40,6 +41,8 @@ _CURRENCY_SQL = """
 
 def _query(key, sql, fallback):
     rows = cache.get(key)
+    if rows is None and not opera_data_available():
+        rows = list(fallback)
     if rows is None:
         try:
             # savepoint: a missing config table must not break the surrounding transaction

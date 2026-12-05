@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
+from apps.core.common.dbvendor import opera_data_available
 
 from apps.dataops.files.models import FileUpload, ReloadRequest
 
@@ -84,6 +85,8 @@ class Day:
 
 # ---------------------------------------------------------------- sources
 def _rows(sql, params):
+    if not opera_data_available():
+        return []
     with connection.cursor() as cur:
         cur.execute(sql, params)
         cols = [c.name for c in cur.description]
@@ -92,6 +95,8 @@ def _rows(sql, params):
 
 def etl_readable() -> bool:
     """True when the portal login may read etl.load_log (see scripts/grant_etl_read.sql)."""
+    if not opera_data_available():
+        return False
     try:
         with transaction.atomic(), connection.cursor() as cur:
             cur.execute("select to_regnamespace('etl') is not null and has_schema_privilege('etl', 'USAGE')")

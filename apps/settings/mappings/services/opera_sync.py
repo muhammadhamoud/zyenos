@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 from django.db import connection, transaction
 from django.utils import timezone
+from apps.core.common.dbvendor import opera_data_available
 
 from apps.settings.mappings.models import OriginDetail, SegmentDetail
 from apps.settings.mappings.services.registry import DOMAINS, DOMAINS_BY_KEY, OperaSource
@@ -68,6 +69,8 @@ def read_opera_codes(source: OperaSource, resort: str) -> dict[str, dict]:
     if source.where:
         where.append(f'({source.where})')
     query = f'select {", ".join(select)} from {source.table} where {" and ".join(where)} group by 1'
+    if not opera_data_available():
+        return {}
     with connection.cursor() as cur:
         cur.execute(query, [resort])
         columns = [c.name for c in cur.description]
@@ -75,6 +78,8 @@ def read_opera_codes(source: OperaSource, resort: str) -> dict[str, dict]:
 
 
 def opera_source_available(source: OperaSource) -> bool:
+    if not opera_data_available():
+        return False
     with connection.cursor() as cur:
         cur.execute('select to_regclass(%s) is not null', [source.table])
         return cur.fetchone()[0]
@@ -192,6 +197,8 @@ def latest_loads() -> dict[str, object]:
     """{RESORT: when the ROI loader last loaded it successfully}, from dashboard.property_status."""
     from django.conf import settings
     view = f'{settings.OPERA_DASHBOARD_SCHEMA}.property_status'
+    if not opera_data_available():
+        return {}
     with connection.cursor() as cur:
         cur.execute('select to_regclass(%s) is not null', [view])
         if not cur.fetchone()[0]:
