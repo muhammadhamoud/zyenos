@@ -38,7 +38,7 @@ clicks outside or presses Esc. Each choice is a submit button of the switch form
                 x-transition:leave-start="opacity-100"
                 x-transition:leave-end="opacity-0"
                 x-cloak
-                class="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                class="app-bar-popover absolute right-0 z-50 mt-2 w-80 rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900"
             >
                 <form method="post" action="{% url 'properties:switch' %}">
                     {% csrf_token %}

@@ -1299,8 +1299,11 @@ ul.xl-result-list { list-style: disc; }
 .app-bar-gap { display: flex; align-items: center; gap: .25rem; }
 @media (min-width: 640px) { .app-bar-gap { gap: .5rem; } }
 /* Pop-up menus of the bar: on a phone they span the screen under the bar instead of hanging off its edge. */
-.app-bar-menu { max-height: calc(100vh - 6rem); overflow-y: auto; color: #0f172a; }
-.dark .app-bar-menu { color: #e2e8f0; }
+.app-bar-menu { max-height: calc(100vh - 6rem); overflow-y: auto; }
+/* The bar's white text must not reach its pop-ups or their search boxes (typed text was white on white). */
+.app-bar-menu, .app-bar-popover, .app-bar input, .app-bar select, .app-bar textarea { color: #0f172a; }
+.dark .app-bar-menu, .dark .app-bar-popover, .dark .app-bar input, .dark .app-bar select, .dark .app-bar textarea { color: #e2e8f0; }
+.app-bar input::placeholder { color: #94a3b8; }
 @media (max-width: 639px) {
     .app-bar-menu { position: fixed !important; left: .5rem !important; right: .5rem !important; top: 4.5rem !important;
         width: auto !important; max-width: none !important; margin-top: 0 !important; }
