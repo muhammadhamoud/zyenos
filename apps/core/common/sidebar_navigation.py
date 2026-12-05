@@ -107,13 +107,6 @@ SIDEBAR_MENU = [
                 "active_names": [("dataops", "requests")],
                 "icon_classes": "bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400",
             },
-            {
-                "label": "Background jobs",
-                "icon": "fas fa-tasks",
-                "url_name": "jobs:list",
-                "active_names": [("jobs", "list")],
-                "icon_classes": "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-            },
         ],
         "card": True,
     },
