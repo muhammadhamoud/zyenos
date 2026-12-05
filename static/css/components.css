@@ -1266,7 +1266,7 @@ ul.xl-result-list { list-style: disc; }
    icon buttons: no border, white icons, a soft light highlight on hover and while a menu is open. Plain CSS
    loaded into the components layer: rules that must beat Tailwind utilities or Font Awesome use !important. */
 /* The theme colours themselves are in static/css/theme.css. */
-:root { --app-bar-bg: var(--theme-primary); --app-bar-bg-dark: var(--theme-primary-dark); --app-bar-fg: #ffffff; }
+:root { --app-bar-bg: var(--navbar-to); --app-bar-bg-dark: var(--navbar-to-dark); --app-bar-fg: #ffffff; }  /* rings round badges: the bar colour behind them (right) */
 /* The logo mark (partials/logo_mark.html) in the theme colour on light backgrounds; white in dark mode and
    on the coloured bar. */
 .souq-logo { --souq-logo-color: var(--theme-primary); }
@@ -1275,9 +1275,9 @@ ul.xl-result-list { list-style: disc; }
 .sidebar-link-active { background: linear-gradient(90deg, var(--theme-primary) 0%, var(--theme-primary) 35%, var(--theme-primary-light) 100%);
     color: #fff; box-shadow: 0 8px 20px -10px var(--theme-primary); }
 .dark .sidebar-link-active { background: linear-gradient(90deg, var(--theme-primary) 0%, var(--theme-primary-light) 100%); }
-.app-bar { background: var(--app-bar-bg); color: var(--app-bar-fg); border-bottom: 1px solid rgba(0, 0, 0, .12);
+.app-bar { background: linear-gradient(90deg, var(--navbar-from) 0%, var(--navbar-via) 50%, var(--navbar-to) 100%); color: var(--app-bar-fg); border-bottom: 1px solid rgba(0, 0, 0, .12);
     box-shadow: 0 2px 6px -2px rgba(0, 0, 0, .25); }
-.dark .app-bar { background: var(--app-bar-bg-dark); border-bottom-color: rgba(255, 255, 255, .06); }
+.dark .app-bar { background: linear-gradient(90deg, var(--navbar-from-dark) 0%, var(--navbar-to-dark) 100%); border-bottom-color: rgba(255, 255, 255, .06); }
 /* Page title and subtitle on the bar (they carry slate text utilities). */
 .app-bar .app-bar-title h2 { color: #fff !important; }
 .app-bar .app-bar-title p { color: rgba(255, 255, 255, .72) !important; }
@@ -1338,3 +1338,11 @@ ul.xl-result-list { list-style: disc; }
     transform: translateY(-50%) rotate(45deg); border-radius: 1px; }
 .sidebar-tip.is-shown { opacity: 1; transform: translate(0, -50%); }
 .dark .sidebar-tip { background: #e2e8f0; color: #0f172a; }
+
+/* Sidebar logo area (partials/sidebar.html): the navbar's left colour, so the top bar runs across the full width. */
+.sidebar-brand { background: var(--navbar-from); color: #ffffff; }
+.dark .sidebar-brand { background: var(--navbar-from-dark); }
+.sidebar-brand h1 { color: #ffffff !important; }
+.sidebar-brand p { color: rgba(255, 255, 255, 0.72) !important; }
+.sidebar-brand > button { color: rgba(255, 255, 255, 0.8) !important; }
+.sidebar-brand a[aria-label] { border-color: rgba(255, 255, 255, 0.25) !important; }

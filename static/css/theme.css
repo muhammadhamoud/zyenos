@@ -4,11 +4,18 @@
    Every colour below is used through these names in static/css/components.css.
    ===================================================================================================== */
 :root {
-  /* 1. Main theme colour: the top navbar, the logo (on light backgrounds), the selected sidebar item. */
+  /* 1. Main theme colour: the logo (on light backgrounds) and the selected sidebar item. */
   /* Palette "Electric Indigo" (2026-12-06). Earlier: #01579B light blue, #006064 teal. */
-  --theme-primary:        #4338CA;   /* navbar (light mode), logo, selected item */
-  --theme-primary-dark:   #1E1B4B;   /* navbar in dark mode */
+  --theme-primary:        #4338CA;   /* logo, selected item */
+  --theme-primary-dark:   #1E1B4B;   /* deeper shade (dark mode) */
   --theme-primary-light:  #7C3AED;   /* end of the selected sidebar item's gradient (violet) */
+
+  /* 1b. Top navbar: a gradient, darker on the left, lighter on the right (built on #2A5360). */
+  --navbar-from:          #1E3E48;   /* light mode, left */
+  --navbar-via:           #2A5360;   /* light mode, middle */
+  --navbar-to:            #3F7A8C;   /* light mode, right (white text still 4.8:1) */
+  --navbar-from-dark:     #0F2229;   /* dark mode, left */
+  --navbar-to-dark:       #244A56;   /* dark mode, right */
 
   /* 2. Main buttons (Save, Apply, Download, Sign in: class "btn btn-primary"). */
   --button-bg:            #4338CA;   /* light mode (= theme indigo; earlier #1e354a ink) */
