@@ -24,7 +24,7 @@ This guide puts the portal on GitHub and then runs it on another server (for exa
 
 | Piece | In this Git repo? | How it gets to the server |
 |---|---|---|
-| Portal (`dajngo/bi`, Django) | Yes, `github.com/muhammadhamoud/bi` | `git clone` (section 4) |
+| Portal (`dajngo/bi`, Django) | Yes, `github.com/muhammadhamoud/zyenos` | `git clone` (section 4) |
 | Compiled CSS `static/css/tailwind.css` | No (git-ignored) | Built on the server with `npm run build:css`, or copied |
 | `.env` with passwords | No, and it must never be committed | Written by hand on the server (section 6) |
 | `media/` (uploaded logos, upload files, Excel exports) | No | Copied from the old server if you want to keep them |
@@ -86,7 +86,7 @@ Which server process runs Django depends on the operating system:
 Choose a folder, for example `D:\apps\roi_project\dajngo\bi` (Windows) or `/srv/roi_project/dajngo/bi` (Linux). Keep the `roi_project\dajngo\bi` layout if the loader runs on the same server, because `run_load.bat` and the data-ops pages expect the portal two levels below the loader.
 
 ```powershell
-git clone https://github.com/muhammadhamoud/bi.git D:\apps\roi_project\dajngo\bi
+git clone https://github.com/muhammadhamoud/zyenos.git D:\apps\roi_project\dajngo\bi
 cd D:\apps\roi_project\dajngo\bi
 python -m venv .venv
 .venv\Scripts\activate                    # Linux: source .venv/bin/activate
