@@ -27,7 +27,7 @@ def env_list(name: str, default: str = '') -> list[str]:
     return [item.strip() for item in os.getenv(name, default).split(',') if item.strip()]
 
 
-APP_NAME = 'Zyenos'
+APP_NAME = 'Zyenth'
 APP_SLOGAN = "Built for What's Next."
 APP_LOGO = 'img/logo.svg'
 # Defaults only: Django admin > Site information overrides them (apps/core/siteinfo).
