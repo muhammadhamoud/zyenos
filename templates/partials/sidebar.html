@@ -1,3 +1,4 @@
+{% load static %}
 <style>
     @media (min-width: 1024px) {
         html.sidebar-collapsed #sidebar .sidebar-label,
@@ -65,6 +66,7 @@
           :class="sidebarExpanded ? 'right-5' : 'right-1'"
           type="button"
           aria-label="Toggle sidebar"
+          data-tip="Expand sidebar"
       >
           <svg
               class="h-5 w-5 transition-transform duration-300"
@@ -145,3 +147,6 @@
         </div>
     </div>
 </aside>
+
+{# Collapsed sidebar: each icon's name in a label beside it on hover or focus (static/js/sidebar_tips.js). #}
+<script defer src="{% static 'js/sidebar_tips.js' %}"></script>
