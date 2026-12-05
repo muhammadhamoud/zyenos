@@ -42,19 +42,19 @@
 
     {# ---- KPIs ---------------------------------------------------------- #}
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+        <div class="card p-4">
             <p class="text-sm text-slate-500">Mapped codes</p>
             <p class="mt-2 text-2xl font-semibold">{{ total_mapped|compact_number }}</p>
         </div>
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+        <div class="card p-4">
             <p class="text-sm text-slate-500">Unmapped codes</p>
             <p class="mt-2 text-2xl font-semibold {% if total_unmapped %}text-amber-600 dark:text-amber-400{% endif %}">{{ total_unmapped|compact_number }}</p>
         </div>
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+        <div class="card p-4">
             <p class="text-sm text-slate-500">New from PMS, needs review</p>
             <p class="mt-2 text-2xl font-semibold">{{ total_review|compact_number }}</p>
         </div>
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+        <div class="card p-4">
             <p class="text-sm text-slate-500">Inactive</p>
             <p class="mt-2 text-2xl font-semibold">{{ total_inactive|compact_number }}</p>
         </div>
@@ -64,8 +64,8 @@
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {% for domain in domains %}
             {% url domain.list_url_name domain=domain.slug as list_url %}
-            <div class="group relative flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-soft ring-1 ring-transparent transition hover:shadow-xl dark:border-slate-800 dark:bg-slate-900 {{ domain.card_border_class }} {{ domain.card_ring_class }}">
-                <div class="absolute inset-x-0 top-0 h-1 {{ domain.top_bar_class }}"></div>
+            <div class="group lift-card relative flex flex-col overflow-hidden">
+                <div class="card-accent {{ domain.top_bar_class }}"></div>
                 <a href="{{ list_url }}" class="flex flex-1 flex-col p-4">
                     <div class="flex items-start gap-3">
                         <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl {{ domain.icon_bg_class }} {{ domain.icon_text_class }}">

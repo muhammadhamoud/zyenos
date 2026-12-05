@@ -8,7 +8,7 @@
         <div class="db-head-text">
             <p class="db-scope"><i class="fas fa-table" aria-hidden="true"></i> {{ version.name }} <span class="db-muted">· {{ version.year }} · {{ prop.name|default:"no property" }}</span>
                 <span class="dm-chip {% if version.status == 'draft' %}tone-idle{% elif version.status == 'approved' %}tone-info{% else %}tone-soft{% endif %}">{{ version.get_status_display }}</span></p>
-            <p class="db-sub guide-line">
+            <div class="db-sub guide-line">{# a div: a <ul> inside a <p> would end the <p> and push the list out of the tooltip #}
                 <span x-text="brief()"></span>{% if not can_edit %} · read only{% endif %}
                 <span class="guide-tip" tabindex="0" aria-label="How this editor works">
                     <i class="fas fa-question-circle" aria-hidden="true"></i>
@@ -26,7 +26,7 @@
                         {% else %}<span>Read only: this version is {{ version.get_status_display|lower }}.</span>{% endif %}
                     </span>
                 </span>
-            </p>
+            </div>
         </div>
         <div class="db-periods">
             {% if properties|length > 1 %}

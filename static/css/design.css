@@ -422,3 +422,113 @@ select.field[multiple] { background-image: none; padding-right: .8rem; }
 /* Property tags (badge-brand): a soft glow in dark mode instead of loud amber. */
 .dark .badge.badge-brand { background-color: color-mix(in srgb, var(--navbar-glow) 16%, transparent); color: var(--navbar-glow);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--navbar-glow) 30%, transparent); }
+
+/* ---------------------------------------------------------------- 12. select menus */
+/* Every native single-choice <select> opens this menu instead of the browser's list (static/js/select_menu.js),
+   styled like the navbar's property switcher. The button keeps the select's own classes (size, place); the
+   base look below is zero-specificity, so those classes win where they say something. */
+.select-menu-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important;
+  pointer-events: none !important; overflow: hidden; clip-path: inset(50%); margin: 0 !important; }
+:where(.select-menu-button) {
+  display: inline-flex; align-items: center; min-height: var(--control-height); padding: .4rem 2.25rem .4rem .8rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); border-radius: var(--radius-control);
+  background-color: var(--surface-strong); color: var(--ink); font-size: .875rem; line-height: 1.25rem; text-align: left;
+  box-shadow: var(--highlight), 0 1px 2px rgba(16, 42, 52, .04);
+}
+.select-menu-button {
+  position: relative; display: inline-flex; align-items: center; text-align: left; cursor: pointer; max-width: 100%;
+  background-image: none !important; padding-right: 2.25rem !important;
+  transition: border-color .15s, box-shadow .15s;
+}
+.select-menu-button.block, .select-menu-button.w-full { display: flex; }
+/* Chevron (turns when open). */
+.select-menu-button::after {
+  content: ""; position: absolute; right: .75rem; top: 50%; width: 1rem; height: 1rem; margin-top: -.5rem; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%237F9399' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E") center / 1rem no-repeat;
+  transition: transform .2s var(--ease);
+}
+.select-menu-button.is-open::after { transform: rotate(180deg); }
+.select-menu-text { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.select-menu-button.is-placeholder .select-menu-text { color: var(--ink-3); }
+.select-menu-button:hover { border-color: color-mix(in srgb, var(--accent-400) 60%, transparent); }
+.select-menu-button:focus-visible, .select-menu-button.is-open { outline: none; border-color: var(--accent-400); box-shadow: var(--ring); }
+.select-menu-button:disabled { cursor: not-allowed; opacity: .6; }
+.select-menu-button.is-invalid { border-color: #f43f5e; }
+.dark :where(.select-menu-button) { background-color: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .12); }
+.dark .select-menu-button:hover { border-color: color-mix(in srgb, var(--navbar-glow) 40%, transparent); }
+.dark .select-menu-button.is-open, .dark .select-menu-button:focus-visible { border-color: color-mix(in srgb, var(--navbar-glow) 70%, transparent); }
+
+/* The menu: a frosted panel fixed to the window (never clipped by a card or table). */
+.select-menu-panel {
+  position: fixed; z-index: 1000; display: flex; flex-direction: column; max-height: min(22rem, 70vh);
+  border: 1px solid var(--surface-border); border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--surface-strong) 92%, transparent);
+  backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: var(--highlight), 0 18px 40px -16px rgba(16, 42, 52, .35), 0 2px 6px rgba(16, 42, 52, .08);
+  outline: none; animation: select-menu-in .14s var(--ease);
+}
+.select-menu-panel.is-above { animation-name: select-menu-in-up; }
+@keyframes select-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes select-menu-in-up { from { opacity: 0; transform: translateY(4px) scale(.98); } to { opacity: 1; transform: none; } }
+.dark .select-menu-panel { background: color-mix(in srgb, var(--surface-strong) 94%, transparent); border-color: rgba(255, 255, 255, .1);
+  box-shadow: var(--highlight), 0 22px 48px -18px rgba(0, 0, 0, .9); }
+.select-menu-search { position: relative; padding: .5rem .5rem .35rem; }
+.select-menu-search i { position: absolute; left: 1.15rem; top: 50%; margin-top: .075rem; transform: translateY(-50%); font-size: .75rem; color: var(--ink-3); }
+.select-menu-search input {
+  width: 100%; min-height: 2rem; padding: .35rem .7rem .35rem 2rem; border-radius: .55rem;
+  border: 1px solid var(--surface-border); background: var(--track); color: var(--ink); font-size: .8125rem; outline: none;
+}
+.select-menu-search input:focus { border-color: var(--accent-400); box-shadow: var(--ring); background: var(--surface-strong); }
+.dark .select-menu-search input:focus { background: rgba(255, 255, 255, .06); }
+.select-menu-list { list-style: none; margin: 0; padding: .3rem; overflow-y: auto; }
+.select-menu-option {
+  display: flex; align-items: center; gap: .5rem; padding: .45rem .6rem; border-radius: .5rem; cursor: pointer;
+  font-size: .8125rem; color: var(--ink); transition: background-color .1s;
+}
+.select-menu-option > span { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.select-menu-option > em { font-style: normal; font-size: .7rem; color: var(--ink-3); }
+.select-menu-option > i { font-size: .7rem; color: var(--theme-primary); }
+.select-menu-option.is-active { background: color-mix(in srgb, var(--navbar-glow) 14%, transparent); }
+.select-menu-option.is-selected { font-weight: 600; color: var(--theme-primary); }
+.select-menu-option.is-placeholder { color: var(--ink-3); }
+.select-menu-option.is-disabled { opacity: .45; cursor: not-allowed; }
+.dark .select-menu-option.is-active { background: color-mix(in srgb, var(--navbar-glow) 12%, transparent); }
+.dark .select-menu-option.is-selected, .dark .select-menu-option > i { color: var(--navbar-glow); }
+.select-menu-group { padding: .55rem .6rem .25rem; font-size: .65rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.select-menu-empty { padding: .6rem; font-size: .8125rem; color: var(--ink-3); }
+
+/* The searchable pickers (widgets/search_select.html) get the same panel and rows. */
+.picker-select-panel, .dark .picker-select-panel {
+  border: 1px solid var(--surface-border); border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--surface-strong) 94%, transparent);
+  backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: var(--highlight), 0 18px 40px -16px rgba(16, 42, 52, .35);
+}
+.picker-select-option { border-radius: .5rem; color: var(--ink); font-size: .8125rem; }
+.picker-select-option.is-active, .dark .picker-select-option.is-active { background: color-mix(in srgb, var(--navbar-glow) 14%, transparent); }
+.picker-select-option.is-selected { color: var(--theme-primary); }
+.dark .picker-select-option.is-selected { color: var(--navbar-glow); }
+
+/* ---------------------------------------------------------------- 13. cards that open something */
+/* Report groups and reports (powerbi/group_list.html, group_detail.html): the same glass card and the same
+   gentle lift as the Dashboard boxes (they used to grow 2% and jump 4px). */
+.lift-card {
+  display: block; background: var(--surface); border: 1px solid var(--surface-border); border-radius: var(--radius-card);
+  box-shadow: var(--highlight), var(--shadow-card); transition: transform .25s var(--ease), box-shadow .25s, border-color .25s;
+}
+.lift-card:hover, .lift-card:focus-visible {
+  transform: translateY(-2px); box-shadow: var(--highlight), var(--shadow-card-hover); outline: none;
+  border-color: color-mix(in srgb, var(--theme-primary-light) 28%, var(--surface-border));
+}
+.dark .lift-card:hover, .dark .lift-card:focus-visible { border-color: color-mix(in srgb, var(--navbar-glow) 30%, transparent);
+  box-shadow: var(--highlight), var(--shadow-card-hover), 0 0 22px -12px var(--navbar-glow); }
+.lift-card:focus-visible { box-shadow: var(--ring); }
+
+/* Colour of a card (mapping domains, report groups, reports): a short line along the top edge in the card's
+   colour, fading out before the round corners, so every card keeps the same clean rounded outline as the
+   Dashboard boxes (it was a full-width 4px bar that squared the top corners off). Brighter under the pointer. */
+.card-accent { position: absolute; top: 0; left: 1.25rem; right: 1.25rem; height: 2px; border-radius: 0 0 2px 2px; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+  opacity: .75; transition: opacity .25s, left .3s var(--ease), right .3s var(--ease); }
+.group:hover > .card-accent, .lift-card:hover > .card-accent { opacity: 1; left: .75rem; right: .75rem; }

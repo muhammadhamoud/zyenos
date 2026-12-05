@@ -29,8 +29,9 @@
 <div class="space-y-4">
     {% mapping_import_result %}
     <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-soft dark:border-slate-800 dark:bg-slate-900">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div class="min-w-0 flex-1">
+        {# Tabs and buttons share the row when they fit; otherwise the buttons wrap under the tabs (the tabs were squeezed onto several lines). #}
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div class="min-w-0">
                 <nav>
                     <div class="flex flex-wrap items-center gap-4 font-semibold">
                         {% if domain.has_group %}

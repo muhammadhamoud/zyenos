@@ -1,4 +1,5 @@
-{% comment %}One Dashboard box: icon + title, metric tabs (switched in the browser, no reload), the value, then
+{% comment %}One Dashboard box (tabs: the object form of :class also takes is-active off the first tab when another is chosen;
+the string form only ever added it): icon + title, metric tabs (switched in the browser, no reload), the value, then
 Budget / Forecast / Same Time LY / Actual LY with a bar each. Styles: .kpi-* in static/css/design.css; the
 bar colour of a row is .kpi-fill-<key> (keys in apps/analytics/metrics/services/dashboard_feed.py COMPARISONS).{% endcomment %}
 <div class="kpi-card" x-data="{ tab: '{{ card.options.0.key }}' }">
@@ -22,7 +23,7 @@ bar colour of a row is .kpi-fill-<key> (keys in apps/analytics/metrics/services/
         <div class="db-seg db-seg-sm" role="tablist" aria-label="{{ card.title }}">
             {% for o in card.options %}
                 <button type="button" role="tab" @click="tab = '{{ o.key }}'" :aria-selected="tab === '{{ o.key }}'"
-                        :class="tab === '{{ o.key }}' && 'is-active'"{% if forloop.first %} class="is-active"{% endif %}>{{ o.label }}</button>
+                        :class="{ 'is-active': tab === '{{ o.key }}' }"{% if forloop.first %} class="is-active"{% endif %}>{{ o.label }}</button>
             {% endfor %}
         </div>
         {% else %}
