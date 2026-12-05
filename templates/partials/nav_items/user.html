@@ -11,18 +11,13 @@
         aria-label="Account menu"
         class="app-bar-user-button"
     >
-        <div class="hidden text-left sm:block">
-            <p class="text-sm font-semibold text-slate-900 dark:text-white">
-                {{ request.user.first_name|default:request.user.name_or_email }}
-            </p>
-            <p class="text-xs text-slate-500 dark:text-slate-400">
-                {% if request.user.primary_role %}
-                    {{ request.user.primary_role }}
-                {% else %}
-                    User
-                {% endif %}
-            </p>
-        </div>
+        {% comment %}The bar shows only a name the user set (display name, else first name); without one, just the
+        avatar. Role, username and e-mail are in the menu.{% endcomment %}
+        {% with short_name=request.user.display_name|default:request.user.first_name %}
+        {% if short_name %}
+        <span class="app-bar-user-name hidden sm:block" title="{{ short_name }}">{{ short_name }}</span>
+        {% endif %}
+        {% endwith %}
 
         {% include 'components/avatar.html' with user=request.user size='h-9 w-9 text-sm' %}
 
@@ -45,8 +40,14 @@
     >
     <a  href="{% url 'profiles:detail' %}">
         <div class="rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-800">
-            <p class="text-sm font-semibold text-slate-900 dark:text-white">
-                {{ request.user.get_full_name|default:request.user.name_or_email }}
+            {% with full_name=request.user.display_name|default:request.user.get_full_name %}
+            {% if full_name %}
+            <p class="mb-1 truncate text-sm font-semibold text-slate-900 dark:text-white" title="{{ full_name }}">{{ full_name }}</p>
+            {% endif %}
+            {% endwith %}
+            <p class="text-xs text-slate-500 dark:text-slate-400" style="display:flex;align-items:center;gap:.4rem;min-width:0">
+                <i class="fas fa-shield-alt" style="width:.9rem;text-align:center;flex-shrink:0"></i>
+                <span class="app-bar-user-role">{{ request.user.primary_role|default:'User' }}</span>
             </p>
             {% if request.user.username %}
             <p class="mt-1 text-xs text-slate-500 dark:text-slate-400" style="display:flex;align-items:center;gap:.4rem;min-width:0" title="{{ request.user.username }}">

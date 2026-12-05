@@ -724,6 +724,7 @@ Its comments list the server memory settings to raise. The defaults are 128 MB `
 | 2026-12-06 | Mapping domain descriptions no longer start with "PMS", like the others: Room Type, Package, Rate Code and Transaction Code (`apps/settings/mappings/services/registry.py`). The sync labels ("PMS room categories" etc.) are unchanged. |
 | 2026-12-06 | **Deploy from Git, no static package.** `static/css/tailwind.css` is now committed (removed from `.gitignore`; rebuilt with Tailwind 4.2.2, 86 KB: the 61 classes it lost are no longer used by any template, Python file or script), so the server runs `git pull`, `migrate`, `collectstatic` and a restart; see *Deployment notes*. |
 | 2026-12-06 | Brand name **Zyenth** (`APP_NAME` in `config/settings/base.py`, was Zyenos). It is the default only: a name saved in Django admin > *Site information* still wins. |
+| 2026-12-06 | **Account button**: shows only a name the user set, the display name or else the first name, on one line (cut with … after 11rem); with neither, just the avatar (no more e-mail address in the bar). The role moved from the button into the menu, under the name with a shield icon, above username and e-mail; the menu's name line shows only when there is a display or full name (`partials/nav_items/user.html`, `.app-bar-user-name` in `components.css`). Checked light and dark, no script errors. Needs `collectstatic`. |
 
 ## Deployment notes
 

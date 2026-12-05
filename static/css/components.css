@@ -1415,3 +1415,8 @@ ul.xl-result-list { list-style: disc; }
 /* The logo in the bar and the sidebar's logo area: white, no tile, a faint glow. */
 .app-bar-glass .souq-logo { --souq-logo-color: #ffffff; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--navbar-glow) 45%, transparent)); }
 .sidebar-brand-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: .75rem; }
+
+/* Account button: the user's own name only (display name, else first name), one line; no role (it is in the menu). */
+.app-bar-user-name { max-width: 11rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    color: #fff; font-size: .875rem; font-weight: 600; line-height: 1.25rem; }
+.app-bar-user-role { font-weight: 600; color: var(--ink-2); }
