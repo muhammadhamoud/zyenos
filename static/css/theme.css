@@ -11,12 +11,12 @@
   --theme-primary-light:  #7C3AED;   /* end of the selected sidebar item's gradient (violet) */
 
   /* 2. Main buttons (Save, Apply, Download, Sign in: class "btn btn-primary"). */
-  --button-bg:            #1e354a;   /* light mode */
-  --button-bg-hover:      #142433;   /* light mode, under the pointer */
+  --button-bg:            #4338CA;   /* light mode (= theme indigo; earlier #1e354a ink) */
+  --button-bg-hover:      #3730A3;   /* light mode, under the pointer */
   --button-text:          #ffffff;
-  --button-bg-dark:       #fbbf24;   /* dark mode (amber) */
-  --button-bg-dark-hover: #f59e0b;   /* dark mode, under the pointer */
-  --button-text-dark:     #020617;
+  --button-bg-dark:       #818CF8;   /* dark mode (light indigo; earlier #fbbf24 amber) */
+  --button-bg-dark-hover: #A5B4FC;   /* dark mode, under the pointer */
+  --button-text-dark:     #0f172a;
 
   /* 3. Links, counters and "brand" badges. */
   --brand-primary:        #4338CA;   /* links and badges, light mode */
