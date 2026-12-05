@@ -21,14 +21,19 @@ from apps.core.common.access import (
 
 
 def _asset_version() -> str:
-    """Changes whenever our own stylesheets change, so browsers never keep a stale copy (dev has no hashed names)."""
+    """Changes whenever any of our own stylesheets or scripts changes (newest file time in static/css and static/js
+    of the project), so browsers never keep a stale copy in dev, which has no hashed names. Production uses the
+    hashed names from collectstatic instead."""
     import os
-    from django.contrib.staticfiles import finders
     stamp = 0
-    for name in ('css/app.css', 'css/components.css', 'css/tailwind.css', 'js/file_inputs.js', 'js/confirm_dialog.js'):
-        path = finders.find(name)
-        if path:
-            stamp = max(stamp, int(os.path.getmtime(path)))
+    for root in settings.STATICFILES_DIRS:
+        for sub in ('css', 'js'):
+            folder = os.path.join(root, sub)
+            if not os.path.isdir(folder):
+                continue
+            for entry in os.scandir(folder):
+                if entry.is_file():
+                    stamp = max(stamp, int(entry.stat().st_mtime))
     return str(stamp)
 
 
