@@ -5,7 +5,7 @@ __pycache__/
 .venv/
 venv/
 node_modules/
-static/css/tailwind.css
+# static/css/tailwind.css is committed: the server runs collectstatic from git and cannot build Tailwind.
 static/img/ChatGPT Image*.png
 static/img/logos/
 templates/partials/logos/

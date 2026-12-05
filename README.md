@@ -722,6 +722,7 @@ Its comments list the server memory settings to raise. The defaults are 128 MB `
 | 2026-12-06 | Corners: cards back to **0.75rem** (`--radius-card` in `design.css`, = Tailwind `rounded-xl`), so `.card` boxes (e.g. Mappings *Working on*) match the plain Tailwind boxes such as the mapping toolbar (cards were 1.25rem). The Dashboard KPI boxes, app tiles and panels follow; segmented controls, KPI/app/panel icons slightly tighter to suit (0.625rem). Checked Mappings, Audit and Dashboard. Needs `collectstatic`. |
 | 2026-12-06 | **Select menus everywhere.** New `static/js/select_menu.js` (loaded by `base.html`): every native single-choice `<select>` opens a frosted menu like the navbar's property switcher (ticked choice, optgroup headings, codes, keyboard: arrows, Enter, Esc, Tab, first letter), with a search box from 9 items; the menu is fixed to the window so tables and cards never cut it off, and opens upwards when there is no room. The real select stays in the page (invisible) and keeps name, value, `required` and events: a choice sets the value and fires `input` and `change`, so form posts, `onchange`, htmx and Alpine `x-model` work as before; selects added later are picked up; `multiple`, `size`, `.picker-select` and `data-native` are left alone. The searchable pickers get the same panel. Styles `.select-menu-*` in `design.css`. Checked Create user (Role, Job title with search), mapping list *Map selected to…* (33 selects), the forecast editor's month select (x-model followed: month 0 → 1), light and dark, no script errors.<br>Also: **all cards one pattern** — mapping stat boxes and domain cards, report groups and reports use the Dashboard card (glass, same corners, 2px lift on hover; `lift-card`), their colour is now a short line on the top edge fading before the corners (`card-accent`, was a full-width bar that squared the corners off; report cards no longer grow 2%). **Dashboard tabs fixed**: after choosing RevPAR or Nights the first tab stayed bold (the `:class` string form only adds a class); now only the chosen tab is bold and raised. **Forecast/Budget editor**: the *How it works* list showed on the page because a `<ul>` inside a `<p>` ends the `<p>` and falls out of the tooltip; the line is a `<div>` now. **Mapping list**: tabs and buttons wrap instead of squeezing the tabs onto four lines. Needs `collectstatic` (new file `select_menu.js`). |
 | 2026-12-06 | Mapping domain descriptions no longer start with "PMS", like the others: Room Type, Package, Rate Code and Transaction Code (`apps/settings/mappings/services/registry.py`). The sync labels ("PMS room categories" etc.) are unchanged. |
+| 2026-12-06 | **Deploy from Git, no static package.** `static/css/tailwind.css` is now committed (removed from `.gitignore`; rebuilt with Tailwind 4.2.2, 86 KB: the 61 classes it lost are no longer used by any template, Python file or script), so the server runs `git pull`, `migrate`, `collectstatic` and a restart; see *Deployment notes*. |
 
 ## Deployment notes
 
@@ -729,11 +730,17 @@ Its comments list the server memory settings to raise. The defaults are 128 MB `
 
 - WhiteNoise serves the static files after `collectstatic`; `/media/` (uploaded logos, uploads, exports) must be served by the front web server, because Django serves it only with `DEBUG=True`.
 - `config/settings/` provides split settings; set `DJANGO_SETTINGS_MODULE=config.settings.prod` on the server (the default is `dev`).
-- `static/css/tailwind.css` is not in Git: build it on the server with `npm run build:css`.
+- `static/css/tailwind.css` **is in Git** (the server has no npm). Rebuild it with `npm run build:css` and commit it whenever templates or Python files gain new Tailwind classes.
 - Review secure cookie, host, CSRF, SSL, SFTP, database, and Power BI settings before deployment.
 
+**Updating the cPanel site** (no static package to upload: the static files come from Git and `collectstatic` runs on the server):
 
-
+```bash
 cd ~/zyenos.com/zyenos && git pull
-# upload staticfiles.tar.gz into ~/zyenos.com/zyenos, then:
-rm -rf staticfiles && tar -xzf staticfiles.tar.gz && rm staticfiles.tar.gz
+source ~/virtualenv/zyenos.com/<python version>/bin/activate   # the command shown in cPanel "Setup Python App"
+python manage.py migrate --noinput
+python manage.py collectstatic --noinput --ignore src
+touch ~/zyenos.com/tmp/restart.txt                             # or Restart in "Setup Python App"
+```
+
+`DJANGO_SETTINGS_MODULE=config.settings.prod` must be set (in the app's environment variables) so these commands use the production database. A new static file without `collectstatic` gives a 500 on every page (WhiteNoise manifest).
