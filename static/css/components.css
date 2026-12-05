@@ -1267,10 +1267,17 @@ ul.xl-result-list { list-style: disc; }
 .dark .xl-pop { background: #0f172a; border-color: #334155; color: #cbd5e1; }
 
 /* ---- Top app bar (partials/navbar.html and partials/nav_items/*) -------------------------------------------
-   A bar in the theme colour (--app-bar-bg, #006064; a deeper shade in dark mode) with Material-style round
+   A bar in the theme colour (--theme-primary; a deeper shade in dark mode) with Material-style round
    icon buttons: no border, white icons, a soft light highlight on hover and while a menu is open. Plain CSS
    loaded into the components layer: rules that must beat Tailwind utilities or Font Awesome use !important. */
-:root { --app-bar-bg: #006064; --app-bar-bg-dark: #00363a; --app-bar-fg: #ffffff; }
+/* Theme colour: one place to change it (tried #006064 teal; now #01579B, Material light blue 900, and its dark
+   shade #002f6c). The navbar and the logo follow it. */
+:root { --theme-primary: #01579B; --theme-primary-dark: #002f6c;
+    --app-bar-bg: var(--theme-primary); --app-bar-bg-dark: var(--theme-primary-dark); --app-bar-fg: #ffffff; }
+/* The logo mark (partials/logo_mark.html) in the theme colour on light backgrounds; white in dark mode and
+   on the coloured bar. */
+.souq-logo { --souq-logo-color: var(--theme-primary); }
+.dark .souq-logo, .app-bar .souq-logo { --souq-logo-color: #ffffff; }
 .app-bar { background: var(--app-bar-bg); color: var(--app-bar-fg); border-bottom: 1px solid rgba(0, 0, 0, .12);
     box-shadow: 0 2px 6px -2px rgba(0, 0, 0, .25); }
 .dark .app-bar { background: var(--app-bar-bg-dark); border-bottom-color: rgba(255, 255, 255, .06); }
