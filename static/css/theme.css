@@ -5,9 +5,10 @@
    ===================================================================================================== */
 :root {
   /* 1. Main theme colour: the top navbar, the logo (on light backgrounds), the selected sidebar item. */
-  --theme-primary:        #01579B;   /* navbar (light mode), logo, selected item */
-  --theme-primary-dark:   #002f6c;   /* navbar in dark mode */
-  --theme-primary-light:  #0288D1;   /* end of the selected sidebar item's gradient */
+  /* Palette "Electric Indigo" (2026-12-06). Earlier: #01579B light blue, #006064 teal. */
+  --theme-primary:        #4338CA;   /* navbar (light mode), logo, selected item */
+  --theme-primary-dark:   #1E1B4B;   /* navbar in dark mode */
+  --theme-primary-light:  #7C3AED;   /* end of the selected sidebar item's gradient (violet) */
 
   /* 2. Main buttons (Save, Apply, Download, Sign in: class "btn btn-primary"). */
   --button-bg:            #1e354a;   /* light mode */
@@ -18,9 +19,9 @@
   --button-text-dark:     #020617;
 
   /* 3. Links, counters and "brand" badges. */
-  --brand-primary:        #1a237e;   /* links and badges, light mode */
+  --brand-primary:        #4338CA;   /* links and badges, light mode */
   --brand-300:            #a5b4fc;   /* links, dark mode */
-  --brand-800:            #111c4e;
+  --brand-800:            #312E81;
   --brand-accent:         #fbbf24;   /* badges and counters, dark mode */
   --brand-accent-dark:    #f59e0b;
 }
