@@ -3,8 +3,9 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.shortcuts import redirect
-from django.urls import include, path
+from django.urls import include, path, re_path
 from django.utils.functional import lazy
+from django.views.static import serve as serve_media
 
 
 def superuser_only_has_permission(request):
@@ -51,3 +52,6 @@ if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     if apps.is_installed('django_browser_reload'):
         urlpatterns.append(path('__reload__/', include('django_browser_reload.urls')))
+elif settings.SERVE_MEDIA:
+    # Uploaded files (avatars, logos) on a host with no front server for /media/ (see SERVE_MEDIA).
+    urlpatterns.append(re_path(r'^%s(?P<path>.*)$' % settings.MEDIA_URL.lstrip('/'), serve_media, {'document_root': settings.MEDIA_ROOT}))

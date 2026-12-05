@@ -206,6 +206,9 @@ STATIC_ROOT = BASE_DIR / os.getenv('STATIC_ROOT', 'staticfiles')
 STATICFILES_DIRS = [BASE_DIR / 'static']
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / os.getenv('MEDIA_ROOT', 'media')
+# Django serves /media/ itself when DEBUG is on, or when SERVE_MEDIA=True (hosts where no front web server
+# serves the folder, e.g. cPanel/Passenger). Fine for avatars and logos; a front server is faster for heavy use.
+SERVE_MEDIA = env_bool('SERVE_MEDIA', False)
 
 # A form posts one field per ticked item (e.g. a user's properties, a portfolio, report access). Django's
 # default of 1,000 fields fails with TooManyFieldsSent once more than ~1,000 properties are ticked; the
