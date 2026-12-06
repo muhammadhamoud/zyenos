@@ -206,11 +206,13 @@ Django's search path in the portal database is `portal, settings, powerbi, datao
 
 ```powershell
 psql -U postgres -d postgres -f scripts\portal_database.sql
-pg_dump -U postgres -d opera -n portal -n settings -n powerbi -n dataops -n planning --exclude-table=portal.property_profile | psql -U postgres -d portal -X -q -v ON_ERROR_STOP=1
+pg_dump -U postgres -d opera -Fc -n portal -n settings -n powerbi -n dataops -n planning --exclude-table=portal.property_profile -f portal_move.dump
+pg_restore -U postgres -d portal --exit-on-error portal_move.dump
+del portal_move.dump
 psql -U postgres -d opera -f scripts\dashboard_views.sql      # system_forecast becomes a table
 ```
 
-Leave out `-n planning` if that schema doesn't exist. Then set `DB_NAME=portal` (and `OPERA_DB_NAME=opera`) in `.env`, run `python manage.py migrate` (it recreates `property_profile`) and `python manage.py budget_rebuild --publish`, and check the pages. The old schemas stay in `opera` until you drop them yourself (`DROP SCHEMA portal, settings, powerbi, dataops CASCADE` in `opera`, after a backup).
+Leave out `-n planning` if that schema doesn't exist (`psql -U postgres -d opera -c "\dn"`). Use a dump file, not a `pg_dump | psql` pipe: Windows PowerShell re-encodes piped text and can corrupt non-ASCII characters. The dump holds user accounts, so delete it afterwards. Then set `DB_NAME=portal` (and `OPERA_DB_NAME=opera`) in `.env`, run `python manage.py migrate` (it recreates `property_profile`) and `python manage.py budget_rebuild --publish`, and check the pages. The old schemas stay in `opera` until you drop them yourself (`DROP SCHEMA portal, settings, powerbi, dataops CASCADE` in `opera`, after a backup).
 
 **Other portal engines.** On MySQL, SQL Server or SQLite the portal's tables migrate the same way (`DB_ENGINE`). Models use only constraints that every database supports: no partial (`condition=`) unique constraints and no `nulls_distinct`. Where a constraint has to treat an empty foreign key as a value, the database computes a stand-in column (`GeneratedField`, e.g. `budget_lines.segment_key`; see *Budget*). Keep it that way in new models. The `property_profile` view migrations do nothing on databases other than PostgreSQL.
 
