@@ -140,6 +140,41 @@ python manage.py import_properties ../../data/properties.csv [--organization HAM
 
 The time zone is set from the country (AE → Asia/Dubai, GR → Europe/Athens, TR → Europe/Istanbul, ET → Africa/Addis_Ababa, ...); a country without a known zone gets Asia/Dubai and a warning. An empty cell never clears a stored value. US dates (`11/15/2025`) are read; the placeholder `1900-01-00` means no date. Re-running the same file changes nothing.
 
+## Angular app (frontend/)
+
+The portal is being moved to an Angular single-page app, **section by section**. The Angular app and the Django pages
+run side by side: the menus of both lead to whichever version of a page exists. Details: [frontend/README.md](frontend/README.md).
+
+- **Where:** `frontend/` (Angular 22, standalone components, signals, no zone.js; Tailwind v4 with the Django design
+  CSS and the shared tokens `static/src/tokens.css`, so it looks the same). Django serves the committed build at
+  **/app/** (`apps/api/app/spa.py`); the Django user menu has *New app (preview)*.
+- **API:** `/api/app/` (`apps/api/app/`), session authentication only, CSRF enforced on every change (header
+  `X-CSRFToken`). `bootstrap/` returns everything the shell needs in one call (user, rights, menus, scope, counts,
+  Reports menu), so pages after the first only fetch their own data.
+- **Menus:** `apps/api/app/navigation.py` `ANGULAR_ROUTES` lists the Django URL names that have an Angular page;
+  every other menu item opens its Django page.
+- **Speed (measured locally):** the whole app downloads 115 KB compressed, once (a Django page: 640–700 KB with its
+  libraries, each visit). Dashboard: first open 0.8–1.4 s including sign-in data; changing the period 0.1 s and the
+  scope 0.05–0.5 s, without a page load; the Dashboard API answers in 70–80 ms once its figures are cached.
+
+**Roadmap** (status of each section in the Angular app):
+
+| Step | Section | Django pages it replaces | Status |
+|---|---|---|---|
+| 1 | Shell: sidebar, header, scope picker, Reports menu, user menu, dark mode, phone menu | `layouts/dashboard.html`, `partials/navbar.html`, `partials/sidebar*.html` | Done |
+| 2 | Dashboard | `analytics:metrics` | Done |
+| 3 | Reports: report groups, group page, embedded report | `powerbi:*` | Next |
+| 4 | Notifications and announcements | `notifications:*`, `announcements:*` | Planned |
+| 5 | Help center and support tickets | `help:*` | Planned |
+| 6 | Data management: overview, day detail, reload requests | `dataops:*` | Planned |
+| 7 | Exchange rates | `exchange:*` | Planned |
+| 8 | Properties: profiles, portfolios, property pages | `properties:*` | Planned |
+| 9 | My profile and preferences | `profiles:*` | Planned |
+| 10 | Users and access | `users:*` | Planned |
+| 11 | Mappings and settings (the largest: domains, hierarchies, bulk mapping, audit, import/export) | `settings_mappings:*` | Planned |
+| 12 | Budget and Forecast (versions, editor grid, approval, phasing, system forecast) | `budget:*`, `forecast:*` | Planned |
+| 13 | Angular login, password reset; Django pages retired; `/` opens the app | `accounts:*` | Planned |
+
 ## Power BI configuration
 
 Populate the following values in `.env` to enable embedding:
@@ -818,6 +853,7 @@ Its comments list the server memory settings to raise. The defaults are 128 MB `
 | 2026-12-06 | **Account menu rows spaced like the Reports menu**: `.app-bar-menu-list`, `.app-bar-menu-link` and `.app-bar-menu-icon` in `design.css` (row padding .5rem .6rem, gap .7rem, 1.9rem icon tiles, .125rem between rows; were px-4 py-3, 2.25rem tiles, .25rem between rows), used in `partials/nav_items/user.html`. Checked in the browser: rows in both menus measure 46 px with the same padding and gap; no script errors. Needs `collectstatic`. |
 | 2026-12-06 | **Every page about 2.4 times faster on the server.** The header's property switcher loaded every accessible property on each page: `len()` on the queryset in `global_ui` and `|length` in `partials/nav_items/property.html` / `property_drawer.html` (1,021 for the site team, about 190 ms per page). Now the count comes from one `COUNT` query (`available_properties_count`, plus `available_properties_first` for the single-property view), and `switcher_choices` reads at most 61 rows (`apps/core/common/context_processors.py`). Measured over 74 pages as the site owner: server time median 244 to 100 ms, slowest 10% 414 to 143 ms; `global_ui` 265 to 75 ms per page. 120/120 pages still return 200. Still slow (later): `/users/` 455 ms (55 queries), the special-days and special-events mapping pages. Browser findings for later: every page loads Chart.js (207 KB) even without a chart, Alpine and htmx twice, a render-blocking htmx from unpkg in `<head>`, a 69 KB logo SVG, and files from 5 outside hosts. |
 | 2026-12-06 | **Pages load without outside servers.** htmx 1.9.12, Alpine 3.17.6, Font Awesome 5.15.4, the Inter font (5 weights, latin) and the Power BI client 2.25.0 are served from `static/vendor/`, pinned in `package.json` and copied by `npm run vendor` (`scripts/vendor.mjs`; the files are committed because the server doesn't run npm). Before, each page fetched them from unpkg, jsdelivr, cdnjs and Google Fonts, Alpine and htmx were each loaded twice, and htmx blocked rendering in `<head>`. Now every script is deferred and Alpine runs last. Chart.js (207 KB, unused) no longer loads on every page: `Zyenos.renderChartFromScript` loads it on demand (`static/js/dashboard.js`). `static/img/logo-mark.svg` coordinates rounded to 1 decimal (72 to 56 KB; 3 of 1,600 pixels differ, anti-aliasing only, at 40 px). Measured in Chromium on 6 pages with the compiled CSS: outside hosts 8 to 0; download about 930 to 640–700 KB per page; repeat visit 500–1,240 ms to 250–510 ms. htmx, Alpine and Inter start, menus open, no script errors, 120/120 pages 200. Needs `collectstatic`. |
+| 2026-12-07 | **Angular app, first release: shell and Dashboard** (see *Angular app*). New `frontend/` (Angular 22.3, Node 26), served by Django at `/app/`; API `/api/app/` (`bootstrap/`, `scope/`, `scope/options/`, `dashboard/`) with session authentication and CSRF; the Dashboard API reuses `MetricsView`, so both show the same figures. Menus switch per section through `ANGULAR_ROUTES`. Shared Tailwind tokens moved to `static/src/tokens.css` (the Django CSS build is unchanged). Tests now use plain static storage, so the 3 help-center tests that needed `collectstatic` pass: 24/24 (6 new in `apps/api/app/tests.py`: signed-out redirect, bootstrap, CSRF on scope change, bad scope values, scope search, Dashboard periods). Browser check: Dashboard after 0.76–1.36 s, period change 0.1 s and scope change 0.05–0.46 s without a page load, Reports menu (10 groups), user menu, dark mode, phone menu, deep links, unported pages offer the classic page; no script errors. Desktop look matches the Django Dashboard. **Server:** `git pull`, `collectstatic`, restart; nothing to build (the app's build is committed). |
 
 ## Deployment notes
 

@@ -1,0 +1,20 @@
+{
+  "/api": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/accounts": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/static": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/media": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/analytics": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/reports": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/settings": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/properties": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/planning": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/dataops": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/help": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/users": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/profile": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/notifications": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/announcements": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/jobs": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/legal": { "target": "http://127.0.0.1:8000", "secure": false },
+  "/admin": { "target": "http://127.0.0.1:8000", "secure": false }
+}

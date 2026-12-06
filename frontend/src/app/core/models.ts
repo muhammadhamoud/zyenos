@@ -1,0 +1,63 @@
+/* The JSON the Django API returns (apps/api/app/views.py). */
+
+/** A menu target: an Angular route for ported pages, else the Django page's URL. */
+export interface Link { route: string | null; href: string | null; }
+
+export interface SidebarItem extends Link { label: string; icon: string; icon_classes: string; }
+export interface SidebarSection { title: string; card: boolean; items: SidebarItem[]; }
+
+export interface ReportMenuGroup {
+  title: string; slug: string; icon: string; color: string; url: string;
+  items: { title: string; slug: string; icon: string; url: string }[];
+}
+
+export interface Scope {
+  kind: 'property' | 'portfolio' | 'cluster' | 'all' | null;
+  label: string; count: number; value: string | null;
+  property: { id: number; name: string; resort: string } | null;
+}
+
+export interface Bootstrap {
+  user: { id: number; email: string; username: string; name: string; short_name: string; initials: string; role: string;
+          avatar_url: string | null; theme: 'light' | 'dark' | 'system'; is_site_owner: boolean; };
+  site: { name: string; slogan: string; logo_url: string | null; logo_dark_url: string | null; logo_mark_url: string; };
+  can: { manage_users: boolean; manage_mappings: boolean; view_mappings: boolean; view_reports: boolean;
+         view_dataops: boolean; create_properties: boolean; };
+  sidebar: SidebarSection[];
+  scope: Scope;
+  report_menu: ReportMenuGroup[];
+  counts: { notifications_unread: number; announcements: number; dataops_open: number; help_open: number; };
+  links: Record<string, string>;
+  debug: boolean;
+}
+
+export interface ScopeOption { value: string; name: string; resort?: string; organization?: string; }
+export interface ScopeOptions {
+  total: number; more: number; can_all: boolean; current: string | null;
+  properties: ScopeOption[]; clusters: ScopeOption[]; portfolios: ScopeOption[];
+}
+
+export interface KpiRow {
+  label: string; bar: string; note: string | null; loaded: boolean; value: string;
+  change: number | null; change_label: string; progress: number;
+}
+export interface KpiOption { key: string; label: string; unit: string; value: string; rows: KpiRow[]; tone: 'up' | 'down' | null; }
+export interface KpiCard { key: string; title: string; icon: 'revenue' | 'volume' | string; options: KpiOption[]; }
+
+export interface DashboardData {
+  scope_label: string; scope_count: number;
+  period: string; period_label: string; periods: { key: string; title: string }[];
+  is_custom_range: boolean; start_date: string; end_date: string;
+  data_as_of: string | null; data_as_of_latest: string | null;
+  is_site_owner: boolean;
+  perf: { ready: boolean; error: boolean; has_data: boolean };
+  cards: KpiCard[];
+  no_resort_count: number;
+  apps: { key: string; label: string; text: string; icon: string; tone: string; kind: string; route: string | null; href: string }[];
+  mapping: { total: number; unmapped: number; review: number; pct: number | null; domains: number;
+             todo: { label: string; unmapped: number; href: string }[] } | null;
+  show_mappings: boolean;
+  dataops: { attention_properties: number; open_requests: number; freshness_more: number; freshness_behind: number;
+             freshness: { resort: string; data_as_of: string | null; behind: number | null; tone: string }[] } | null;
+  links: Record<string, string>;
+}

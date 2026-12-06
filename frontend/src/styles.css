@@ -1,0 +1,50 @@
+/* Zyenos Angular app: the same look as the Django pages.
+   Tailwind v4 with the shared design tokens, then the Django design CSS (static/css), loaded into the components
+   layer exactly like templates/base.html, so Tailwind utilities still win. Fonts and icons are the same files
+   the Django pages use: linked from /static/vendor in index.html, so the browser caches them once for both. */
+@import "tailwindcss";
+@import "../../static/src/tokens.css";
+@source "./app";
+/* Colours that come from data (report group colours): make sure their classes exist. */
+@source inline("{text,bg}-{slate,gray,sky,blue,indigo,violet,purple,fuchsia,pink,rose,red,orange,amber,yellow,lime,green,emerald,teal,cyan}-{50,100,400,500,600,700}");
+
+@import "../../static/css/theme.css" layer(components);
+@import "../../static/css/app.css" layer(components);
+@import "../../static/css/components.css" layer(components);
+@import "../../static/css/design.css" layer(components);
+
+/* From templates/layouts/dashboard.html and partials/sidebar.html (the Django shell). */
+@layer utilities {
+  @media (min-width: 1024px) {
+    html.sidebar-expanded #sidebar { width: 18rem; }
+    html.sidebar-collapsed #sidebar { width: 6rem; }
+    html.sidebar-expanded #page-wrapper { padding-left: 18rem; }
+    html.sidebar-collapsed #page-wrapper { padding-left: 6rem; }
+  }
+  .glass { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+}
+@media (min-width: 1024px) {
+  html.sidebar-collapsed #sidebar .sidebar-label,
+  html.sidebar-collapsed #sidebar .sidebar-section-label,
+  html.sidebar-collapsed #sidebar .sidebar-footer-text,
+  html.sidebar-collapsed #sidebar .sidebar-brand-text { display: none; }
+  html.sidebar-collapsed #sidebar .sidebar-group-links,
+  html.sidebar-collapsed #sidebar nav { display: flex; flex-direction: column; align-items: center; }
+  html.sidebar-collapsed #sidebar .sidebar-link { width: auto; justify-content: center; padding-left: .5rem; padding-right: .5rem; }
+  html.sidebar-collapsed #sidebar .sidebar-link-inner { justify-content: center; gap: 0; }
+  html.sidebar-collapsed #sidebar > .sidebar-brand { padding-left: .75rem; }
+  html.sidebar-collapsed #sidebar > .sidebar-brand > button { right: .125rem; padding: .25rem; }
+  html.sidebar-collapsed #sidebar .sidebar-card { padding: 0; border-color: transparent; background: transparent; }
+}
+.theme-icon-dark, .dark .theme-icon-light { display: none; }
+.dark .theme-icon-dark { display: inline-block; }
+
+/* Top progress line while the app waits for the API (navbar.html's loader, simplified). */
+.app-progress { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; overflow: hidden; pointer-events: none; z-index: 50; }
+.app-progress > span { position: absolute; top: 0; height: 100%; width: 22%; border-radius: 9999px;
+  background: linear-gradient(90deg, #4285f4 0%, #34a853 30%, #fbbc05 65%, #ea4335 100%);
+  animation: app-progress-sweep 1.35s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes app-progress-sweep { 0% { transform: translateX(-130%); } 100% { transform: translateX(460%); } }
+
+/* While the first data loads: the splash in index.html. */
+.app-splash { display: flex; height: 100vh; align-items: center; justify-content: center; color: #64748b; font: 500 14px Inter, system-ui, sans-serif; }

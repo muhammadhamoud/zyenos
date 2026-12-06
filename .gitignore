@@ -17,3 +17,7 @@ logs/
 /var/
 .env.*
 !.env.example
+
+# Angular app (frontend/): its build in frontend/dist is committed (the server runs no npm), its caches are not
+frontend/.angular/
+frontend/node_modules/

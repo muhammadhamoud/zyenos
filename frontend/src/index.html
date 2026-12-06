@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <title>Zyenos</title>
+  <base href="/app/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <!-- The same font and icon files as the Django pages (static/vendor, served by Django). -->
+  <link rel="preload" href="/static/vendor/inter/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/vendor/inter/inter.css" data-beasties-skip>
+  <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css" data-beasties-skip>
+  <script>
+    /* Same as static/js/theme.js and the sidebar script of layouts/dashboard.html: apply the saved look before the
+       first paint, so there is no flash. The profile's theme (from the API) replaces it once loaded. */
+    (function () {
+      var t = localStorage.getItem('theme') || 'system';
+      var dark = t === 'dark' || ((t === 'system' || t === 'auto') && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', dark);
+      var s = localStorage.getItem('sidebarExpanded');
+      document.documentElement.classList.add(s === null || JSON.parse(s) ? 'sidebar-expanded' : 'sidebar-collapsed');
+    })();
+  </script>
+</head>
+<body class="h-full bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+  <app-root><div class="app-splash">Loading…</div></app-root>
+</body>
+</html>

@@ -1,0 +1,19 @@
+import { Routes } from '@angular/router';
+import { Shell } from './layout/shell';
+
+/** Pages of the Angular app. Every section not listed here still opens its Django page (the menus link to it).
+ *  When a section is ported, add its route here and its Django URL name to ANGULAR_ROUTES in
+ *  apps/api/app/navigation.py, so the menus switch to it. */
+export const routes: Routes = [
+  {
+    path: '',
+    component: Shell,
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'dashboard', title: 'Dashboard', data: { heading: 'Dashboard' },
+        loadComponent: () => import('./pages/dashboard/dashboard').then(m => m.DashboardPage) },
+      { path: '**', title: 'Not found', data: { heading: 'Page not found' },
+        loadComponent: () => import('./pages/not-found').then(m => m.NotFoundPage) },
+    ],
+  },
+];

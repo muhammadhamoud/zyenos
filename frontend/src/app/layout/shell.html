@@ -1,0 +1,152 @@
+<div class="app-canvas h-screen overflow-hidden">
+  @if (mobileOpen()) {
+    <div class="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-sm lg:hidden" (click)="mobileOpen.set(false)"></div>
+  }
+  <div class="flex h-full w-full overflow-hidden">
+
+    <!-- Sidebar: desktop (fixed, collapsible) -->
+    <aside id="sidebar" class="app-sidebar glass fixed inset-y-0 left-0 z-40 hidden lg:flex lg:flex-col">
+      <div class="sidebar-brand app-bar-glass relative flex h-20 items-center border-b border-white/10 px-5">
+        <ng-container *ngTemplateOutlet="brand" />
+        <button type="button" (click)="toggleSidebar()" aria-label="Toggle sidebar"
+                class="absolute top-1/2 hidden -translate-y-1/2 rounded-xl bg-transparent p-2 text-slate-300 transition lg:inline-flex"
+                [class]="sidebarExpanded() ? 'right-5' : 'right-1'">
+          <svg class="h-5 w-5 transition-transform duration-300" [class.rotate-180]="!sidebarExpanded()" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+          </svg>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 py-4"><div class="space-y-5"><ng-container *ngTemplateOutlet="menu" /></div></div>
+      <ng-container *ngTemplateOutlet="footer" />
+    </aside>
+
+    <!-- Sidebar: phone / tablet drawer -->
+    @if (mobileOpen()) {
+      <aside class="app-sidebar app-sidebar-drawer glass fixed inset-y-0 left-0 z-50 flex w-72 flex-col lg:hidden">
+        <div class="sidebar-brand app-bar-glass flex h-20 items-center justify-between border-b border-white/10 px-5">
+          <ng-container *ngTemplateOutlet="brand" />
+          <button type="button" (click)="mobileOpen.set(false)" class="rounded-xl border border-white/10 bg-white/5 p-2" aria-label="Close menu"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="flex-1 overflow-y-auto px-4 py-4"><div class="space-y-5"><ng-container *ngTemplateOutlet="menu" /></div></div>
+      </aside>
+    }
+
+    <div id="page-wrapper" class="flex flex-1 flex-col overflow-hidden">
+      <header id="top-header" class="app-bar app-bar-glass glass relative z-20 shrink-0">
+        <div class="app-bar-row flex items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            <button type="button" (click)="mobileOpen.set(true)" class="app-bar-icon app-bar-mobile-only" aria-label="Open menu">
+              <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
+            </button>
+            <a routerLink="/dashboard" class="app-bar-mobile-only inline-flex shrink-0 items-center" [attr.aria-label]="session.site()?.name"><app-logo size="h-9 w-9" /></a>
+            <div class="app-bar-title hidden min-w-0 md:block">
+              <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">{{ heading() }}</h2>
+              <p class="mt-1 text-sm text-slate-500 dark:text-slate-400"><span class="app-bar-sub">{{ subtitle() }}</span></p>
+            </div>
+          </div>
+          <div class="app-bar-gap">
+            <app-scope-picker />
+            @if (session.can()?.view_reports) { <app-reports-menu /> }
+            @if (session.can()?.view_dataops) {
+              <a [href]="session.links()['dataops']" class="app-bar-icon app-bar-desktop-only" aria-label="Data management" title="Data management">
+                <i class="fas fa-database text-base"></i>
+                @if (session.data()?.counts?.dataops_open) { <span class="app-bar-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white">{{ session.data()!.counts.dataops_open }}</span> }
+              </a>
+            }
+            <a [href]="session.links()['announcements']" class="app-bar-icon" aria-label="Announcements" title="Announcements">
+              <i class="fas fa-bullhorn text-base"></i>
+              @if (session.data()?.counts?.announcements) { <span class="app-bar-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white">{{ session.data()!.counts.announcements }}</span> }
+            </a>
+            <a [href]="session.links()['notifications']" class="app-bar-icon" aria-label="Notifications" title="Notifications">
+              <i class="fas fa-bell text-base"></i>
+              @if (session.data()?.counts?.notifications_unread) { <span class="app-bar-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white">{{ session.data()!.counts.notifications_unread }}</span> }
+            </a>
+            <a [href]="session.links()['help']" class="app-bar-icon app-bar-desktop-only" aria-label="Help and support" title="Help and support">
+              <i class="fas fa-question-circle text-base"></i>
+              @if (session.data()?.counts?.help_open) { <span class="app-bar-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-cyan-500 px-1 text-[10px] font-semibold text-white">{{ session.data()!.counts.help_open }}</span> }
+            </a>
+            <button type="button" class="app-bar-icon" (click)="toggleTheme()" aria-label="Switch light / dark" title="Switch light / dark">
+              <i class="fas fa-sun theme-icon-light" aria-hidden="true"></i><i class="fas fa-moon theme-icon-dark" aria-hidden="true"></i>
+            </button>
+            @if (session.can()?.view_mappings) {
+              <a [href]="session.links()['settings']" class="app-bar-icon app-bar-desktop-only" aria-label="Settings" title="Settings"><i class="fas fa-cog text-base"></i></a>
+            }
+            <app-user-menu />
+          </div>
+        </div>
+        @if (progress.active()) { <div class="app-progress"><span></span></div> }
+      </header>
+
+      <main id="page-main" class="flex-1 overflow-y-auto px-4 pt-4 pb-6 sm:px-6 [scrollbar-gutter:stable_both-edges]">
+        <router-outlet />
+      </main>
+    </div>
+  </div>
+</div>
+
+<ng-template #brand>
+  <div class="relative z-10 flex min-w-0 items-center gap-3">
+    <a routerLink="/dashboard" class="sidebar-brand-mark group relative flex h-12 w-12 shrink-0 items-center justify-center transition duration-200 hover:-translate-y-0.5" [attr.aria-label]="session.site()?.name">
+      <app-logo [size]="session.site()?.logo_url ? 'h-10 w-10 rounded-lg' : 'h-12 w-12'" />
+    </a>
+    <div class="sidebar-brand-text min-w-0">
+      <h1 class="truncate text-[16px] font-semibold tracking-[0.01em] text-slate-900 dark:text-white">{{ session.site()?.name }}</h1>
+      @if (session.site()?.slogan) { <p class="truncate text-[11px] font-medium tracking-[0.08em] text-slate-500 dark:text-slate-400">{{ session.site()?.slogan }}</p> }
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #menu>
+  @for (section of session.data()?.sidebar ?? []; track section.title) {
+    <div>
+      <div [class]="section.card ? 'sidebar-card rounded-xl border border-slate-200 p-3 dark:border-slate-800' : 'space-y-2'">
+        <p class="sidebar-section-label px-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500" [class]="section.card ? 'mb-2' : 'mb-3 px-3'">{{ section.title }}</p>
+        <nav class="sidebar-group-links" [class]="section.card ? 'space-y-1' : 'space-y-2'">
+          @for (item of section.items; track item.label) {
+            @if (item.route) {
+              <a [routerLink]="item.route" routerLinkActive #rla="routerLinkActive" [attr.data-tip]="item.label" [attr.aria-label]="item.label"
+                 class="sidebar-link flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium transition"
+                 [class]="rla.isActive ? 'sidebar-link-active' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white'">
+                <ng-container *ngTemplateOutlet="itemBody; context: { $implicit: item, active: rla.isActive }" />
+              </a>
+            } @else {
+              <a [href]="item.href" [attr.data-tip]="item.label" [attr.aria-label]="item.label"
+                 class="sidebar-link flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white">
+                <ng-container *ngTemplateOutlet="itemBody; context: { $implicit: item, active: false }" />
+              </a>
+            }
+          }
+        </nav>
+      </div>
+    </div>
+  }
+</ng-template>
+
+<ng-template #itemBody let-item let-active="active">
+  <span class="sidebar-link-inner flex items-center gap-3">
+    <span class="flex h-8 w-8 items-center justify-center rounded-xl" [class]="active ? 'bg-white/10 text-white' : item.icon_classes">
+      @if (item.icon) { <i [class]="item.icon + ' w-4 text-center'"></i> }
+    </span>
+    <span class="sidebar-label">{{ item.label }}</span>
+  </span>
+  <i class="sidebar-label fas fa-chevron-right text-[11px]" [class]="active ? 'text-white/80' : 'text-slate-400'"></i>
+</ng-template>
+
+<ng-template #footer>
+  @if (session.can()?.view_mappings) {
+    <div class="border-t border-white/10 p-4">
+      <div class="rounded-xl border border-white/10 bg-white/5 p-2 shadow-soft">
+        <div class="flex items-center gap-3">
+          <div class="sidebar-foot-icon h-9 w-9 rounded-xl">
+            <a [href]="session.links()['settings']" aria-label="Workspace settings" data-tip="Workspace settings"
+               class="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white/70 text-slate-700 shadow-soft transition hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"><i class="fas fa-cog text-base"></i></a>
+          </div>
+          <div class="sidebar-footer-text min-w-0">
+            <p class="truncate text-sm font-semibold">Workspace Settings</p>
+            <p class="truncate text-xs text-slate-400">Advanced insights enabled</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</ng-template>

@@ -1,0 +1,80 @@
+@if (options(); as o) {
+  @if (o.total > 1 || o.portfolios.length) {
+    <div class="relative hidden md:block" (clickOutside)="open.set(false)" (escape)="open.set(false)">
+      <button type="button" class="app-bar-pill" title="Working scope" (click)="toggle()" [attr.aria-expanded]="open()" aria-haspopup="true">
+        <i class="fas" [class]="icon()"></i>
+        <span class="max-w-[160px] truncate">{{ scope()?.label || 'Select property' }}</span>
+        @if (scope()?.kind !== 'property') {
+          <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{{ scope()?.count }}</span>
+        }
+        <i class="fas fa-chevron-down text-xs text-slate-400 transition" [class.rotate-180]="open()"></i>
+      </button>
+      @if (open()) {
+        <div class="app-bar-popover absolute right-0 z-50 mt-2 w-80 rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
+          @if (o.total > 6 || o.more) {
+            <div class="border-b border-slate-100 p-2 dark:border-slate-800">
+              <input #search type="search" placeholder="Find a property, cluster or portfolio…" autocomplete="off"
+                     [value]="q()" (input)="onSearch($any($event.target).value)"
+                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+            </div>
+          }
+          <div class="overflow-y-auto p-1.5" style="max-height: min(70vh, 32rem)" [class.opacity-60]="busy()">
+            @if (!q() && o.total > 1) {
+              <button type="button" (click)="pick('all')"
+                      class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+                      [class]="scope()?.kind === 'all' ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300' : 'text-slate-700 dark:text-slate-200'">
+                <i class="fas fa-city w-4 text-center text-xs text-slate-400"></i>
+                <span class="flex-1">All properties</span>
+                <span class="text-xs text-slate-400">{{ o.total }}</span>
+                @if (scope()?.kind === 'all') { <i class="fas fa-check text-xs"></i> }
+              </button>
+            }
+            @if (o.clusters.length) {
+              <p class="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Clusters</p>
+              @for (c of o.clusters; track c.value) {
+                <button type="button" (click)="pick(c.value)" class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+                        [class]="o.current === c.value ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300' : 'text-slate-700 dark:text-slate-200'">
+                  <i class="fas fa-sitemap w-4 text-center text-xs text-slate-400"></i>
+                  <span class="flex-1 truncate">{{ c.name }}</span>
+                  <span class="truncate text-xs text-slate-400">{{ c.organization }}</span>
+                </button>
+              }
+            }
+            @if (o.portfolios.length) {
+              <p class="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Portfolios</p>
+              @for (p of o.portfolios; track p.value) {
+                <button type="button" (click)="pick(p.value)" class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+                        [class]="o.current === p.value ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300' : 'text-slate-700 dark:text-slate-200'">
+                  <i class="fas fa-layer-group w-4 text-center text-xs text-slate-400"></i>
+                  <span class="flex-1 truncate">{{ p.name }}</span>
+                </button>
+              }
+            }
+            <p class="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Properties</p>
+            @for (p of o.properties; track p.value) {
+              <button type="button" (click)="pick(p.value)" class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+                      [class]="o.current === p.value ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300' : 'text-slate-700 dark:text-slate-200'">
+                <i class="fas fa-building w-4 text-center text-xs text-slate-400"></i>
+                <span class="flex-1 truncate">{{ p.name }}</span>
+                <span class="text-xs text-slate-400">{{ p.resort }}</span>
+              </button>
+            } @empty {
+              <p class="px-2 py-1.5 text-sm text-slate-500">No property matches.</p>
+            }
+            @if (o.more && !q()) {
+              <p class="px-2 py-1.5 text-xs text-slate-400">and {{ o.more }} more: type to find them.</p>
+            }
+          </div>
+          <div class="flex gap-1 border-t border-slate-100 p-1.5 dark:border-slate-800">
+            <a [href]="session.links()['portfolios']" class="flex flex-1 items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><i class="fas fa-layer-group"></i> Portfolios</a>
+            <a [href]="session.links()['property_profiles']" class="flex flex-1 items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><i class="fas fa-id-card"></i> Property profiles</a>
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (scope()?.label) {
+    <div class="relative hidden md:block">
+      <div class="app-bar-pill" [title]="scope()!.label"><i class="fas fa-building text-sm"></i><span class="max-w-[180px] truncate">{{ scope()!.label }}</span></div>
+    </div>
+  }
+}

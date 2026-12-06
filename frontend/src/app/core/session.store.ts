@@ -1,0 +1,57 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { ApiService } from './api.service';
+import { Bootstrap, ReportMenuGroup, Scope } from './models';
+
+/** Everything the shell needs, loaded once when the app starts (GET /api/app/bootstrap/) and kept in signals.
+ *  Pages change only what they change (e.g. the scope), instead of the whole page reloading every time. */
+@Injectable({ providedIn: 'root' })
+export class SessionStore {
+  private api = inject(ApiService);
+
+  readonly data = signal<Bootstrap | null>(null);
+  readonly scope = signal<Scope | null>(null);
+  readonly reportMenu = signal<ReportMenuGroup[]>([]);
+  /** Bumped on every scope change: pages that depend on the scope reload their data. */
+  readonly scopeVersion = signal(0);
+
+  readonly user = computed(() => this.data()?.user);
+  readonly site = computed(() => this.data()?.site);
+  readonly can = computed(() => this.data()?.can);
+  readonly links = computed(() => this.data()?.links ?? {});
+
+  async load(): Promise<void> {
+    try {
+      const data = await firstValueFrom(this.api.bootstrap());
+      this.data.set(data);
+      this.scope.set(data.scope);
+      this.reportMenu.set(data.report_menu);
+      document.title = data.site.name;
+    } catch (err) {
+      if (err instanceof HttpErrorResponse && (err.status === 401 || err.status === 403)) {
+        this.toLogin();
+        return new Promise(() => {});   // the browser is leaving: keep the splash until it does
+      }
+      throw err;
+    }
+  }
+
+  async setScope(value: string): Promise<boolean> {
+    try {
+      const res = await firstValueFrom(this.api.setScope(value));
+      this.scope.set(res.scope);
+      this.reportMenu.set(res.report_menu);
+      this.scopeVersion.update(v => v + 1);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Signed out (or the session ended): Django's login page, then back here. */
+  toLogin(): void {
+    const next = location.pathname + location.search;
+    location.href = `/accounts/login/?next=${encodeURIComponent(next)}`;
+  }
+}
