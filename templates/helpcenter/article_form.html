@@ -1,0 +1,61 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{% if object %}Edit {{ object.title }}{% else %}New article{% endif %} · Help center · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title=object|yesno:"Edit help article,New help article" page_subtitle="Write in Markdown; add a YouTube video, a presentation link or a file." %}
+{% endblock %}
+{% block content %}
+{% comment %}Article editor (views.ArticleEditView): Write / Preview tabs (preview rendered by the server, views.PreviewView,
+with the same safe Markdown as the article page).{% endcomment %}
+{% include 'helpcenter/_tabs.html' with tab='manage' %}
+
+<form method="post" enctype="multipart/form-data" class="help-article-grid mt-4" x-data="{ tab: 'write', preview: '' }">
+    {% csrf_token %}
+    <div class="card p-5 help-form min-w-0">
+        {% if form.non_field_errors %}<div class="dm-note mb-3">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        {% with f=form.title %}<div class="help-field{% if f.errors %} has-error{% endif %}"><label for="{{ f.id_for_label }}">Title <span class="help-req">*</span></label>{{ f }}{% for e in f.errors %}<p class="help-error">{{ e }}</p>{% endfor %}</div>{% endwith %}
+        {% with f=form.summary %}<div class="help-field"><label for="{{ f.id_for_label }}">Summary</label>{{ f }}<p class="help-hint">One or two lines, shown on cards and under the title.</p></div>{% endwith %}
+
+        <div class="help-editor-tabs">
+            <div class="db-seg db-seg-sm">
+                <button type="button" :class="{ 'is-active': tab === 'write' }" class="is-active" @click="tab = 'write'">Write</button>
+                <button type="button" :class="{ 'is-active': tab === 'preview' }"
+                        @click="tab = 'preview'; fetch('{% url 'help:preview' %}', { method: 'POST', headers: { 'X-CSRFToken': $root.querySelector('[name=csrfmiddlewaretoken]').value },
+                                 body: new URLSearchParams({ body: $root.querySelector('[name=body]').value }) }).then(r => r.text()).then(h => preview = h)">Preview</button>
+            </div>
+            <span class="help-hint">## Heading · ### Sub-heading · **bold** · *italic* · `code` · - list · 1. list · &gt; note · [link](https://…) · ![image](https://…)</span>
+        </div>
+        <div x-show="tab === 'write'">{{ form.body }}{% for e in form.body.errors %}<p class="help-error">{{ e }}</p>{% endfor %}</div>
+        <div x-show="tab === 'preview'" x-cloak class="help-prose help-preview" x-html="preview"></div>
+
+        <div class="help-form-row mt-4">
+            {% with f=form.video_url %}<div class="help-field{% if f.errors %} has-error{% endif %}"><label for="{{ f.id_for_label }}"><i class="fab fa-youtube text-rose-500"></i> {{ f.label }}</label>{{ f }}<p class="help-hint">{{ f.help_text }}</p>{% for e in f.errors %}<p class="help-error">{{ e }}</p>{% endfor %}</div>{% endwith %}
+            {% with f=form.embed_url %}<div class="help-field{% if f.errors %} has-error{% endif %}"><label for="{{ f.id_for_label }}"><i class="fas fa-chalkboard-teacher text-violet-500"></i> {{ f.label }}</label>{{ f }}<p class="help-hint">{{ f.help_text }}</p>{% for e in f.errors %}<p class="help-error">{{ e }}</p>{% endfor %}</div>{% endwith %}
+        </div>
+        <div class="help-field{% if form.attachment.errors %} has-error{% endif %}">
+            <label for="{{ form.attachment.id_for_label }}"><i class="fas fa-paperclip"></i> {{ form.attachment.label }}</label>
+            {% if object.attachment %}<p class="help-hint">Current file: <a class="link" href="{% url 'help:article-file' object.slug %}?download=1">{{ object.attachment_name|default:"download" }}</a></p>{% endif %}
+            <input type="file" name="attachment" id="{{ form.attachment.id_for_label }}" class="fx-file">
+            {% if object.attachment %}<label class="help-inline-check mt-2">{{ form.remove_attachment }} {{ form.remove_attachment.label }}</label>{% endif %}
+            <p class="help-hint">PDFs show in the page for presentations and material guides; other files are offered as a download. Kept private: only signed-in users who can read the article get it.</p>
+            {% for e in form.attachment.errors %}<p class="help-error">{{ e }}</p>{% endfor %}
+        </div>
+    </div>
+
+    <aside class="help-side">
+        <div class="card p-4 help-form">
+            {% for f in side_fields %}
+                <div class="help-field{% if f.errors %} has-error{% endif %}"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% if f.help_text %}<p class="help-hint">{{ f.help_text }}</p>{% endif %}{% for e in f.errors %}<p class="help-error">{{ e }}</p>{% endfor %}</div>
+            {% endfor %}
+            <label class="help-inline-check mt-2">{{ form.is_published }} {{ form.is_published.label }}</label>
+            <label class="help-inline-check mt-2">{{ form.is_featured }} {{ form.is_featured.label }}</label>
+            <div class="mt-4 flex flex-wrap gap-2">
+                <button class="btn btn-primary btn-sm" type="submit" name="action" value="save"><i class="fas fa-check"></i> Save</button>
+                <button class="btn btn-secondary btn-sm" type="submit" name="action" value="save_continue">Save and keep editing</button>
+            </div>
+            {% if object %}
+            <button class="btn btn-ghost btn-sm fx-danger mt-3" type="submit" name="action" value="delete" formnovalidate data-confirm="Delete &quot;{{ object.title }}&quot;? Its feedback and file go too."><i class="fas fa-trash"></i> Delete article</button>
+            {% endif %}
+        </div>
+    </aside>
+</form>
+{% endblock %}

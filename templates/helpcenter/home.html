@@ -1,0 +1,120 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}Help center · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Help center" page_subtitle="Guides, video tutorials, material, presentations and support." %}
+{% endblock %}
+{% block content %}
+{% comment %}Help center home (apps/helpcenter/views.py HomeView). Styles: .help-* in static/css/design.css.{% endcomment %}
+{% include 'helpcenter/_tabs.html' with tab='home' %}
+
+<section class="help-hero mt-4">
+    <div class="help-hero-text">
+        <p class="help-eyebrow"><i class="fas fa-life-ring"></i> Help center</p>
+        {% with name=request.user.display_name|default:request.user.first_name %}<h2>How can we help{% if name %}, {{ name }}{% endif %}?</h2>{% endwith %}
+        <form method="get" action="{% url 'help:articles' %}" class="help-search" role="search">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="search" name="q" placeholder="Search guides, tutorials and FAQs…" aria-label="Search the help center" autocomplete="off">
+            <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        </form>
+        <p class="help-hero-hint">Try "exchange rates", "mapping", "password" or "missing data".</p>
+    </div>
+    <div class="help-hero-actions">
+        <a href="{% url 'help:ticket-new' %}" class="help-action">
+            <span class="help-action-icon"><i class="fas fa-ticket-alt"></i></span>
+            <span><strong>Open a ticket</strong><em>Ask the support team</em></span>
+        </a>
+        <a href="{% url 'help:tickets' %}" class="help-action">
+            <span class="help-action-icon"><i class="fas fa-inbox"></i></span>
+            <span><strong>My tickets</strong><em>{% if help_open_tickets %}{{ help_open_tickets }} open{% else %}None open{% endif %}</em></span>
+            {% if help_open_tickets %}<b class="help-count">{{ help_open_tickets }}</b>{% endif %}
+        </a>
+        <a href="{% url 'help:chat' %}" class="help-action">
+            <span class="help-action-icon"><i class="fas fa-comments"></i></span>
+            <span><strong>Live chat</strong><em>Coming soon</em></span>
+            <span class="badge badge-info">Soon</span>
+        </a>
+    </div>
+</section>
+
+{# What kind of help #}
+<div class="help-kinds mt-4">
+    {% for k in kinds %}
+    <a href="{% url 'help:articles' %}?kind={{ k.key }}" class="help-kind lift-card">
+        <span class="help-kind-icon help-ink help-c-{{ k.color }}"><i class="fas {{ k.icon }}"></i></span>
+        <span class="help-kind-label">{{ k.label }}{% if k.key != 'faq' and k.key != 'release' %}s{% endif %}</span>
+        <span class="help-kind-count">{{ k.count }}</span>
+    </a>
+    {% endfor %}
+</div>
+
+<div class="help-grid mt-4">
+    <div class="help-main">
+        {% if featured %}
+        <section>
+            <div class="help-section-head"><h3>Start here</h3>{% if can_manage %}<a class="link text-sm" href="{% url 'help:manage' %}">Manage content</a>{% endif %}</div>
+            <div class="help-cards">
+                {% for a in featured %}{% include 'helpcenter/_card.html' with a=a %}{% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        <section class="mt-6">
+            <div class="help-section-head"><h3><i class="fas fa-play-circle text-rose-500"></i> Video tutorials</h3><a class="link text-sm" href="{% url 'help:articles' %}?kind=tutorial">All tutorials</a></div>
+            {% if tutorials %}
+            <div class="help-videos">
+                {% for a in tutorials %}
+                <a href="{{ a.get_absolute_url }}" class="help-video lift-card">
+                    <span class="help-video-thumb">{% if a.thumb %}<img src="{{ a.thumb }}" alt="" loading="lazy">{% endif %}<i class="fas fa-play"></i>{% if a.duration %}<b>{{ a.duration }}</b>{% endif %}</span>
+                    <span class="help-video-title">{{ a.title }}</span>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="help-empty card"><i class="fas fa-video"></i><p>No video tutorials yet.{% if can_manage %} <a class="link" href="{% url 'help:article-new' %}?kind=tutorial">Add one with a YouTube link</a>.{% endif %}</p></div>
+            {% endif %}
+        </section>
+
+        <section class="mt-6">
+            <div class="help-section-head"><h3>Browse by topic</h3></div>
+            <div class="help-topics">
+                {% for c in categories %}
+                <a href="{{ c.get_absolute_url }}" class="help-topic lift-card">
+                    <span class="help-topic-icon help-soft help-c-{{ c.color }}"><i class="fas {{ c.icon }}"></i></span>
+                    <span class="min-w-0"><strong>{{ c.name }}</strong><em>{{ c.description }}</em></span>
+                    <span class="help-topic-count">{{ c.n }}</span>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+
+    <aside class="help-side">
+        <div class="card p-4">
+            <div class="help-section-head"><h3>Your open tickets</h3><a class="link text-sm" href="{% url 'help:tickets' %}">All</a></div>
+            {% for t in my_tickets %}
+                <a href="{{ t.get_absolute_url }}" class="help-mini-ticket">
+                    <span class="help-status help-status-{{ t.status }}">{{ t.get_status_display }}</span>
+                    <strong>{{ t.subject }}</strong>
+                    <em>{{ t.number }} · {{ t.last_activity_at|timesince }} ago</em>
+                </a>
+            {% empty %}
+                <p class="help-muted">Nothing open. <a class="link" href="{% url 'help:ticket-new' %}">Open a ticket</a> when you need us.</p>
+            {% endfor %}
+        </div>
+        <div class="card p-4 mt-4">
+            <div class="help-section-head"><h3>Latest</h3></div>
+            {% for a in latest %}
+                <a href="{{ a.get_absolute_url }}" class="help-mini-article"><i class="fas {{ a.icon }} help-ink help-c-{{ a.color }}"></i><span>{{ a.title }}</span></a>
+            {% endfor %}
+        </div>
+        <div class="card help-chat-card p-4 mt-4">
+            <span class="help-chat-dot"></span>
+            <h3>Live chat with support</h3>
+            <p class="help-muted">Chat with the support team without leaving the portal. Coming soon.</p>
+            <form method="post" action="{% url 'help:chat' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'help:home' %}">
+                <button class="btn btn-secondary btn-sm mt-3" type="submit">{% if on_waitlist %}<i class="fas fa-bell-slash"></i> Stop notifying me{% else %}<i class="fas fa-bell"></i> Notify me when it opens{% endif %}</button>
+            </form>
+        </div>
+    </aside>
+</div>
+{% endblock %}

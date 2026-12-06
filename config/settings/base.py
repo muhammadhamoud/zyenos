@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     'apps.planning.budget.apps.PlanningBudgetConfig',
     'apps.planning.forecast.apps.PlanningForecastConfig',
     'apps.planning.exchange.apps.PlanningExchangeConfig',
+    'apps.helpcenter.apps.HelpCenterConfig',
     'apps.settings.mappings.apps.SettingsMappingsConfig',
     'apps.api.apps.ApiConfig',
     'apps.jobs.apps.JobsConfig',            # background jobs (code syncs, standard mappings): apps/jobs/runner.py
@@ -110,6 +111,7 @@ TEMPLATES = [
                 'apps.core.common.context_processors.global_ui',
                 'apps.core.common.context_processors.app_navigation',
                 'apps.powerbi.embedded.context_processors.report_menu',
+                'apps.helpcenter.context_processors.help_menu',
             ],
         },
     },
@@ -211,6 +213,10 @@ MEDIA_ROOT = BASE_DIR / os.getenv('MEDIA_ROOT', 'media')
 # Django serves /media/ itself when DEBUG is on, or when SERVE_MEDIA=True (hosts where no front web server
 # serves the folder, e.g. cPanel/Passenger). Fine for avatars and logos; a front server is faster for heavy use.
 SERVE_MEDIA = env_bool('SERVE_MEDIA', False)
+# Files that must not be public (help center attachments, ticket files): outside MEDIA_ROOT, served only by
+# views that check access. Back this folder up with media/.
+PRIVATE_MEDIA_ROOT = BASE_DIR / os.getenv('PRIVATE_MEDIA_ROOT', 'private_media')
+HELP_MAX_UPLOAD_MB = int(os.getenv('HELP_MAX_UPLOAD_MB', '25'))
 
 # A form posts one field per ticked item (e.g. a user's properties, a portfolio, report access). Django's
 # default of 1,000 fields fails with TooManyFieldsSent once more than ~1,000 properties are ticked; the

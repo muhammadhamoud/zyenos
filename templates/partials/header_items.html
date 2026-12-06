@@ -41,6 +41,8 @@
             {% include "partials/nav_items/notifications.html" %}
         {% elif item.component == "property_switcher" %}
             {% include "partials/nav_items/property.html" %}
+        {% elif item.component == "help_menu" %}
+            {% include "partials/nav_items/help.html" %}
         {% elif item.component == "theme_toggle" %}
             {% include "partials/nav_items/themes.html" %}
         {% elif item.component == "user_menu" %}

@@ -1,0 +1,85 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}Manage help content · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Manage help content" page_subtitle="Guides, tutorials, material, presentations, FAQs, release notes and topics." %}
+{% endblock %}
+{% block content %}
+{% include 'helpcenter/_tabs.html' with tab='manage' %}
+
+<div class="card mt-4">
+    <div class="toolbar help-filter">
+        <div class="help-chips help-chips-flat">
+            <a href="?" class="help-chip{% if not kind %} is-on{% endif %}">All</a>
+            {% for v, l in kinds %}<a href="?kind={{ v }}" class="help-chip{% if kind == v %} is-on{% endif %}">{{ l }}</a>{% endfor %}
+        </div>
+        <div class="ml-auto flex flex-wrap gap-2">
+            <a href="{% url 'help:article-new' %}?kind=tutorial" class="btn btn-secondary btn-sm"><i class="fab fa-youtube"></i> New tutorial</a>
+            <a href="{% url 'help:article-new' %}{% if kind %}?kind={{ kind }}{% endif %}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> New article</a>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead><tr><th>Title</th><th>Type</th><th>Topic</th><th>Status</th><th class="text-right">Views</th><th class="text-right">Helpful</th><th>Updated</th><th></th></tr></thead>
+            <tbody>
+            {% for a in articles %}
+                <tr>
+                    <td><a class="link font-medium" href="{{ a.get_absolute_url }}">{{ a.title }}</a>{% if a.is_featured %} <span class="badge badge-info">Featured</span>{% endif %}<p class="help-cell-sub">/help/articles/{{ a.slug }}/</p></td>
+                    <td class="text-sm">{{ a.get_kind_display }}</td>
+                    <td class="text-sm">{{ a.category.name|default:"—" }}</td>
+                    <td>{% if a.is_published %}<span class="badge badge-success">Published</span>{% else %}<span class="badge badge-warning">Draft</span>{% endif %}</td>
+                    <td class="text-right tabular-nums">{{ a.views }}</td>
+                    <td class="text-right tabular-nums text-sm">{% if a.yes or a.no %}<span class="text-emerald-600">{{ a.yes }}</span> / <span class="text-rose-600">{{ a.no }}</span>{% else %}—{% endif %}</td>
+                    <td class="text-xs help-muted whitespace-nowrap">{{ a.updated_at|date:"d M Y" }}</td>
+                    <td class="text-right"><a href="{% url 'help:article-edit' a.pk %}" class="btn btn-ghost btn-sm"><i class="fas fa-edit"></i> Edit</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="8" class="py-8 text-center help-muted">No article of this type yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="help-article-grid mt-4">
+    <div class="card">
+        <div class="toolbar"><p class="help-h4">Topics</p></div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>Topic</th><th>Icon</th><th class="text-right">Articles</th><th class="text-right">Order</th><th>Status</th></tr></thead>
+                <tbody>
+                {% for c in categories %}
+                    <tr>
+                        <td class="font-medium">{{ c.name }}<p class="help-cell-sub">{{ c.description }}</p></td>
+                        <td><span class="help-topic-icon help-soft help-c-{{ c.color }}"><i class="fas {{ c.icon }}"></i></span></td>
+                        <td class="text-right tabular-nums">{{ c.n }}</td>
+                        <td class="text-right tabular-nums">{{ c.sort_order }}</td>
+                        <td>{% if c.is_active %}<span class="badge badge-success">Shown</span>{% else %}<span class="badge">Hidden</span>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {# Choosing a topic fills the fields with its values (data-* on the option); "A new topic" empties them. #}
+    <form method="post" class="card p-4 help-form" x-data
+          @change="if ($event.target.name !== 'cat-id') return; const d = $event.target.selectedOptions[0].dataset, f = $el;
+                   f.elements['cat-name'].value = d.name || ''; f.elements['cat-description'].value = d.description || '';
+                   f.elements['cat-icon'].value = d.icon || 'fa-book'; f.elements['cat-color'].value = d.color || 'teal';
+                   f.elements['cat-sort_order'].value = d.sort || 0; f.elements['cat-is_active'].checked = d.active !== 'no';">
+        {% csrf_token %}
+        <p class="help-h4">Add or change a topic</p>
+        <label class="fx-label">Topic to change
+            <select name="cat-id" class="field mt-1 w-full">
+                <option value="">A new topic</option>
+                {% for c in categories %}<option value="{{ c.pk }}" data-name="{{ c.name }}" data-description="{{ c.description }}" data-icon="{{ c.icon }}" data-color="{{ c.color }}" data-sort="{{ c.sort_order }}" data-active="{{ c.is_active|yesno:'yes,no' }}">{{ c.name }}</option>{% endfor %}
+            </select>
+        </label>
+        {% for field in category_form %}
+            <label class="fx-label">{{ field.label }}{{ field }}</label>
+        {% endfor %}
+        <p class="help-hint">Icon: a Font Awesome 5 name such as fa-chart-line. Colour: teal, sky, amber, violet, rose, emerald, cyan.</p>
+        <button class="btn btn-primary btn-sm mt-3" type="submit">Save topic</button>
+        <p class="help-muted mt-4"><i class="fas fa-comments"></i> {{ waitlist }} user{{ waitlist|pluralize }} asked to be told when live chat opens.</p>
+    </form>
+</div>
+{% endblock %}

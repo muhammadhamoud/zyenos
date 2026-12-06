@@ -1,0 +1,34 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}Live chat · Help center · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Live chat with support" page_subtitle="Coming soon. Until then, tickets reach the same team." %}
+{% endblock %}
+{% block content %}
+{% include 'helpcenter/_tabs.html' with tab='chat' %}
+
+<div class="help-chat mt-4">
+    <div class="card help-chat-preview" aria-hidden="true">
+        <div class="help-chat-top"><span class="help-chat-dot"></span><strong>Support</strong><em>usually replies in a few minutes</em></div>
+        <div class="help-bubble is-support">Hi{% with name=request.user.display_name|default:request.user.first_name %}{% if name %} {{ name }}{% endif %}{% endwith %}, how can we help today?</div>
+        <div class="help-bubble is-me">The budget column is empty for one hotel.</div>
+        <div class="help-bubble is-support">Let me check the version for that property… found it, the budget was not approved yet.</div>
+        <div class="help-chat-input"><span>Type a message…</span><i class="fas fa-paper-plane"></i></div>
+    </div>
+    <div class="card p-6 help-chat-text">
+        <span class="badge badge-info">Coming soon</span>
+        <h2>Chat with the support team, right here</h2>
+        <p class="help-muted">Ask a quick question without leaving the page you are on: the support team sees which page and property you are looking at, and the conversation is kept with your tickets.</p>
+        <ul class="help-tips mt-4">
+            <li><i class="fas fa-check"></i> Answers during support hours, a ticket outside them.</li>
+            <li><i class="fas fa-check"></i> Share a screenshot in the chat.</li>
+            <li><i class="fas fa-check"></i> Turn a chat into a ticket when it needs more work.</li>
+        </ul>
+        <form method="post" class="mt-5 flex flex-wrap gap-2">
+            {% csrf_token %}
+            <button class="btn {% if on_waitlist %}btn-secondary{% else %}btn-primary{% endif %}" type="submit">{% if on_waitlist %}<i class="fas fa-bell-slash"></i> Stop notifying me{% else %}<i class="fas fa-bell"></i> Notify me when it opens{% endif %}</button>
+            <a href="{% url 'help:ticket-new' %}" class="btn btn-secondary"><i class="fas fa-ticket-alt"></i> Open a ticket now</a>
+        </form>
+        {% if on_waitlist %}<p class="help-muted mt-3"><i class="fas fa-check-circle text-emerald-500"></i> You are on the list.</p>{% endif %}
+    </div>
+</div>
+{% endblock %}

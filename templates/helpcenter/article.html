@@ -1,0 +1,81 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{{ article.title }} · Help center · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Help center" page_subtitle=article.get_kind_display %}
+{% endblock %}
+{% block content %}
+{% comment %}One help article (views.ArticleView): video (YouTube, privacy-enhanced embed), presentation (embed link or
+PDF shown inline), the Markdown body (markdown.render: escaped, safe subset), file download, feedback, related.{% endcomment %}
+{% include 'helpcenter/_tabs.html' with tab='articles' %}
+
+<div class="help-article-grid mt-4">
+    <article class="card help-article">
+        <header class="help-article-head">
+            <p class="help-card-kind help-ink help-c-{{ article.color }}"><i class="fas {{ article.icon }}"></i> {{ article.get_kind_display }}{% if article.duration %} · {{ article.duration }}{% endif %}{% if article.category %} · <a class="link" href="{{ article.category.get_absolute_url }}">{{ article.category.name }}</a>{% endif %}</p>
+            <h1>{{ article.title }}</h1>
+            {% if article.summary %}<p class="help-lead">{{ article.summary }}</p>{% endif %}
+            <p class="help-meta">Updated {{ article.updated_at|date:"d M Y" }} · {{ article.views }} view{{ article.views|pluralize }}
+                {% if not article.is_published %} · <span class="badge badge-warning">Draft: only you see it</span>{% endif %}
+                {% if can_manage %} · <a class="link" href="{% url 'help:article-edit' article.pk %}"><i class="fas fa-edit"></i> Edit</a>{% endif %}
+            </p>
+        </header>
+
+        {% if video %}
+        <div class="help-embed help-embed-video">
+            <iframe src="{{ video }}" title="{{ article.title }}" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        </div>
+        {% endif %}
+
+        {% if slides %}
+        <div class="help-embed help-embed-slides">
+            <iframe src="{{ slides }}" title="{{ article.title }}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
+        {% elif file_is_pdf and article.kind in 'presentation material' %}
+        <div class="help-embed help-embed-pdf">
+            <iframe src="{% url 'help:article-file' article.slug %}" title="{{ file_name }}" loading="lazy"></iframe>
+        </div>
+        {% endif %}
+
+        {% if file_name %}
+        <a class="help-file" href="{% url 'help:article-file' article.slug %}?download=1">
+            <span class="help-file-icon"><i class="fas {% if file_is_pdf %}fa-file-pdf{% elif '.ppt' in file_name %}fa-file-powerpoint{% elif '.xls' in file_name %}fa-file-excel{% elif '.doc' in file_name %}fa-file-word{% else %}fa-file{% endif %}"></i></span>
+            <span class="min-w-0"><strong>{{ file_name }}</strong><em>Download the file</em></span>
+            <i class="fas fa-download"></i>
+        </a>
+        {% endif %}
+
+        {% if body %}<div class="help-prose">{{ body }}</div>{% endif %}
+
+        <section id="feedback" class="help-feedback">
+            <p class="help-h4">Was this helpful?</p>
+            <form method="post" class="help-feedback-row">
+                {% csrf_token %}
+                <button name="helpful" value="yes" class="btn btn-secondary btn-sm{% if my_feedback and my_feedback.helpful %} is-active{% endif %}"><i class="fas fa-thumbs-up"></i> Yes</button>
+                <button name="helpful" value="no" class="btn btn-secondary btn-sm{% if my_feedback and not my_feedback.helpful %} is-active{% endif %}"><i class="fas fa-thumbs-down"></i> No</button>
+                {% if can_manage %}<span class="help-muted">{{ votes.yes }} yes · {{ votes.no }} no</span>{% endif %}
+            </form>
+            <p class="help-muted mt-2">Still stuck? <a class="link" href="{% url 'help:ticket-new' %}?subject={{ article.title|urlencode }}&amp;page={{ request.path|urlencode }}">Open a ticket about this</a>.</p>
+        </section>
+    </article>
+
+    <aside class="help-side">
+        {% if toc|length > 1 %}
+        <nav class="card p-4 help-toc" aria-label="On this page">
+            <p class="help-h4">On this page</p>
+            {% for h in toc %}<a href="#{{ h.id }}" class="help-toc-l{{ h.level }}">{{ h.title }}</a>{% endfor %}
+        </nav>
+        {% endif %}
+        {% if related %}
+        <div class="card p-4{% if toc|length > 1 %} mt-4{% endif %}">
+            <p class="help-h4">Related</p>
+            {% for a in related %}<a href="{{ a.get_absolute_url }}" class="help-mini-article"><i class="fas {{ a.icon }} help-ink help-c-{{ a.color }}"></i><span>{{ a.title }}</span></a>{% endfor %}
+        </div>
+        {% endif %}
+        <div class="card p-4 mt-4">
+            <p class="help-h4">Need a person?</p>
+            <p class="help-muted">The support team answers tickets in the portal; you get a notice in the bell.</p>
+            <a href="{% url 'help:ticket-new' %}?subject={{ article.title|urlencode }}&amp;page={{ request.path|urlencode }}" class="btn btn-primary btn-sm mt-3"><i class="fas fa-ticket-alt"></i> Open a ticket</a>
+        </div>
+    </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{{ ticket.number }} {{ ticket.subject }} · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title=ticket.number page_subtitle=ticket.subject|truncatechars:70 %}
+{% endblock %}
+{% block content %}
+{% comment %}One ticket (views.TicketView): the conversation, a reply box, and the ticket's details. The support
+team also assigns it, sets priority and status, and writes internal notes (never shown to the requester).{% endcomment %}
+{% include 'helpcenter/_tabs.html' with tab='tickets' %}
+
+<div class="help-article-grid mt-4">
+    <div class="min-w-0">
+        <div class="card help-thread">
+            {% for m in thread %}
+                {% if m.is_event %}
+                <div class="help-event"><i class="fas fa-circle"></i> {{ m.body }} · {{ m.author.get_full_name|default:m.author.email|default:"Portal" }} · {{ m.created_at|date:"d M H:i" }}</div>
+                {% else %}
+                <div class="help-msg{% if m.author_id == ticket.requester_id %} is-requester{% else %} is-support{% endif %}{% if m.is_internal %} is-internal{% endif %}"{% if forloop.last %} id="latest"{% endif %}>
+                    <div class="help-msg-head">
+                        {% include 'components/avatar.html' with user=m.author size='h-8 w-8 text-xs' %}
+                        <strong>{{ m.author.get_full_name|default:m.author.email|default:"Deleted user" }}</strong>
+                        {% if m.author_id != ticket.requester_id %}<span class="badge badge-info">Support</span>{% endif %}
+                        {% if m.is_internal %}<span class="badge badge-warning"><i class="fas fa-lock"></i> Internal note</span>{% endif %}
+                        <em>{{ m.created_at|date:"d M Y H:i" }}</em>
+                    </div>
+                    <div class="help-msg-body">{{ m.body|linebreaksbr }}</div>
+                    {% if m.attachment %}
+                    <a class="help-file help-file-sm" href="{% url 'help:ticket-file' ticket.pk m.pk %}"><span class="help-file-icon"><i class="fas fa-paperclip"></i></span><span class="min-w-0"><strong>{{ m.attachment_name }}</strong></span><i class="fas fa-download"></i></a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        {% if can_reply %}
+        <form method="post" enctype="multipart/form-data" class="card p-4 mt-4 help-reply">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reply">
+            <label for="{{ form.body.id_for_label }}" class="help-h4">Reply</label>
+            {{ form.body }}
+            <div class="help-reply-row">
+                <label class="help-attach"><i class="fas fa-paperclip"></i> {{ form.attachment }}</label>
+                {% if is_support %}<label class="help-inline-check">{{ form.internal }} Internal note</label>{% endif %}
+                <button class="btn btn-primary btn-sm ml-auto" type="submit"><i class="fas fa-paper-plane"></i> Send</button>
+            </div>
+            {% if ticket.status == 'resolved' and not is_support %}<p class="help-muted mt-2">Replying reopens the ticket.</p>{% endif %}
+        </form>
+        {% else %}
+        <div class="dm-note mt-4">This ticket is closed. <a class="link" href="{% url 'help:ticket-new' %}?subject={{ ticket.subject|urlencode }}">Open a new ticket</a> if you still need help.</div>
+        {% endif %}
+    </div>
+
+    <aside class="help-side">
+        <div class="card p-4">
+            <p class="help-h4">Details</p>
+            <dl class="help-dl">
+                <dt>Status</dt><dd><span class="help-status help-status-{{ ticket.status }}">{{ ticket.get_status_display }}</span></dd>
+                <dt>Priority</dt><dd><span class="help-prio help-prio-{{ ticket.priority }}">{{ ticket.get_priority_display }}</span></dd>
+                <dt>Type</dt><dd>{{ ticket.get_category_display }}</dd>
+                <dt>Opened by</dt><dd>{{ ticket.requester.get_full_name|default:ticket.requester.email }}<br><span class="help-muted">{{ ticket.created_at|date:"d M Y H:i" }}</span></dd>
+                {% if ticket.property %}<dt>Property</dt><dd>{{ ticket.property.name }}</dd>{% endif %}
+                {% if ticket.page_url %}<dt>Page</dt><dd><a class="link break-all" href="{{ ticket.page_url }}">{{ ticket.page_url|truncatechars:40 }}</a></dd>{% endif %}
+                <dt>Assigned</dt><dd>{% if ticket.assignee %}{{ ticket.assignee.get_full_name|default:ticket.assignee.email }}{% else %}<span class="help-muted">Not yet</span>{% endif %}</dd>
+            </dl>
+            {% if not is_support %}
+                {% if ticket.status in 'open in_progress waiting' %}
+                <form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="action" value="status"><input type="hidden" name="status" value="resolved">
+                    <button class="btn btn-secondary btn-sm w-full" type="submit"><i class="fas fa-check"></i> My problem is solved</button></form>
+                {% elif ticket.status == 'resolved' %}
+                <form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="action" value="status"><input type="hidden" name="status" value="open">
+                    <button class="btn btn-secondary btn-sm w-full" type="submit"><i class="fas fa-undo"></i> Reopen</button></form>
+                {% endif %}
+            {% endif %}
+        </div>
+
+        {% if is_support %}
+        <form method="post" class="card p-4 mt-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="status">
+            <p class="help-h4">Status</p>
+            <div class="help-status-buttons">
+                {% for v, l in statuses %}<button type="submit" name="status" value="{{ v }}" class="help-status help-status-{{ v }}{% if ticket.status == v %} is-current{% endif %}">{{ l }}</button>{% endfor %}
+            </div>
+        </form>
+        <form method="post" class="card p-4 mt-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="manage">
+            <p class="help-h4">Assign and prioritise</p>
+            <label class="fx-label">Assigned to
+                <select name="assignee" class="field mt-1 w-full"><option value="">Nobody</option>{% for u in team %}<option value="{{ u.pk }}"{% if ticket.assignee_id == u.pk %} selected{% endif %}>{{ u.get_full_name|default:u.email }}{% if u.pk == request.user.pk %} (me){% endif %}</option>{% endfor %}</select>
+            </label>
+            <label class="fx-label">Priority
+                <select name="priority" class="field mt-1 w-full">{% for v, l in priorities %}<option value="{{ v }}"{% if ticket.priority == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+            </label>
+            <button class="btn btn-primary btn-sm mt-3" type="submit">Save</button>
+        </form>
+        {% endif %}
+    </aside>
+</div>
+{% endblock %}

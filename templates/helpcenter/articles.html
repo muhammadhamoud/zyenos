@@ -1,0 +1,40 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}{% if q %}Search{% elif category %}{{ category.name }}{% elif kind_label %}{{ kind_label }}{% else %}Guides &amp; tutorials{% endif %} · Help center · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Guides & tutorials" page_subtitle="Search the help content or browse by type and topic." %}
+{% endblock %}
+{% block content %}
+{% include 'helpcenter/_tabs.html' with tab='articles' %}
+
+<div class="card mt-4">
+    <form method="get" class="toolbar help-filter">
+        <div class="toolbar-search"><i class="fas fa-search"></i><input class="field w-full" type="search" name="q" value="{{ q }}" placeholder="Search guides, tutorials and FAQs…"></div>
+        <select name="category" class="field help-filter-select" aria-label="Topic" onchange="this.form.submit()">
+            <option value="">All topics</option>
+            {% for c in categories %}<option value="{{ c.slug }}"{% if category and category.pk == c.pk %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+        <input type="hidden" name="kind" value="{{ kind }}">
+        <button class="btn btn-secondary btn-sm" type="submit">Search</button>
+        {% if can_manage %}<a href="{% url 'help:article-new' %}{% if kind %}?kind={{ kind }}{% endif %}" class="btn btn-primary btn-sm ml-auto"><i class="fas fa-plus"></i> New article</a>{% endif %}
+    </form>
+    <div class="help-chips">
+        <a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}{% if category %}category={{ category.slug }}{% endif %}" class="help-chip{% if not kind %} is-on{% endif %}">All</a>
+        {% for k, label, icon in kinds %}
+            <a href="?kind={{ k }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if category %}&amp;category={{ category.slug }}{% endif %}" class="help-chip{% if kind == k %} is-on{% endif %}"><i class="fas {{ icon }}"></i> {{ label }}{% if k != 'faq' and k != 'release' %}s{% endif %}</a>
+        {% endfor %}
+    </div>
+</div>
+
+{% if articles %}
+<p class="help-muted mt-4">{{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }}{% if q %} for "{{ q }}"{% endif %}{% if category %} in {{ category.name }}{% endif %}.</p>
+<div class="help-cards mt-2">
+    {% for a in articles %}{% include 'helpcenter/_card.html' with a=a %}{% endfor %}
+</div>
+{% include 'components/pagination.html' %}
+{% else %}
+<div class="help-empty card mt-4">
+    <i class="fas fa-search"></i>
+    <p>Nothing found{% if q %} for "{{ q }}"{% endif %}. Try other words, or <a class="link" href="{% url 'help:ticket-new' %}?subject={{ q|urlencode }}">ask the support team</a>.</p>
+</div>
+{% endif %}
+{% endblock %}

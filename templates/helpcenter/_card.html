@@ -1,0 +1,10 @@
+{% comment %}One article card. Param: a (decorated by views.decorate: icon, color, thumb, teaser).{% endcomment %}
+<a href="{{ a.get_absolute_url }}" class="help-card lift-card">
+    {% if a.thumb %}<span class="help-card-thumb"><img src="{{ a.thumb }}" alt="" loading="lazy"><i class="fas fa-play"></i></span>{% endif %}
+    <span class="help-card-body">
+        <span class="help-card-kind help-ink help-c-{{ a.color }}"><i class="fas {{ a.icon }}"></i> {{ a.get_kind_display }}{% if a.duration %} · {{ a.duration }}{% endif %}{% if not a.is_published %} · <b class="text-amber-600">Draft</b>{% endif %}</span>
+        <strong class="help-card-title">{{ a.title }}</strong>
+        <span class="help-card-teaser">{{ a.teaser }}</span>
+        {% if a.category %}<span class="help-card-cat">{{ a.category.name }}</span>{% endif %}
+    </span>
+</a>

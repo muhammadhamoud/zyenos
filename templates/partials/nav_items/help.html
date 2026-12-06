@@ -1,0 +1,56 @@
+{% comment %}Navbar help menu (apps/core/common/header_navigation.py, key "help"). help_open_tickets comes from
+apps.helpcenter.context_processors.help_menu. "About this page" opens a ticket with the current page filled in.{% endcomment %}
+<div
+    x-data="{ open: false }"
+    @click.outside="open = false"
+    @keydown.escape.window="open = false"
+    class="group relative"
+>
+    <a
+        href="{% url 'help:home' %}"
+        @click.prevent="open = !open"
+        :aria-expanded="open"
+        class="app-bar-icon"
+        aria-label="Help and support"
+        title="Help and support"
+    >
+        <i class="fas fa-question-circle text-base"></i>
+        {% if help_open_tickets %}<span class="dm-count app-bar-badge" title="{{ help_open_tickets }} open ticket{{ help_open_tickets|pluralize }}">{{ help_open_tickets }}</span>{% endif %}
+    </a>
+
+    <div
+        x-show="open"
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0 translate-y-2 scale-95"
+        x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+        x-transition:leave-end="opacity-0 translate-y-2 scale-95"
+        x-cloak
+        class="dm-menu app-bar-menu absolute right-0 top-12 z-50 rounded-xl border border-slate-200 bg-white p-2 shadow-panel dark:border-slate-700 dark:bg-slate-900"
+    >
+        <p class="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Help and support</p>
+        <a href="{% url 'help:home' %}" class="dm-menu-item">
+            <span class="dm-menu-icon"><i class="fas fa-life-ring"></i></span>
+            <span><strong>Help center</strong><em>Guides, video tutorials, material and FAQs</em></span>
+        </a>
+        <a href="{% url 'help:articles' %}?kind=tutorial" class="dm-menu-item">
+            <span class="dm-menu-icon"><i class="fas fa-play-circle"></i></span>
+            <span><strong>Video tutorials</strong><em>Short walkthroughs of the portal</em></span>
+        </a>
+        <a href="{% url 'help:ticket-new' %}?page={{ request.get_full_path|urlencode }}" class="dm-menu-item">
+            <span class="dm-menu-icon"><i class="fas fa-ticket-alt"></i></span>
+            <span><strong>Ask about this page</strong><em>Open a ticket; the page is filled in for you</em></span>
+        </a>
+        <a href="{% url 'help:tickets' %}" class="dm-menu-item">
+            <span class="dm-menu-icon"><i class="fas fa-inbox"></i></span>
+            <span><strong>{% if user.is_superuser %}Support tickets{% else %}My tickets{% endif %}</strong><em>{% if help_open_tickets %}{{ help_open_tickets }} open{% else %}None open{% endif %}</em></span>
+            {% if help_open_tickets %}<b class="dm-count">{{ help_open_tickets }}</b>{% endif %}
+        </a>
+        <a href="{% url 'help:chat' %}" class="dm-menu-item">
+            <span class="dm-menu-icon"><i class="fas fa-comments"></i></span>
+            <span><strong>Live chat</strong><em>Coming soon</em></span>
+            <span class="badge badge-info">Soon</span>
+        </a>
+    </div>
+</div>

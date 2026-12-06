@@ -117,6 +117,28 @@ SIDEBAR_MENU = [
         ],
         "card": True,
     },
+    {
+        # Help center (apps/helpcenter), for everyone signed in. Also the ? menu in the navbar.
+        "title": "Help and support",
+        "items": [
+            {
+                "label": "Help center",
+                "icon": "fas fa-life-ring",
+                "url_name": "help:home",
+                "active_names": [("help", "home"), ("help", "articles"), ("help", "article"), ("help", "manage"),
+                                 ("help", "article-new"), ("help", "article-edit")],
+                "icon_classes": "bg-violet-100 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400",
+            },
+            {
+                "label": "Support tickets",
+                "icon": "fas fa-ticket-alt",
+                "url_name": "help:tickets",
+                "active_names": [("help", "tickets"), ("help", "ticket"), ("help", "ticket-new"), ("help", "chat")],
+                "icon_classes": "bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400",
+            },
+        ],
+        "card": True,
+    },
     # {
     #     "title": "Administration",
     #     "items": [

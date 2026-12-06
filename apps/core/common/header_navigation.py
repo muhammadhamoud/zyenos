@@ -68,6 +68,11 @@ HEADER_MENU = [
     },
 
     {
+        "key": "help",
+        "type": "custom",
+        "component": "help_menu",
+    },
+    {
         "key": "theme_toggle",
         "type": "custom",
         "component": "theme_toggle",

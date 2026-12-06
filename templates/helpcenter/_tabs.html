@@ -1,0 +1,8 @@
+{% comment %}Help center tabs. Param: tab (home, articles, tickets, chat, manage).{% endcomment %}
+<nav class="dm-tabs" aria-label="Help center">
+    <a href="{% url 'help:home' %}" class="{% if tab == 'home' %}is-on{% endif %}"><i class="fas fa-life-ring text-xs"></i> Help center</a>
+    <a href="{% url 'help:articles' %}" class="{% if tab == 'articles' %}is-on{% endif %}"><i class="fas fa-book-open text-xs"></i> Guides &amp; tutorials</a>
+    <a href="{% url 'help:tickets' %}" class="{% if tab == 'tickets' %}is-on{% endif %}"><i class="fas fa-ticket-alt text-xs"></i> Support tickets{% if help_open_tickets %} <b class="dm-count">{{ help_open_tickets }}</b>{% endif %}</a>
+    <a href="{% url 'help:chat' %}" class="{% if tab == 'chat' %}is-on{% endif %}"><i class="fas fa-comments text-xs"></i> Live chat <span class="badge badge-info">Soon</span></a>
+    {% if can_manage %}<a href="{% url 'help:manage' %}" class="{% if tab == 'manage' %}is-on{% endif %}"><i class="fas fa-edit text-xs"></i> Manage content</a>{% endif %}
+</nav>

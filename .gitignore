@@ -11,6 +11,7 @@ static/img/logos/
 templates/partials/logos/
 svgo.config.js
 media/
+private_media/
 logs/
 .DS_Store
 /var/

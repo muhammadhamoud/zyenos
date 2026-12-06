@@ -139,6 +139,16 @@
                 </a>
             {% endif %}
 
+            <a
+                href="{% url 'help:home' %}"
+                class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+            >
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400">
+                    <i class="fas fa-life-ring"></i>
+                </span>
+                <span>Help and support</span>
+            </a>
+
             <div class="my-2 border-t border-slate-200 dark:border-slate-700"></div>
 
             <form method="post" action="{% url 'logout' %}">
