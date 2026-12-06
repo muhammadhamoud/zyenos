@@ -1,0 +1,84 @@
+{% extends 'layouts/dashboard.html' %}
+{% block title %}Exchange rates · {{ APP_NAME }}{% endblock %}
+{% block navbar %}
+    {% include 'partials/navbar.html' with page_title="Exchange rates" page_subtitle="Monthly conversion tables per portfolio: convert every property into USD, EUR, constant USD or any currency." %}
+{% endblock %}
+{% block content %}
+{% comment %}Exchange rate tables of the working scope (apps/planning/exchange/views.py HomeView). Styles: .fx-* in design.css.{% endcomment %}
+{% include "dataops/_tabs.html" %}
+
+<div class="fx-intro card mt-4 p-4">
+    <div class="min-w-0">
+        <p class="fx-eyebrow">Working on</p>
+        <h2 class="fx-title">{{ scope.label|default:"No property" }}</h2>
+        <p class="fx-sub">Each table converts the properties' own currencies into one target currency, month by month. Every country that uses the same currency shares one row, so all euro countries convert with the EUR rate.</p>
+    </div>
+    <div class="fx-intro-actions">
+        <a href="{% url 'exchange:currencies' %}" class="btn btn-secondary btn-sm"><i class="fas fa-coins"></i> Currencies</a>
+        {% if owners %}<a href="#new-table" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> New table</a>{% endif %}
+    </div>
+    {% if usage %}
+    <div class="fx-usage">
+        {% for code, u in usage %}
+            <span class="fx-chip" title="{{ u.countries|join:', ' }}"><b>{{ code }}</b> {{ u.count }} propert{{ u.count|pluralize:"y,ies" }}{% if u.countries %} · {{ u.countries|slice:":4"|join:", " }}{% if u.countries|length > 4 %} +{{ u.countries|length|add:"-4" }}{% endif %}{% endif %}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+
+<div class="card mt-4">
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead><tr><th>Table</th><th>For</th><th>Into</th><th>Type</th><th>As of</th><th class="text-right">Rates</th><th>Updated</th></tr></thead>
+            <tbody>
+            {% for t in tables %}
+                <tr>
+                    <td>
+                        <a class="link font-medium" href="{% url 'exchange:table' t.pk %}">{{ t.name }}</a>
+                        {% if t.is_latest %}<span class="badge badge-info ml-1">Latest</span>{% endif %}
+                        {% if t.is_sample %}<span class="badge badge-warning ml-1">Sample</span>{% endif %}
+                        {% if not t.editable %}<span class="fx-lock" title="You can view this table but not change it"><i class="fas fa-lock"></i></span>{% endif %}
+                        {% if t.basis %}<p class="fx-cell-sub">{{ t.basis }}</p>{% endif %}
+                    </td>
+                    <td class="text-sm">{% if t.portfolio %}<i class="fas fa-layer-group fx-dim"></i> {{ t.portfolio.name }}{% else %}<i class="fas fa-building fx-dim"></i> {{ t.organization.name }}{% endif %}</td>
+                    <td><span class="fx-code">{{ t.target.code }}</span> <span class="fx-dim">{{ t.target.symbol }}</span></td>
+                    <td class="text-sm">{{ t.get_kind_display }}</td>
+                    <td class="text-sm whitespace-nowrap">{{ t.as_of|date:"d M Y" }}</td>
+                    <td class="text-right tabular-nums">{{ t.rate_count }}</td>
+                    <td class="text-xs fx-dim whitespace-nowrap">{{ t.updated_at|date:"d M Y H:i" }}{% if t.updated_by %}<br>{{ t.updated_by.get_full_name|default:t.updated_by.email }}{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="py-8 text-center fx-dim">No exchange rate table for {{ scope.label|default:"this scope" }} yet.{% if owners %} Create one below.{% else %} Ask an Owner or Admin, or choose one of your portfolios in the navbar.{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if owners %}
+<form id="new-table" method="post" class="card fx-form mt-4 p-4">
+    {% csrf_token %}
+    <h3 class="fx-h3"><i class="fas fa-plus-circle"></i> New table</h3>
+    <p class="fx-sub">Lists the working scope's currencies to start with; add more in the table. For a constant table from existing rates, open that table and use <em>New version / constant</em>.</p>
+    <div class="fx-form-grid">
+        <label>Name<input class="field mt-1 w-full" name="name" required maxlength="120" placeholder="e.g. Europe → USD, budget rates 2027"></label>
+        <label>Into (target currency)
+            <select class="field mt-1 w-full" name="target" required>
+                {% for c in currencies %}<option value="{{ c.code }}" data-code="{{ c.code }}"{% if c.code == 'USD' %} selected{% endif %}>{{ c.name }} {{ c.symbol }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Type
+            <select class="field mt-1 w-full" name="kind">{% for v, l in kinds %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+        </label>
+        <label>For
+            <select class="field mt-1 w-full" name="owner" required>
+                {% for v, l, _o in owners %}<option value="{{ v }}"{% if v == default_owner %} selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>As of<input class="field mt-1 w-full" type="date" name="as_of" value="{{ today|date:'Y-m-d' }}"></label>
+        <label>Source of the rates (optional)<input class="field mt-1 w-full" name="basis" maxlength="160" placeholder="e.g. Month-end rates, central bank"></label>
+    </div>
+    <div class="mt-4 flex justify-end"><button class="btn btn-primary" type="submit"><i class="fas fa-check"></i> Create table</button></div>
+</form>
+{% endif %}
+{% endblock %}

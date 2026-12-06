@@ -70,6 +70,11 @@ class MappingOverviewView(MappingAccessMixin, BreadcrumbMixin, TemplateView):
         context['scope'] = scope
         context['has_multiple_properties'] = len(context.get('available_properties') or get_accessible_properties(self.request.user)) > 1
         context['can_sync'] = can_manage_mappings(self.request.user)
+        from django.db.models import Count as models_count, Max
+        from apps.planning.exchange.services import currency_usage, tables_for_scope
+        rate_tables = tables_for_scope(self.request.user, scope)
+        context['exchange'] = {**rate_tables.aggregate(count=models_count('id'), latest=Max('as_of')),
+                               'currencies': len(currency_usage(scope.properties)) if scope else 0}
         context['breadcrumbs'] = [
             ('Dashboard', reverse('analytics:metrics')),
             ('Settings', ''),

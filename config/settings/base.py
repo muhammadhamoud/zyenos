@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     'apps.dataops.files.apps.DataOpsFilesConfig',
     'apps.planning.budget.apps.PlanningBudgetConfig',
     'apps.planning.forecast.apps.PlanningForecastConfig',
+    'apps.planning.exchange.apps.PlanningExchangeConfig',
     'apps.settings.mappings.apps.SettingsMappingsConfig',
     'apps.api.apps.ApiConfig',
     'apps.jobs.apps.JobsConfig',            # background jobs (code syncs, standard mappings): apps/jobs/runner.py
@@ -123,6 +124,7 @@ DB_APP_SCHEMAS = {
     'settingsmappings': os.getenv('DB_SETTINGS_SCHEMA', 'settings'),   # mapping hierarchies and codes
     'powerbiembedded': os.getenv('DB_POWERBI_SCHEMA', 'powerbi'),      # reports, groups, subscriptions, audit
     'dataopsfiles': os.getenv('DB_DATAOPS_SCHEMA', 'dataops'),         # files, uploads, loads, reload requests
+    'planningexchange': os.getenv('DB_PLANNING_SCHEMA', 'planning'),   # currencies, exchange rate tables and rates
 }
 DB_SEARCH_PATH = list(dict.fromkeys([DB_SCHEMA, *DB_APP_SCHEMAS.values()]))
 OPERA_CONFIG_SCHEMA = os.getenv('OPERA_CONFIG_SCHEMA', 'config')

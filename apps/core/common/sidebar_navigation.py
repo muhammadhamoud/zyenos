@@ -107,6 +107,13 @@ SIDEBAR_MENU = [
                 "active_names": [("dataops", "requests")],
                 "icon_classes": "bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400",
             },
+            {
+                "label": "Exchange rates",
+                "icon": "fas fa-coins",
+                "url_name": "exchange:home",
+                "active_names": [("exchange", "home"), ("exchange", "table"), ("exchange", "currencies")],
+                "icon_classes": "bg-teal-100 text-teal-700 dark:bg-teal-500/10 dark:text-teal-400",
+            },
         ],
         "card": True,
     },

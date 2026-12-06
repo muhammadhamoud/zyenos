@@ -42,6 +42,10 @@
             <span><strong>Reload requests</strong><em>{% if dataops_open_count %}{{ dataops_open_count }} open{% else %}None open{% endif %}</em></span>
             {% if dataops_open_count %}<b class="dm-count">{{ dataops_open_count }}</b>{% endif %}
         </a>
+        <a href="{% url 'exchange:home' %}" class="dm-menu-item">
+            <span class="dm-menu-icon"><i class="fas fa-coins"></i></span>
+            <span><strong>Exchange rates</strong><em>Monthly conversion tables per portfolio</em></span>
+        </a>
         {% if dataops_open_latest %}
             <p class="mt-2 border-t border-slate-100 px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800">Open requests</p>
             {% for r in dataops_open_latest %}

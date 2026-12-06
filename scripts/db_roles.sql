@@ -22,7 +22,7 @@ BEGIN
         CREATE ROLE portal_app LOGIN;
     END IF;
     EXECUTE format('ALTER ROLE portal_app WITH LOGIN PASSWORD %L', portal_password);
-    ALTER ROLE portal_app SET search_path = portal, settings, powerbi, dataops;
+    ALTER ROLE portal_app SET search_path = portal, settings, powerbi, dataops, planning;
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO portal_app', current_database());
 
     -- The portal's own schema: full control, including the tables Django already created.
@@ -43,9 +43,11 @@ BEGIN
     CREATE SCHEMA IF NOT EXISTS settings;
     CREATE SCHEMA IF NOT EXISTS powerbi;
     CREATE SCHEMA IF NOT EXISTS dataops;
+    CREATE SCHEMA IF NOT EXISTS planning;
     ALTER SCHEMA settings OWNER TO portal_app;
     ALTER SCHEMA powerbi OWNER TO portal_app;
     ALTER SCHEMA dataops OWNER TO portal_app;
+    ALTER SCHEMA planning OWNER TO portal_app;
 
     -- Loader schemas the portal reads: config (mapping sources), reservation (companies and
     -- travel agents on reservations), reporting (the metrics view, once it exists).
@@ -61,5 +63,5 @@ BEGIN
     -- Nothing else: no access to etl, no write access to loader data.
     REVOKE CREATE ON SCHEMA public FROM portal_app;
 
-    RAISE NOTICE 'portal_app ready: owns schemas portal, settings, powerbi, dataops, reads config/reservation/reporting.';
+    RAISE NOTICE 'portal_app ready: owns schemas portal, settings, powerbi, dataops, planning, reads config/reservation/reporting.';
 END $$;
