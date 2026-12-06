@@ -72,6 +72,8 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/mappings/mappings-overview').then(m => m.MappingsOverviewPage) },
       { path: 'mappings/audit', title: 'Mapping audit', data: { heading: 'Mapping audit', subtitle: "Share of each property's PMS codes mapped to a standard code, per domain." },
         loadComponent: () => import('./pages/mappings/mappings-audit').then(m => m.MappingsAuditPage) },
+      { path: 'mappings/:domain/:level', title: 'Mappings', data: { heading: 'Mappings' },
+        loadComponent: () => import('./pages/mappings/mapping-list').then(m => m.MappingListPage) },
       { path: '**', title: 'Not found', data: { heading: 'Page not found' },
         loadComponent: () => import('./pages/not-found').then(m => m.NotFoundPage) },
     ],

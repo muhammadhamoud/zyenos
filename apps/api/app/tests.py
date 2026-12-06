@@ -674,3 +674,69 @@ class AppMappingsApiTests(TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertIn('.xlsx', r.json()['message'])
         self.assertEqual(c.get('/api/app/mappings/import/status/').json(), {'running': [], 'result': None})
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppMappingListApiTests(TestCase):
+    """Code lists: the Django list view's rows; inline changes and bulk mapping only within a row's own property."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property
+        from apps.settings.mappings.services.registry import MAPPING_DOMAIN_REGISTRY
+        from apps.usermanagement.users.models import User, UserPropertyAccess
+        org = Organization.objects.create(name='ML Org', slug='ml-org', code='MLORG')
+        cls.p1 = Property.objects.create(organization=org, code='ML1', name='List Hotel', resort='MLH1')
+        cls.p2 = Property.objects.create(organization=org, code='ML2', name='Other Hotel', resort='MLH2')
+        cls.admin = User.objects.create_user(email='mladmin@example.com', username='mladmin', password='x')
+        cls.viewer = User.objects.create_user(email='mlviewer@example.com', username='mlviewer', password='x')
+        cls.admin.groups.add(Group.objects.get_or_create(name='Admin')[0])
+        cls.viewer.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        for u in (cls.admin, cls.viewer):
+            for p in (cls.p1, cls.p2):
+                UserPropertyAccess.objects.create(user=u, property=p)
+        c = MAPPING_DOMAIN_REGISTRY['room-types']
+        cls.std = {}
+        for p in (cls.p1, cls.p2):
+            g = c['group_model'].objects.create(property=p, code='GR', name='Guest Rooms')
+            cat = c['category_model'].objects.create(property=p, code='STD', name='Standard', group=g)
+            cls.std[p.pk] = c['mapping_model'].objects.create(property=p, code='KING', name='King', category=cat)
+        cls.d1 = c['detail_model'].objects.create(property=cls.p1, code='K1', name='King room', is_review_required=True)
+        cls.d2 = c['detail_model'].objects.create(property=cls.p2, code='K2', name='King room 2')
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def test_list(self):
+        c = self.login(self.viewer)
+        c.post('/api/app/scope/', {'value': 'all'}, content_type='application/json')
+        d = c.get('/api/app/mappings/room-types/detail/').json()
+        self.assertEqual([l['key'] for l in d['domain']['levels']], ['group', 'category', 'mapping', 'detail'])
+        self.assertEqual(sorted(r['cells'][1]['value'] for r in d['rows']), ['K1', 'K2'])
+        self.assertFalse(d['can_manage'])
+        self.assertEqual(c.get(f'/api/app/mappings/room-types/detail/?property={self.p1.pk}').json()['page']['count'], 1)
+        self.assertEqual(c.get('/api/app/mappings/room-types/detail/?review_required=yes').json()['page']['count'], 1)
+        self.assertEqual(len(c.get('/api/app/mappings/room-types/category/').json()['rows']), 2)
+        self.assertEqual(c.get('/api/app/mappings/nonsense/detail/').status_code, 404)
+        self.assertEqual(c.get('/api/app/mappings/room-types/other/').status_code, 404)
+
+    def test_inline_and_bulk(self):
+        url = f'/api/app/mappings/room-types/detail/{self.d1.pk}/mapping/'
+        self.assertEqual(self.login(self.viewer).post(url, {'value': self.std[self.p1.pk].pk}, content_type='application/json').status_code, 403)
+        c = self.login(self.admin)
+        other = c.post(url, {'value': self.std[self.p2.pk].pk}, content_type='application/json')
+        self.assertEqual(other.status_code, 400)                    # another property's standard code
+        r = c.post(url, {'value': self.std[self.p1.pk].pk}, content_type='application/json').json()
+        self.assertEqual(r['display'], 'KING - King')
+        self.assertFalse(r['review'])                              # mapping a code is the review
+        self.assertEqual(c.post(f'/api/app/mappings/room-types/detail/{self.d1.pk}/name/', {'value': ' '}, content_type='application/json').status_code, 400)
+        self.assertEqual(c.post(f'/api/app/mappings/room-types/detail/{self.d1.pk}/name/', {'value': 'King deluxe'}, content_type='application/json').json()['value'], 'King deluxe')
+        self.assertEqual(c.post(f'/api/app/mappings/room-types/detail/{self.d1.pk}/origin/', {'value': 1}, content_type='application/json').status_code, 404)
+        b = c.post('/api/app/mappings/room-types/bulk/', {'mapping_id': self.std[self.p1.pk].pk, 'detail_ids': [self.d1.pk, self.d2.pk]},
+                   content_type='application/json').json()
+        self.assertEqual(b['level'], 'success')                    # d2 gets its own property's KING
+        self.d2.refresh_from_db()
+        self.assertEqual(self.d2.mapping_id, self.std[self.p2.pk].pk)

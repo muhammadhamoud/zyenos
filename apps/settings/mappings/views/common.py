@@ -1181,22 +1181,29 @@ class BaseDomainInlineUpdateView(MappingManageMixin, DomainViewMixin, View):
 
     def post(self, request, *args, **kwargs):
         obj = get_object_or_404(self.get_object_queryset(), pk=kwargs['pk'])
+        error = self.apply(obj, request.POST.get(self.field_name))
+        if error:
+            return HttpResponseBadRequest(error)
+        return self.render_cell(obj)
 
-        value = parse_int(request.POST.get(self.field_name))
+    def apply(self, obj, raw):
+        """Set the link to the chosen option (one of the row's property). An error text, or None once saved.
+        Also used by the Angular API (apps/api/app/mapping_lists.py)."""
+        value = parse_int(raw)
         if not value:
-            return HttpResponseBadRequest(f'Missing {self.field_name}.')
-
-        related_obj = get_object_or_404(self.get_related_queryset(obj), pk=value)
+            return f'Missing {self.field_name}.'
+        related_obj = self.get_related_queryset(obj).filter(pk=value).first()
+        if related_obj is None:
+            return 'That choice is not available for this property.'
         setattr(obj, self.field_name, related_obj)
         update_fields = [self.field_name, 'updated_by', 'updated_at']
-        obj.updated_by = request.user
+        obj.updated_by = self.request.user
         if getattr(obj, 'is_review_required', False):
             obj.is_review_required = False  # mapping a code is the review
             update_fields.append('is_review_required')
         obj.save(update_fields=update_fields)
         obj.refresh_from_db()
-
-        return self.render_cell(obj)
+        return None
 
     def render_cell(self, obj):
         current_related = getattr(obj, self.field_name, None)
@@ -1290,24 +1297,26 @@ class BaseDomainInlineTextUpdateView(MappingManageMixin, DomainViewMixin, View):
 
     def post(self, request, *args, **kwargs):
         obj = get_object_or_404(self.get_object_queryset(), pk=kwargs['pk'])
-
         if self.field_name not in request.POST:
             return HttpResponseBadRequest(f'Missing {self.field_name}.')
+        error = self.apply(obj, request.POST.get(self.field_name))
+        if error:
+            return HttpResponseBadRequest(error)
+        return self.render_cell(obj)
 
-        value = self.clean_value(request.POST.get(self.field_name))
-
+    def apply(self, obj, raw):
+        """Save the text. An error text, or None once saved (also used by the Angular API)."""
+        value = self.clean_value(raw)
         if not value:
-            return HttpResponseBadRequest(f'{self.field_name} cannot be empty.')
+            return f'{self.field_name} cannot be empty.'
         max_length = obj._meta.get_field(self.field_name).max_length
         if max_length and len(value) > max_length:
-            return HttpResponseBadRequest(f'{self.field_name} can be at most {max_length} characters.')
-
+            return f'{self.field_name} can be at most {max_length} characters.'
         setattr(obj, self.field_name, value)
-        obj.updated_by = request.user
+        obj.updated_by = self.request.user
         obj.save(update_fields=[self.field_name, 'updated_by', 'updated_at'])
         obj.refresh_from_db()
-
-        return self.render_cell(obj)
+        return None
 
     def user_can_manage(self):
         return can_manage_mappings(self.request.user)
@@ -1723,18 +1732,23 @@ class DetailBulkMappingUpdateView(MappingManageMixin, DomainViewMixin, View):
             messages.error(request, 'Bulk mapping is not available for this domain.')
             return self.redirect_back()
 
+        level, message = self.bulk_map(config, parse_int(request.POST.get('mapping_id')),
+                                       parse_int_list(request.POST.getlist('detail_ids')))
+        getattr(messages, level)(request, message)
+        return self.redirect_back()
+
+    def bulk_map(self, config, mapping_id, detail_ids) -> tuple[str, str]:
+        """('success' | 'warning' | 'error', message). Also used by the Angular API."""
+        request = self.request
         detail_model = config['detail_model']
         standard_model = self.get_standard_code_model()
-        mapping_id = parse_int(request.POST.get('mapping_id'))
-        detail_ids = parse_int_list(request.POST.getlist('detail_ids'))
         if not mapping_id:
-            messages.error(request, 'Select a standard code first.')
-            return self.redirect_back()
+            return 'error', 'Select a standard code first.'
         if not detail_ids:
-            messages.error(request, 'Select at least one row.')
-            return self.redirect_back()
-
-        chosen = get_object_or_404(filter_queryset_for_user(standard_model.objects.all(), request.user), pk=mapping_id)
+            return 'error', 'Select at least one row.'
+        chosen = filter_queryset_for_user(standard_model.objects.all(), request.user).filter(pk=mapping_id).first()
+        if chosen is None:
+            return 'error', 'That standard code is not available.'
         details = filter_queryset_for_user(detail_model.objects.all(), request.user).filter(pk__in=detail_ids)
         ids_by_property = defaultdict(list)
         for detail_id, property_id in details.values_list('id', 'property_id'):
@@ -1756,10 +1770,5 @@ class DetailBulkMappingUpdateView(MappingManageMixin, DomainViewMixin, View):
 
         label = ' · '.join(filter(None, [chosen.code, getattr(chosen, 'name', '')]))
         if skipped:
-            messages.warning(
-                request,
-                f'{updated} rows mapped to {label}. {skipped} skipped: their property has no standard code {chosen.code}.',
-            )
-        else:
-            messages.success(request, f'{updated} rows mapped to {label}.')
-        return self.redirect_back()
+            return 'warning', f'{updated} rows mapped to {label}. {skipped} skipped: their property has no standard code {chosen.code}.'
+        return 'success', f'{updated} rows mapped to {label}.'
