@@ -92,3 +92,21 @@ def suggest_username(email: str, exclude_pk=None) -> str:
     while f'{base}{n}' in taken:
         n += 1
     return f'{base}{n}'
+
+
+def send_welcome_again(user, request, actor) -> tuple[str, str]:
+    """Site owner sends the welcome e-mail again. ('success' | 'warning' | 'error', message): used by the Django page
+    and the Angular API. The user's current password keeps working until they choose a new one."""
+    from apps.usermanagement.users.emails import send_welcome_email
+    if not user.is_active:
+        return 'warning', f'{user.email} is inactive: activate the user first, then send the welcome e-mail.'
+    if send_welcome_email(user, request, invited_by=actor):
+        return 'success', f'Welcome e-mail sent again to {user.email}.'
+    return 'error', f'The welcome e-mail to {user.email} could not be sent. Check the e-mail settings (EMAIL_* in .env).'
+
+
+def toggle_active(user) -> bool:
+    """Activate or deactivate a managed user; returns the new state."""
+    user.is_active = not user.is_active
+    user.save(update_fields=['is_active'])
+    return user.is_active

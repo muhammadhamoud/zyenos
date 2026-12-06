@@ -38,6 +38,10 @@ ANGULAR_ROUTES = {
     'profiles:detail': '/profile',
     'profiles:update': '/profile',
     'profiles:change-password': '/profile',
+    'users:list': '/users',
+    'users:create': '/users/new',
+    'users:detail': '/users/{pk}',
+    'users:update': '/users/{pk}/edit',
 }
 
 

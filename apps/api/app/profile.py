@@ -13,7 +13,7 @@ from rest_framework.response import Response
 
 from apps.api.app.views import AppAPIView, user_json
 from apps.usermanagement.profiles.forms import (LOCALE_CHOICES, ProfilePreferencesForm, SelfProfileForm,
-                                                job_title_choices, _timezone_choices)
+                                                job_title_groups, _timezone_choices)
 from apps.usermanagement.profiles.models import Profile
 
 USER_FIELDS = ['first_name', 'last_name', 'display_name', 'job_title', 'phone_number']
@@ -37,17 +37,6 @@ def _access(user) -> list[dict]:
     return rows
 
 
-def _job_titles(current: str) -> list[dict]:
-    """[{"group": "Front Office", "options": [..]}, ...]; a current title not in the list is kept (group "")."""
-    out = []
-    for value, label in job_title_choices(current)[1:]:
-        if isinstance(label, (list, tuple)):
-            out.append({'group': value, 'options': [name for name, _ in label]})
-        else:
-            out.append({'group': '', 'options': [value]})
-    return out
-
-
 def _payload(user) -> dict:
     profile, _ = Profile.objects.get_or_create(user=user)
     return {
@@ -63,7 +52,7 @@ def _payload(user) -> dict:
             'access': _access(user),
         },
         'choices': {
-            'job_titles': _job_titles(user.job_title or ''),
+            'job_titles': job_title_groups(user.job_title or ''),
             'timezones': [z for z, _ in _timezone_choices(profile.timezone)],
             'locales': [{'value': v, 'label': l} for v, l in LOCALE_CHOICES],
             'themes': [{'value': v, 'label': l} for v, l in Profile.ThemePreference.choices],

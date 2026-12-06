@@ -533,7 +533,8 @@ class AngularRedirectTests(TestCase):
         r = self.c.get(reverse('exchange:table', args=[12]) + '?year=2027')
         self.assertEqual(r['Location'], '/app/exchange/12?year=2027')
         self.assertEqual(self.c.get(reverse('profiles:detail'))['Location'], '/app/profile')
-        self.assertEqual(self.c.get(reverse('users:list')).status_code, 200)            # not ported: Django page
+        self.assertEqual(self.c.get(reverse('settings_mappings:overview')).status_code, 200)   # not ported yet: Django page
+        self.assertEqual(self.c.get(reverse('users:detail', args=[5]))['Location'], '/app/users/5')
         self.assertEqual(self.c.get('/dashboard/')['Location'], '/app/dashboard')        # not a Django URL, an Angular path
         self.assertEqual(self.c.get('/no-such-page/').status_code, 404)
         self.assertEqual(self.c.get(reverse('analytics:metrics'), HTTP_HX_REQUEST='true').status_code, 200)   # htmx
@@ -546,3 +547,77 @@ class AngularRedirectTests(TestCase):
         self.assertEqual(self.c.get(url + '?classic=0').status_code, 302)
         with self.settings(ANGULAR_FRONTEND=False):
             self.assertEqual(self.c.get(url).status_code, 200)
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class AppUsersApiTests(TestCase):
+    """Users: only users you manage, the Django forms' rules for roles and access, toggle, welcome e-mail."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property
+        from apps.usermanagement.users.models import User, UserPropertyAccess
+        org = Organization.objects.create(name='US Org', slug='us-org', code='USORG')
+        cls.mine = Property.objects.create(organization=org, code='US1', name='Mine Hotel', resort='USH1')
+        cls.theirs = Property.objects.create(organization=org, code='US2', name='Their Hotel', resort='USH2')
+        cls.site = User.objects.create_superuser(email='site@example.com', username='site', password='x')
+        cls.admin = User.objects.create_user(email='admin@example.com', username='admin', password='x')
+        cls.staff = User.objects.create_user(email='staff@example.com', username='staff', password='x')
+        cls.outside = User.objects.create_user(email='outside@example.com', username='outside', password='x')
+        cls.admin.groups.add(Group.objects.get_or_create(name='Admin')[0])
+        cls.staff.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        for u, p in ((cls.admin, cls.mine), (cls.staff, cls.mine), (cls.outside, cls.mine), (cls.outside, cls.theirs)):
+            UserPropertyAccess.objects.create(user=u, property=p)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def test_access_rules(self):
+        self.assertEqual(self.login(self.staff).get('/api/app/users/').status_code, 403)   # a Viewer manages nobody
+        c = self.login(self.admin)
+        d = c.get('/api/app/users/').json()
+        self.assertEqual([u['email'] for u in d['items']], ['staff@example.com'])   # not themself, not a user beyond their properties
+        self.assertFalse(d['can_send_welcome'])
+        self.assertEqual(c.get(f'/api/app/users/{self.outside.pk}/').status_code, 404)
+        self.assertEqual(c.post(f'/api/app/users/{self.outside.pk}/toggle-active/').status_code, 404)
+        self.assertEqual(c.post(f'/api/app/users/{self.staff.pk}/send-welcome/').status_code, 403)
+        site = self.login(self.site).get('/api/app/users/?q=outside').json()
+        self.assertEqual(site['page']['count'], 1)
+
+    def test_create_edit_toggle(self):
+        c = self.login(self.admin)
+        form = c.get('/api/app/users/form/').json()
+        self.assertFalse(form['can_site_team'])
+        self.assertEqual([p['name'] for p in form['properties']], ['Mine Hotel'])
+        self.assertEqual(c.get('/api/app/users/suggest-username/?email=staff@x.com').json()['username'], 'staff1')
+        body = {'email': 'new@example.com', 'first_name': 'New', 'role': 'Viewer', 'password1': 'Long-enough-pass-9',
+                'password2': 'Long-enough-pass-9', 'is_active': True, 'properties': []}
+        bad = c.post('/api/app/users/', body, content_type='application/json')
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn('properties', bad.json()['errors'])                       # an Admin must give access
+        outside = c.post('/api/app/users/', {**body, 'properties': [self.theirs.pk]}, content_type='application/json')
+        self.assertIn('properties', outside.json()['errors'])                   # not a property they don't have
+        r = c.post('/api/app/users/', {**body, 'properties': [self.mine.pk], 'send_welcome_email': True}, content_type='application/json')
+        self.assertEqual(r.status_code, 201, r.content)
+        from django.core import mail
+        self.assertEqual(len(mail.outbox), 1)
+        pk = r.json()['id']
+        u = c.get(f'/api/app/users/{pk}/').json()
+        self.assertEqual((u['username'], u['role'], u['property_count']), ('new', 'Viewer', 1))
+        edit = c.get(f'/api/app/users/form/{pk}/').json()['user']
+        self.assertEqual(edit['properties'], [self.mine.pk])
+        r = c.post(f'/api/app/users/{pk}/', {**edit, 'role': 'Owner', 'last_name': 'User'}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(c.get(f'/api/app/users/{pk}/').json()['role'], 'Owner')
+        self.assertFalse(c.post(f'/api/app/users/{pk}/toggle-active/').json()['is_active'])
+
+    def test_site_owner_welcome(self):
+        c = self.login(self.site)
+        self.assertTrue(c.get('/api/app/users/form/').json()['can_site_team'])
+        r = c.post(f'/api/app/users/{self.staff.pk}/send-welcome/').json()
+        self.assertEqual(r['level'], 'success')
+        c.post(f'/api/app/users/{self.staff.pk}/toggle-active/')
+        self.assertEqual(c.post(f'/api/app/users/{self.staff.pk}/send-welcome/').json()['level'], 'warning')

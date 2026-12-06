@@ -1,6 +1,7 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { AccessBadges } from '../../shared/access-badges';
 import { SessionStore } from '../../core/session.store';
 import { ThemeMode, ThemeService } from '../../core/theme.service';
 import { ProfileApi, ProfileData } from './profile.api';
@@ -12,7 +13,7 @@ type Prefs = ProfileData['preferences'];
  *  are read-only (set by an admin). The server checks everything with the Django page's forms. */
 @Component({
   selector: 'app-profile',
-  imports: [DatePipe],
+  imports: [DatePipe, AccessBadges],
   template: `
     @let d = data();
     @if (notice()) { <div class="dm-note mb-4"><i class="fas fa-check-circle text-emerald-500"></i> {{ notice() }}</div> }
@@ -65,17 +66,7 @@ type Prefs = ProfileData['preferences'];
               <dt class="text-slate-500">Member since</dt><dd class="col-span-2">{{ d.account.date_joined | date: 'dd MMM y' }}</dd>
               <dt class="text-slate-500">Access</dt>
               <dd class="col-span-2">
-                <div class="badge-group">
-                  @for (a of d.account.access; track $index) {
-                    @switch (a.kind) {
-                      @case ('organization') { <span class="badge badge-brand" title="Organization: every property, also ones added later"><i class="fas fa-building text-[10px]"></i> {{ a.name }} · all</span> }
-                      @case ('cluster') { <span class="badge badge-info" title="Cluster: every property in it"><i class="fas fa-layer-group text-[10px]"></i> {{ a.name }}</span> }
-                      @default { <span class="badge">{{ a.name }}</span> }
-                    }
-                  } @empty {
-                    <span class="text-xs text-slate-400">{{ d.account.is_superuser ? 'All properties' : 'No access' }}</span>
-                  }
-                </div>
+                <app-access-badges [items]="d.account.access" [superuser]="d.account.is_superuser" />
               </dd>
             </dl>
           </div>

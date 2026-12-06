@@ -22,6 +22,19 @@ def job_title_choices(current: str = ''):
     return choices
 
 
+
+def job_title_groups(current: str = '') -> list[dict]:
+    """The same choices for the Angular app: [{"group": "Front Office", "options": [..]}, ...]; a current title not in
+    the list comes last with group ""."""
+    out = []
+    for value, label in job_title_choices(current)[1:]:
+        if isinstance(label, (list, tuple)):
+            out.append({'group': value, 'options': [name for name, _ in label]})
+        else:
+            out.append({'group': '', 'options': [value]})
+    return out
+
+
 class JobTitleFieldMixin:
     """Turns the User.job_title text field into a dropdown of JobTitle rows (Django admin: Job titles)."""
 

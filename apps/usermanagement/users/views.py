@@ -15,7 +15,7 @@ from apps.usermanagement.users.forms import TailwindAuthenticationForm, UserCrea
 from apps.usermanagement.users.emails import send_welcome_email
 from apps.core.common.access import get_user_property_ids
 from apps.usermanagement.users.selectors import users_with_access_q, get_manageable_users
-from apps.usermanagement.users.services import suggest_username
+from apps.usermanagement.users.services import send_welcome_again, suggest_username, toggle_active
 
 
 class AuthLoginView(LoginView):
@@ -142,9 +142,8 @@ class UserUpdateView(UserAccessRequiredMixin, AuditFormMixin, BreadcrumbMixin, U
 class UserToggleActiveView(UserAccessRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         user = get_object_or_404(get_manageable_users(request.user), pk=kwargs['pk'])
-        user.is_active = not user.is_active
-        user.save(update_fields=['is_active'])
-        messages.success(request, f'User {"activated" if user.is_active else "deactivated"}.')
+        active = toggle_active(user)
+        messages.success(request, f'User {"activated" if active else "deactivated"}.')
         return redirect('users:detail', pk=user.pk)
 
 
@@ -157,12 +156,8 @@ class UserSendWelcomeView(UserAccessRequiredMixin, View):
             return deny_access(request, 'Only the site owner can send the welcome e-mail again.')
         user = get_object_or_404(get_manageable_users(request.user), pk=kwargs['pk'])
         back = safe_next_url(request, 'users:list')
-        if not user.is_active:
-            messages.warning(request, f'{user.email} is inactive: activate the user first, then send the welcome e-mail.')
-        elif send_welcome_email(user, request, invited_by=request.user):
-            messages.success(request, f'Welcome e-mail sent again to {user.email}.')
-        else:
-            messages.error(request, f'The welcome e-mail to {user.email} could not be sent. Check the e-mail settings (EMAIL_* in .env).')
+        level, message = send_welcome_again(user, request, request.user)
+        getattr(messages, level)(request, message)
         return redirect(back)
 
 
