@@ -154,3 +154,20 @@ def running_imports(user) -> list[int]:
     from apps.jobs.models import BackgroundJob
     return list(BackgroundJob.objects.filter(kind=KIND_IMPORT, created_by=user, status__in=BackgroundJob.ACTIVE)
                 .values_list('pk', flat=True))
+
+
+def start_import(user, upload, check_only: bool, link_url: str) -> tuple[str, str]:
+    """Check and queue an uploaded mappings file (the Django page and the Angular API). ('success' | 'info' | 'error',
+    message); the import itself runs as a background job and its result comes from latest_result()."""
+    from apps.jobs.models import BackgroundJob
+    from apps.jobs.runner import submit
+    if not upload:
+        return 'error', 'Choose the mappings file (.xlsx) first.'
+    if not (upload.name or '').lower().endswith('.xlsx'):
+        return 'error', 'Import the mappings file as .xlsx (export one, fill it in, import it).'
+    if BackgroundJob.objects.filter(kind=KIND_IMPORT, created_by=user, status__in=BackgroundJob.ACTIVE).exists():
+        return 'info', 'An import is already running: wait for it to finish, then import the next file.'
+    rel, name = save_upload(upload)
+    submit(KIND_IMPORT, {'path': rel, 'filename': name, 'check_only': check_only, 'user_id': user.pk},
+           user=user, title=f'{"Check" if check_only else "Import"} mappings {name}', link_url=link_url)
+    return 'success', f'{name} is being {"checked" if check_only else "imported"}: the result shows here when it is done.'

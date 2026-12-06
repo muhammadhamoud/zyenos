@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import dataops, exchange, help as help_api, inbox, profile, properties, users, views
+from apps.api.app import dataops, exchange, help as help_api, inbox, mappings, profile, properties, users, views
 
 app_name = 'api-app'
 
@@ -62,4 +62,9 @@ urlpatterns = [
     path('users/<int:pk>/', users.UserView.as_view(), name='user'),
     path('users/<int:pk>/toggle-active/', users.UserToggleActiveView.as_view(), name='user-toggle-active'),
     path('users/<int:pk>/send-welcome/', users.UserSendWelcomeView.as_view(), name='user-send-welcome'),
+    path('mappings/', mappings.MappingsOverviewView.as_view(), name='mappings'),
+    path('mappings/audit/', mappings.MappingsAuditView.as_view(), name='mappings-audit'),
+    path('mappings/sync/', mappings.MappingsSyncView.as_view(), name='mappings-sync'),
+    path('mappings/import/', mappings.MappingsImportView.as_view(), name='mappings-import'),
+    path('mappings/import/status/', mappings.MappingsImportStatusView.as_view(), name='mappings-import-status'),
 ]

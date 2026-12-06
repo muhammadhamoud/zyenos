@@ -130,31 +130,12 @@ class OperaSyncView(MappingManageMixin, View):
     on the Mappings page and the bell says when it is done."""
 
     def post(self, request, *args, **kwargs):
-        from apps.jobs.runner import submit
+        from apps.settings.mappings.services.opera_sync import start_sync
         domain_key = request.POST.get('domain') or None
         if domain_key and domain_key not in syncable_domains():
             return HttpResponseBadRequest('Unknown domain.')
-        scope = get_scope(request)
-        ids = sorted(p.pk for p in scope.properties)
-        if not ids:
-            messages.warning(request, 'No property in your working scope.')
-            return redirect(safe_next_url(request, 'settings_mappings:overview'))
-        what = get_mapping_domain(domain_key)['label'] if domain_key else 'all domains'
-        n = len(ids)
-        job, created = submit(
-            'opera_sync',
-            {'property_ids': ids, 'domain': domain_key, 'domain_label': what, 'scope_label': scope.label,
-             'user_id': request.user.pk},
-            user=request.user,
-            title=f'Sync codes ({what}), {scope.label}',
-            dedupe_key=f'{request.user.pk}:{domain_key or "*"}:{hashlib.md5(",".join(map(str, ids)).encode()).hexdigest()}',
-            link_url=reverse('settings_mappings:overview'),
-        )
-        if created:
-            messages.success(request, f'Sync started for {n} propert{"y" if n == 1 else "ies"} ({what}). '
-                                      'It runs in the background; the bell tells you when it is done.')
-        else:
-            messages.info(request, f'This sync is already running ({job.progress_done} of {job.progress_total or n}).')
+        level, message = start_sync(request.user, get_scope(request), domain_key)
+        getattr(messages, level)(request, message)
         return redirect(safe_next_url(request, 'settings_mappings:overview'))
 
 

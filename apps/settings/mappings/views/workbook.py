@@ -57,21 +57,8 @@ class MappingImportView(MappingManageMixin, View):
     """POST a filled mappings file: checked, then saved in the background; the page reloads with the result."""
 
     def post(self, request):
-        from apps.jobs.models import BackgroundJob
-        from apps.jobs.runner import submit
         back = safe_next_url(request, 'settings_mappings:overview')
-        f = request.FILES.get('file')
-        if not f:
-            messages.error(request, 'Choose the mappings file (.xlsx) first.')
-            return redirect(back)
-        if not (f.name or '').lower().endswith('.xlsx'):
-            messages.error(request, 'Import the mappings file as .xlsx (export one, fill it in, import it).')
-            return redirect(back)
-        if BackgroundJob.objects.filter(kind=wbk.KIND_IMPORT, created_by=request.user, status__in=BackgroundJob.ACTIVE).exists():
-            messages.info(request, 'An import is already running: wait for it to finish, then import the next file.')
-            return redirect(back)
-        rel, name = wbk.save_upload(f)
-        check_only = bool(request.POST.get('check_only'))
-        submit(wbk.KIND_IMPORT, {'path': rel, 'filename': name, 'check_only': check_only, 'user_id': request.user.pk},
-               user=request.user, title=f'{"Check" if check_only else "Import"} mappings {name}', link_url=back)
+        level, message = wbk.start_import(request.user, request.FILES.get('file'), bool(request.POST.get('check_only')), back)
+        if level != 'success':   # the page shows the running import and then its result
+            getattr(messages, level)(request, message)
         return redirect(back)

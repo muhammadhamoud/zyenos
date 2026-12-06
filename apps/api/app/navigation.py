@@ -39,6 +39,8 @@ ANGULAR_ROUTES = {
     'profiles:update': '/profile',
     'profiles:change-password': '/profile',
     'users:list': '/users',
+    'settings_mappings:overview': '/mappings',
+    'settings_mappings:audit': '/mappings/audit',
     'users:create': '/users/new',
     'users:detail': '/users/{pk}',
     'users:update': '/users/{pk}/edit',

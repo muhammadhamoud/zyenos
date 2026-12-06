@@ -8,6 +8,10 @@
 /* Colours that come from data (report group colours): make sure their classes exist. */
 @source inline("{text,bg}-{slate,gray,sky,blue,indigo,violet,purple,fuchsia,pink,rose,red,orange,amber,yellow,lime,green,emerald,teal,cyan}-{50,100,400,500,600,700}");
 
+/* Mapping type colours (apps/settings/mappings/services/registry.py builds these classes from each type's colour). */
+@source inline("{bg-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-{100,500},text-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-600}");
+@source inline("dark:{bg-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-500/10,text-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-400}");
+
 @import "../../static/css/theme.css" layer(components);
 @import "../../static/css/app.css" layer(components);
 @import "../../static/css/components.css" layer(components);

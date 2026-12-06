@@ -228,3 +228,29 @@ def loaded_since_last_sync(properties):
         if state is None or state.loaded_at is None or loaded > state.loaded_at:
             out.append(prop)
     return out
+
+
+def start_sync(user, scope, domain_key=None) -> tuple[str, str]:
+    """Queue the background job that pulls new codes from Opera for the working scope (one domain or all).
+    ('success' | 'info' | 'warning', message): used by the Django page and the Angular API."""
+    import hashlib
+    from django.urls import reverse
+    from apps.jobs.runner import submit
+    from apps.settings.mappings.services import get_mapping_domain
+    ids = sorted(p.pk for p in scope.properties) if scope else []
+    if not ids:
+        return 'warning', 'No property in your working scope.'
+    what = get_mapping_domain(domain_key)['label'] if domain_key else 'all domains'
+    n = len(ids)
+    job, created = submit(
+        'opera_sync',
+        {'property_ids': ids, 'domain': domain_key, 'domain_label': what, 'scope_label': scope.label, 'user_id': user.pk},
+        user=user,
+        title=f'Sync codes ({what}), {scope.label}',
+        dedupe_key=f'{user.pk}:{domain_key or "*"}:{hashlib.md5(",".join(map(str, ids)).encode()).hexdigest()}',
+        link_url=reverse('settings_mappings:overview'),
+    )
+    if created:
+        return 'success', (f'Sync started for {n} propert{"y" if n == 1 else "ies"} ({what}). '
+                           'It runs in the background; the bell tells you when it is done.')
+    return 'info', f'This sync is already running ({job.progress_done} of {job.progress_total or n}).'

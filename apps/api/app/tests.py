@@ -533,7 +533,7 @@ class AngularRedirectTests(TestCase):
         r = self.c.get(reverse('exchange:table', args=[12]) + '?year=2027')
         self.assertEqual(r['Location'], '/app/exchange/12?year=2027')
         self.assertEqual(self.c.get(reverse('profiles:detail'))['Location'], '/app/profile')
-        self.assertEqual(self.c.get(reverse('settings_mappings:overview')).status_code, 200)   # not ported yet: Django page
+        self.assertEqual(self.c.get(reverse('budget:home')).status_code, 200)   # not ported yet: Django page
         self.assertEqual(self.c.get(reverse('users:detail', args=[5]))['Location'], '/app/users/5')
         self.assertEqual(self.c.get('/dashboard/')['Location'], '/app/dashboard')        # not a Django URL, an Angular path
         self.assertEqual(self.c.get('/no-such-page/').status_code, 404)
@@ -621,3 +621,56 @@ class AppUsersApiTests(TestCase):
         self.assertEqual(r['level'], 'success')
         c.post(f'/api/app/users/{self.staff.pk}/toggle-active/')
         self.assertEqual(c.post(f'/api/app/users/{self.staff.pk}/send-welcome/').json()['level'], 'warning')
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppMappingsApiTests(TestCase):
+    """Mappings overview and audit for the working scope; sync and import only for Owners and Admins."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property
+        from apps.usermanagement.users.models import User, UserPropertyAccess
+        org = Organization.objects.create(name='MP Org', slug='mp-org', code='MPORG')
+        cls.p1 = Property.objects.create(organization=org, code='MP1', name='Map Hotel', resort='MPH1')
+        cls.admin = User.objects.create_user(email='madmin@example.com', username='madmin', password='x')
+        cls.viewer = User.objects.create_user(email='mviewer@example.com', username='mviewer', password='x')
+        cls.nobody = User.objects.create_user(email='mnobody@example.com', username='mnobody', password='x')
+        cls.admin.groups.add(Group.objects.get_or_create(name='Admin')[0])
+        cls.viewer.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        for u in (cls.admin, cls.viewer):
+            UserPropertyAccess.objects.create(user=u, property=cls.p1)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def test_overview_and_audit(self):
+        self.assertEqual(self.login(self.nobody).get('/api/app/mappings/').status_code, 403)
+        c = self.login(self.viewer)
+        d = c.get('/api/app/mappings/').json()
+        self.assertEqual(d['scope']['count'], 1)
+        self.assertFalse(d['can_manage'])
+        self.assertTrue(d['domains'])
+        self.assertTrue(all(m['list']['route'] or m['list']['href'] for m in d['domains']))
+        self.assertEqual(set(d['totals']), {'mapped', 'unmapped', 'review', 'inactive'})
+        a = c.get('/api/app/mappings/audit/').json()
+        self.assertEqual([r['name'] for r in a['rows']], ['Map Hotel'])
+        self.assertEqual(len(a['rows'][0]['cells']), len(a['domains']))
+
+    def test_changes_need_owner_or_admin(self):
+        v = self.login(self.viewer)
+        self.assertEqual(v.post('/api/app/mappings/sync/', {}, content_type='application/json').status_code, 403)
+        self.assertEqual(v.post('/api/app/mappings/import/').status_code, 403)
+        c = self.login(self.admin)
+        self.assertTrue(c.get('/api/app/mappings/').json()['can_manage'])
+        self.assertEqual(c.post('/api/app/mappings/sync/', {'domain': 'nonsense'}, content_type='application/json').status_code, 400)
+        r = c.post('/api/app/mappings/import/')
+        self.assertEqual((r.status_code, r.json()['message']), (400, 'Choose the mappings file (.xlsx) first.'))
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        r = c.post('/api/app/mappings/import/', {'file': SimpleUploadedFile('codes.csv', b'a,b', 'text/csv')})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('.xlsx', r.json()['message'])
+        self.assertEqual(c.get('/api/app/mappings/import/status/').json(), {'running': [], 'result': None})
