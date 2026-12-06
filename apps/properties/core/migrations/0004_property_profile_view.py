@@ -4,6 +4,7 @@ View property_profile: one row per property with every active attribute's effect
 Opera property_def row. Filter with e.g.  attributes ->> 'region' = 'GCC'.
 
 The Opera join is only built when config.property_def exists (not in a test database).
+PostgreSQL only: on MySQL, SQL Server or SQLite the migration does nothing (no view there).
 Changing the attribute tables later: drop the view first and recreate it with this SQL.
 """
 
@@ -35,6 +36,8 @@ select p.id as property_id,
 
 
 def create_view(apps, schema_editor):
+    if schema_editor.connection.vendor != 'postgresql':
+        return  # PostgreSQL SQL (jsonb, lateral): other databases have no view, attributes.py builds it with the ORM
     schema = settings.OPERA_CONFIG_SCHEMA
     with schema_editor.connection.cursor() as cur:
         cur.execute('select to_regclass(%s) is not null', [f'{schema}.property_def'])
@@ -50,6 +53,8 @@ def create_view(apps, schema_editor):
 
 
 def drop_view(apps, schema_editor):
+    if schema_editor.connection.vendor != 'postgresql':
+        return
     schema_editor.execute('drop view if exists property_profile')
 
 

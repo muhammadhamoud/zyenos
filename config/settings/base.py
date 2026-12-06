@@ -154,11 +154,25 @@ ROI_LOADER_DAYS_BACK = int(os.getenv('ROI_LOADER_DAYS_BACK', '7'))  # the schedu
 ROI_COVER_DAYS = int(os.getenv('ROI_COVER_DAYS', '3'))              # a daily file also carries this many past days
 ROI_UPLOAD_MAX_MB = int(os.getenv('ROI_UPLOAD_MAX_MB', '1024'))
 
-# DB_ENGINE: django.db.backends.postgresql (default, with the Opera data) or django.db.backends.mysql
-# (portal tables only, e.g. shared hosting; create them with scripts/mysql_schema.sql or migrate).
+# DB_ENGINE: the portal's own tables migrate on any of these (the Opera hotel data exists only in PostgreSQL;
+# on the others the portal runs without it, see apps.core.common.dbvendor):
+#   django.db.backends.postgresql  default, with the Opera data
+#   django.db.backends.mysql       MySQL 8 / MariaDB 10.5+ (pip install mysqlclient, or PyMySQL)
+#   mssql                          SQL Server 2016+ / Azure SQL (pip install mssql-django; ODBC Driver 18)
+#   django.db.backends.sqlite3     tests and quick local checks (DB_NAME is the file path)
 DB_ENGINE = os.getenv('DB_ENGINE', 'django.db.backends.postgresql').strip().strip('"\'')
-DB_IS_MYSQL = 'mysql' in DB_ENGINE.lower()
-if DB_IS_MYSQL:
+_engine = DB_ENGINE.lower()
+DB_VENDOR = ('mysql' if 'mysql' in _engine else 'mssql' if 'mssql' in _engine or 'sql_server' in _engine
+             else 'sqlite' if 'sqlite' in _engine else 'postgresql')
+DB_IS_MYSQL = DB_VENDOR == 'mysql'
+if DB_VENDOR != 'postgresql':
+    DB_APP_SCHEMAS = {}   # app schemas (search_path) are a PostgreSQL feature: elsewhere all tables share one schema
+if DB_VENDOR == 'mssql':
+    _DB_OPTIONS = {'driver': os.getenv('DB_ODBC_DRIVER', 'ODBC Driver 18 for SQL Server'),
+                   'extra_params': os.getenv('DB_ODBC_EXTRA_PARAMS', 'Encrypt=yes;TrustServerCertificate=no')}
+elif DB_VENDOR == 'sqlite':
+    _DB_OPTIONS = {}
+elif DB_IS_MYSQL:
     try:
         import MySQLdb  # noqa: F401  (mysqlclient)
     except ImportError:  # hosts that cannot build mysqlclient: PyMySQL stands in for it
@@ -166,7 +180,6 @@ if DB_IS_MYSQL:
         pymysql.version_info = (2, 2, 1, 'final', 0)
         pymysql.install_as_MySQLdb()
     _DB_OPTIONS = {'charset': 'utf8mb4', 'init_command': "SET sql_mode='STRICT_TRANS_TABLES'"}
-    DB_APP_SCHEMAS = {}   # no schemas inside a MySQL database
 else:
     _DB_OPTIONS = {
         # Unqualified names resolve to Django's own schema first (new tables and django_migrations
@@ -182,7 +195,7 @@ DATABASES = {
         'USER': os.getenv('DB_USER', 'postgres'),
         'PASSWORD': os.getenv('DB_PASSWORD', ''),
         'HOST': os.getenv('DB_HOST', '127.0.0.1'),
-        'PORT': os.getenv('DB_PORT', '3306' if DB_IS_MYSQL else '5432'),
+        'PORT': os.getenv('DB_PORT', {'mysql': '3306', 'mssql': '1433', 'sqlite': ''}.get(DB_VENDOR, '5432')),
         'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
         'CONN_HEALTH_CHECKS': True,
         'OPTIONS': _DB_OPTIONS,

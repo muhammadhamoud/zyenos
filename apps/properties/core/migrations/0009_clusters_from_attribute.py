@@ -61,6 +61,8 @@ def forwards(apps, schema_editor):
             Property.objects.filter(pk=value.property_id, cluster__isnull=True).update(cluster=cluster)
         attribute.is_active = False
         attribute.save(update_fields=['is_active'])
+    if schema_editor.connection.vendor != 'postgresql':
+        return  # the view exists only on PostgreSQL (see 0004)
     with schema_editor.connection.cursor() as cur:
         cur.execute(view_sql(opera_join(cur)))
 

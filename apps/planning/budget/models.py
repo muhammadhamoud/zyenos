@@ -25,7 +25,8 @@ The same (version, property, currency, line type, segment, period) can exist onl
 
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import Case, Q, Value, When
+from django.db.models.functions import Coalesce
 
 from apps.core.common.models import TimeStampedModel
 
@@ -68,14 +69,23 @@ class BudgetVersion(TimeStampedModel):
     submit_note = models.CharField(max_length=500, blank=True)
     review_note = models.CharField(max_length=500, blank=True, help_text='Why the last approver sent it back.')
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # Computed by the database, for the "one active version per target" unique constraint. It works the same on
+    # PostgreSQL, MySQL/MariaDB, SQL Server and SQLite: no partial index and no NULLS NOT DISTINCT. The keys
+    # turn the empty cluster/property into 0, so they compare equal. active_slot is 1 on the active version
+    # and NULL on the others, and a unique constraint never matches NULLs, so inactive versions never clash.
+    cluster_key = models.GeneratedField(expression=Coalesce('cluster', Value(0)), output_field=models.BigIntegerField(), db_persist=True)
+    property_key = models.GeneratedField(expression=Coalesce('single_property', Value(0)), output_field=models.BigIntegerField(),
+                                         db_persist=True)
+    active_slot = models.GeneratedField(expression=Case(When(is_active=True, then=Value(1)), default=None),
+                                        output_field=models.SmallIntegerField(null=True), db_persist=True)
 
     class Meta:
         db_table = 'budget_versions'
         ordering = ['-year', 'name']
         constraints = [
             models.UniqueConstraint(fields=['kind', 'organization', 'year', 'name'], name='budget_version_kind_name_uniq'),
-            models.UniqueConstraint(fields=['kind', 'organization', 'year', 'scope', 'cluster', 'single_property'], condition=Q(is_active=True),
-                                    nulls_distinct=False, name='budget_version_kind_one_active_per_target'),
+            models.UniqueConstraint(fields=['kind', 'organization', 'year', 'scope', 'cluster_key', 'property_key', 'active_slot'],
+                                    name='budget_version_one_active_per_target'),
             models.CheckConstraint(
                 condition=Q(scope='organization', cluster__isnull=True, single_property__isnull=True)
                 | Q(scope='cluster', cluster__isnull=False, single_property__isnull=True)
@@ -171,13 +181,16 @@ class BudgetLine(models.Model):
     upload = models.ForeignKey('BudgetUpload', on_delete=models.SET_NULL, null=True, blank=True, related_name='lines')
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # The segment, or 0 on lines without one, computed by the database: lets the unique constraint below treat
+    # two segment-less lines as equal on every database (instead of NULLS NOT DISTINCT, which only PostgreSQL has).
+    segment_key = models.GeneratedField(expression=Coalesce('segment', Value(0)), output_field=models.BigIntegerField(), db_persist=True)
 
     class Meta:
         db_table = 'budget_lines'
         ordering = ['property_id', 'period']
         constraints = [
-            models.UniqueConstraint(fields=['version', 'property', 'currency', 'line_type', 'segment', 'period'],
-                                    nulls_distinct=False, name='budget_line_no_duplicates_per_currency'),
+            models.UniqueConstraint(fields=['version', 'property', 'currency', 'line_type', 'segment_key', 'period'],
+                                    name='budget_line_unique_per_currency'),
             models.CheckConstraint(condition=Q(line_type='segment', segment__isnull=False) | (~Q(line_type='segment') & Q(segment__isnull=True)),
                                    name='budget_line_segment_only_on_segment_lines'),
         ]

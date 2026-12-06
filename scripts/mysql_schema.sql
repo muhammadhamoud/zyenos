@@ -7,7 +7,7 @@
 --   phpMyAdmin: select the database on the left, then Import this file (or paste it in the SQL tab).
 --   Command line: mysql -u <user> -p <database> < mysql_schema.sql
 -- It creates the tables, records the migrations as applied (django_migrations) and creates the
--- cache table, so `python manage.py migrate` afterwards has nothing to do.
+-- cache table. Then run `python manage.py migrate`: it applies every migration newer than this file.
 --
 -- AFTERWARDS (from the site's Python terminal), to fill the starting data that SQL cannot:
 --   python manage.py setup_portal          roles, job titles, the Standard organization, checks
