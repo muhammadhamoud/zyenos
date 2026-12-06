@@ -25,7 +25,8 @@ Sign in through the Django login (it opens by itself) and you land back in the a
 npm run build        # writes dist/zyenos-app/browser, which Django serves at /app/ (apps/api/app/spa.py)
 ```
 
-The build is committed because the server only runs `git pull` and `collectstatic`.
+The build is committed because the server only runs `git pull` and `collectstatic`. Each build replaces the hashed
+files, so stage it with `git add -A frontend/dist` (old files removed, new ones added).
 
 ## Layout
 

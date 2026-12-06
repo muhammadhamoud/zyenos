@@ -1,0 +1,2 @@
+# The Angular build is served as built: no line-ending conversion.
+frontend/dist/** -text
