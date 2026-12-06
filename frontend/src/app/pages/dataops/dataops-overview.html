@@ -1,0 +1,106 @@
+@let d = data();
+<div class="space-y-4" [class.opacity-60]="loading() && d">
+  <app-dataops-tabs tab="dashboard" [attention]="d?.totals?.attention_properties ?? 0" />
+  @if (d) {
+    @if (!d.etl && d.is_site_team) {
+      <p class="dm-note"><i class="fas fa-info-circle"></i> Per-part load detail and failure reasons are off: the portal login cannot read <code>etl.load_log</code>. Run <code>scripts/grant_etl_read.sql</code> once as the database owner. Until then, loaded days come from <code>config.extract_runs</code>.</p>
+    }
+    @let attention = attentionRows();
+    @if (attention.length) {
+      <div class="dm-alert">
+        <div class="dm-alert-head"><i class="fas fa-exclamation-triangle"></i> {{ attention.length }} {{ attention.length === 1 ? 'property needs' : 'properties need' }} attention</div>
+        @for (row of attention; track row.property.id) {
+          <div class="dm-alert-row">
+            <span class="font-medium">{{ row.property.name }} <code class="text-xs text-slate-500">{{ row.property.resort }}</code></span>
+            <span class="dm-alert-days">
+              @for (c of row.attention; track c.date) {
+                <a class="dm-chip" [class]="'tone-' + c.tone" [routerLink]="dayLink(row.property.id, c.date)" [title]="c.label + ': ' + c.reason"><i class="fas" [class]="c.icon"></i> {{ c.date | date: 'dd MMM' }} · {{ c.label }}@if (c.open_request) { · requested}</a>
+              }
+            </span>
+          </div>
+        }
+      </div>
+    } @else if (d.rows.length) {
+      <div class="dm-ok"><i class="fas fa-check-circle"></i> All files are in. Every day of the last {{ d.days }} days is loaded or covered by a later file.</div>
+    }
+
+    @if (d.rows.length) {
+      <div class="dm-tiles">
+        <div class="dm-tile"><span>Latest day ({{ d.latest_date | date: 'EEE dd MMM' }})</span><strong>{{ d.totals.latest_loaded }} / {{ d.totals.properties }}</strong><em>properties loaded</em></div>
+        <div class="dm-tile" [class.is-bad]="d.totals.latest_missing"><span>Latest day</span><strong>{{ d.totals.latest_missing }}</strong><em>missing or failed</em></div>
+        <div class="dm-tile"><span>Latest day</span><strong>{{ d.totals.latest_waiting }}</strong><em>waiting (received or not due)</em></div>
+        <div class="dm-tile" [class.is-bad]="d.totals.missing_days || d.totals.failed_days"><span>Last {{ d.days }} days</span><strong>{{ d.totals.missing_days + d.totals.failed_days }}</strong><em>days missing or failed</em></div>
+        <div class="dm-tile" [class.is-soft]="d.totals.covered_days"><span>Last {{ d.days }} days</span><strong>{{ d.totals.covered_days }}</strong><em>days covered by a later file</em></div>
+        <div class="dm-tile" [class.is-warn]="d.totals.warning_days"><span>Last {{ d.days }} days</span><strong>{{ d.totals.warning_days }}</strong><em>days loaded with warnings</em></div>
+      </div>
+    }
+
+    <div class="card">
+      <div class="toolbar">
+        <span class="font-semibold">Files by day</span>
+        <span class="toolbar-meta">{{ d.rows.length }} propert{{ d.rows.length === 1 ? 'y' : 'ies' }} in {{ d.scope_label }}</span>
+        <div class="toolbar-actions">
+          <div class="dm-window">
+            @for (w of d.windows; track w) { <a href="" (click)="$event.preventDefault(); setDays(w)" [class.is-on]="w === d.days">{{ w }} days</a> }
+          </div>
+        </div>
+      </div>
+      @if (d.rows.length) {
+        <div class="table-wrap">
+          <table class="data-table dm-grid">
+            <thead>
+              <tr>
+                <th class="col-sticky">Property</th>
+                <th>Last loaded</th>
+                @for (day of d.dates; track day) { <th class="dm-date" [title]="day | date: 'EEEE dd MMM y'"><span>{{ day | date: 'EEE' }}</span>{{ day | date: 'dd' }}</th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of d.rows; track row.property.id) {
+                <tr>
+                  <td class="col-sticky font-medium" [title]="row.property.name">{{ row.property.name }} <code class="text-xs text-slate-500">{{ row.property.resort }}</code></td>
+                  <td class="text-xs text-slate-500">{{ row.last_loaded ? (row.last_loaded | date: 'dd MMM') : '—' }}</td>
+                  @for (c of row.days; track c.date) {
+                    <td class="dm-cellwrap">
+                      <a class="dm-cell" [class]="'tone-' + c.tone" [routerLink]="dayLink(row.property.id, c.date)" [title]="(c.date | date: 'EEE dd MMM') + ' · ' + c.label + ': ' + c.reason"><i class="fas" [class]="c.icon"></i>@if (c.open_request) { <b class="dm-flag"></b> }</a>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="dm-legend">
+          @for (s of d.statuses; track s.key) { <span><b class="dm-cell" [class]="'tone-' + s.tone"><i class="fas" [class]="s.icon"></i></b> {{ s.label }}</span> }
+          <span><b class="dm-cell tone-idle"><b class="dm-flag"></b></b> Reload requested</span>
+        </div>
+        <p class="dm-foot">A day's file arrives the next morning (due {{ d.due_hour }}:00). A day without a file is covered when a file of one of the next {{ d.cover_days }} days loaded, because each file also carries the last {{ d.cover_days }} days. Click a day for its detail@if (d.can_send) {, to send its file or to ask for a reload}.</p>
+      } @else {
+        <p class="p-6 text-sm text-slate-500">No property in {{ d.scope_label }} sends PMS files yet.</p>
+      }
+    </div>
+
+    <div class="dm-two">
+      <div class="card">
+        <div class="card-header"><h2 class="section-title">Open reload requests</h2><a class="link text-xs" routerLink="/dataops/requests">All requests</a></div>
+        <ul class="dm-list">
+          @for (r of d.open_requests; track r.id) {
+            <li><a class="link" [routerLink]="dayLink(r.property.id, r.business_date)">{{ r.property.name }} · {{ r.business_date | date: 'dd MMM' }}</a>
+              <span class="text-xs text-slate-500">by {{ r.requested_by || '—' }}, {{ r.created_at | timeAgo }}</span></li>
+          } @empty { <li class="text-slate-500">No open request.</li> }
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2 class="section-title">Files sent from the portal</h2></div>
+        <ul class="dm-list">
+          @for (u of d.recent_uploads; track u.id) {
+            <li><a class="link" [routerLink]="dayLink(u.property_id, u.business_date)">{{ u.file_name }}</a>
+              @if (u.cell) { <span class="dm-chip" [class]="'tone-' + u.cell.tone"><i class="fas" [class]="u.cell.icon"></i> {{ u.cell.label }}</span> }
+              <span class="text-xs text-slate-500">{{ u.uploaded_by || '—' }}, {{ u.created_at | timeAgo }}</span></li>
+          } @empty { <li class="text-slate-500">No file sent from the portal yet.@if (d.can_send) { Open a missing day to send its file.}</li> }
+        </ul>
+      </div>
+    </div>
+    @if (d.not_connected.length) { <p class="dm-foot">Not sending PMS files yet ({{ d.not_connected.length }}): {{ d.not_connected.join(', ') }}.</p> }
+  }
+</div>

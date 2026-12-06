@@ -255,3 +255,61 @@ class AppHelpApiTests(TestCase):
         c = self.login(self.user)
         self.assertTrue(c.post('/api/app/help/chat/').json()['on_waitlist'])
         self.assertFalse(c.post('/api/app/help/chat/').json()['on_waitlist'])
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppDataOpsApiTests(TestCase):
+    """Data Management: a viewer may look; an Owner sends files and asks for reloads; the site team closes requests."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property
+        from apps.usermanagement.users.models import User, UserPropertyAccess
+        org = Organization.objects.create(name='DM Org', slug='dm-org', code='DMORG')
+        cls.mine = Property.objects.create(organization=org, code='DM1', name='DM Hotel', resort='DMH1')
+        cls.other = Property.objects.create(organization=org, code='DM2', name='Other Hotel', resort='DMH2')
+        cls.site = User.objects.create_superuser(email='site@example.com', username='site', password='x')
+        cls.owner = User.objects.create_user(email='owner2@example.com', username='owner2', password='x')
+        cls.viewer = User.objects.create_user(email='viewer2@example.com', username='viewer2', password='x')
+        cls.owner.groups.add(Group.objects.get_or_create(name='Owner')[0])
+        cls.viewer.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        for u in (cls.owner, cls.viewer):
+            UserPropertyAccess.objects.create(user=u, property=cls.mine)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def test_overview_and_day(self):
+        c = self.login(self.viewer)
+        data = c.get('/api/app/dataops/').json()
+        self.assertEqual(data['days'], 14)
+        self.assertFalse(data['can_send'])
+        day = c.get(f'/api/app/dataops/day/{self.mine.pk}/2026-12-01/')
+        self.assertEqual(day.status_code, 200)
+        self.assertIn('DMH1', day.json()['expected_name'])
+        self.assertEqual(c.get(f'/api/app/dataops/day/{self.other.pk}/2026-12-01/').status_code, 404)   # not their property
+        self.assertEqual(c.get(f'/api/app/dataops/day/{self.mine.pk}/not-a-date/').status_code, 404)
+
+    def test_request_and_resolve(self):
+        url = f'/api/app/dataops/day/{self.mine.pk}/2026-12-01/'
+        self.assertEqual(self.login(self.viewer).post(url + 'request/', {'message': 'x'}, content_type='application/json').status_code, 403)
+        owner = self.login(self.owner)
+        self.assertEqual(owner.post(url + 'request/', {'message': 'Sent by e-mail'}, content_type='application/json').status_code, 201)
+        req = owner.get(url).json()['requests'][0]
+        self.assertEqual((req['status'], req['message']), ('open', 'Sent by e-mail'))
+        self.assertEqual(owner.post(url + 'resolve/', {'request': req['id'], 'action': 'done'}, content_type='application/json').status_code, 403)
+        site = self.login(self.site)
+        self.assertEqual(site.post(url + 'resolve/', {'request': req['id'], 'action': 'done', 'note': 'Loaded'}, content_type='application/json').status_code, 200)
+        self.assertEqual(site.get('/api/app/dataops/requests/', {'status': 'done'}).json()['items'][0]['resolution_note'], 'Loaded')
+
+    def test_upload_checks(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        owner = self.login(self.owner)
+        url = f'/api/app/dataops/day/{self.mine.pk}/2026-12-01/upload/'
+        self.assertEqual(owner.post(url, {}).status_code, 400)                      # no file
+        bad = owner.post(url, {'file': SimpleUploadedFile('notes.txt', b'hello')})  # not the property's ROI file
+        self.assertEqual(bad.status_code, 400)
+        self.assertTrue(bad.json()['detail'])

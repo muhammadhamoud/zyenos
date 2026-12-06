@@ -23,6 +23,9 @@ ANGULAR_ROUTES = {
     'help:ticket-new': '/help/tickets/new',
     'help:ticket': '/help/tickets/{pk}',
     'help:chat': '/help/chat',
+    'dataops:dashboard': '/dataops',
+    'dataops:day': '/dataops/days/{pk}/{date}',
+    'dataops:requests': '/dataops/requests',
 }
 
 

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import help as help_api, inbox, views
+from apps.api.app import dataops, help as help_api, inbox, views
 
 app_name = 'api-app'
 
@@ -28,4 +28,10 @@ urlpatterns = [
     path('help/tickets/<int:pk>/status/', help_api.HelpTicketStatusView.as_view(), name='help-ticket-status'),
     path('help/tickets/<int:pk>/manage/', help_api.HelpTicketManageView.as_view(), name='help-ticket-manage'),
     path('help/chat/', help_api.HelpChatView.as_view(), name='help-chat'),
+    path('dataops/', dataops.DataOpsOverviewView.as_view(), name='dataops'),
+    path('dataops/requests/', dataops.DataOpsRequestsView.as_view(), name='dataops-requests'),
+    path('dataops/day/<int:pk>/<str:date>/', dataops.DataOpsDayView.as_view(), name='dataops-day'),
+    path('dataops/day/<int:pk>/<str:date>/upload/', dataops.DataOpsUploadView.as_view(), name='dataops-upload'),
+    path('dataops/day/<int:pk>/<str:date>/request/', dataops.DataOpsRequestView.as_view(), name='dataops-request'),
+    path('dataops/day/<int:pk>/<str:date>/resolve/', dataops.DataOpsResolveView.as_view(), name='dataops-resolve'),
 ]

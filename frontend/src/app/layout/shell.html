@@ -40,15 +40,15 @@
             </button>
             <a routerLink="/dashboard" class="app-bar-mobile-only inline-flex shrink-0 items-center" [attr.aria-label]="session.site()?.name"><app-logo size="h-9 w-9" /></a>
             <div class="app-bar-title hidden min-w-0 md:block">
-              <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">{{ heading() }}</h2>
-              <p class="mt-1 text-sm text-slate-500 dark:text-slate-400"><span class="app-bar-sub">{{ subtitle() }}</span></p>
+              <h2 class="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white" [title]="heading()">{{ heading() }}</h2>
+              <p class="mt-1 truncate text-sm text-slate-500 dark:text-slate-400"><span class="app-bar-sub">{{ subtitle() }}</span></p>
             </div>
           </div>
           <div class="app-bar-gap">
             <app-scope-picker />
             @if (session.can()?.view_reports) { <app-reports-menu /> }
             @if (session.can()?.view_dataops) {
-              <a [href]="session.links()['dataops']" class="app-bar-icon app-bar-desktop-only" aria-label="Data management" title="Data management">
+              <a routerLink="/dataops" class="app-bar-icon app-bar-desktop-only" aria-label="Data management" title="Data management">
                 <i class="fas fa-database text-base"></i>
                 @if (session.data()?.counts?.dataops_open) { <span class="app-bar-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white">{{ session.data()!.counts.dataops_open }}</span> }
               </a>

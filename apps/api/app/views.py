@@ -151,6 +151,7 @@ class BootstrapView(AppAPIView):
                 'dataops': reverse('dataops:dashboard'),
                 'dataops_requests': reverse('dataops:requests'),
                 'reports': reverse('powerbi:group-list'),
+                'exchange': reverse('exchange:home'),
                 'classic_dashboard': reverse('analytics:metrics'),
             },
             'debug': settings.DEBUG,
