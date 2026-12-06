@@ -1,7 +1,7 @@
 # See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
 
 # Compiled output
-/dist
+# /dist is committed: Django serves the build at /app/ and the server runs no npm
 /tmp
 /out-tsc
 /bazel-out
