@@ -440,3 +440,73 @@ class AppPropertiesApiTests(TestCase):
         self.assertIn('Prop Org', [o['name'] for o in orgs])
         detail = c.get(f'/api/app/organizations/{self.org.pk}/').json()
         self.assertEqual({p['name'] for p in detail['properties']}, {'Alpha Hotel', 'Beta Hotel'})
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppProfileApiTests(TestCase):
+    """My profile: details and preferences through the Django page's forms, photo upload, password change."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.usermanagement.users.models import User
+        cls.user = User.objects.create_user(email='me@example.com', username='me', password='old-Secret-123')
+
+    def setUp(self):
+        self.c = Client()
+        self.c.force_login(self.user)
+
+    def test_get(self):
+        self.assertEqual(Client().get('/api/app/profile/').status_code, 403)
+        d = self.c.get('/api/app/profile/').json()
+        self.assertEqual(d['user']['email'], 'me@example.com')
+        self.assertIn('Asia/Dubai', d['choices']['timezones'])
+        self.assertEqual(d['account']['access'], [])
+        self.assertFalse(d['has_avatar'])
+
+    def test_save_and_errors(self):
+        r = self.c.post('/api/app/profile/', {'first_name': 'Mia', 'last_name': 'Lee', 'display_name': '', 'job_title': '',
+                                              'phone_number': '', 'timezone': 'Europe/London', 'theme_preference': 'dark',
+                                              'locale': 'en', 'bio': 'Hi → there', 'receive_email_notifications': 'false',
+                                              'receive_product_announcements': 'true'})
+        self.assertEqual(r.status_code, 200, r.content)
+        d = r.json()
+        self.assertEqual(d['user']['name'], 'Mia Lee')
+        self.assertEqual(d['user']['theme'], 'dark')
+        self.assertFalse(d['preferences']['receive_email_notifications'])
+        self.assertTrue(d['preferences']['receive_product_announcements'])
+        bad = self.c.post('/api/app/profile/', {'timezone': 'Mars/Base', 'theme_preference': 'pink', 'locale': 'en'})
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn('timezone', bad.json()['errors'])
+        self.assertIn('theme_preference', bad.json()['errors'])
+
+    def test_avatar_upload_and_remove(self):
+        import shutil, tempfile
+        from io import BytesIO
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, True)
+        buf = BytesIO()
+        Image.new('RGB', (400, 300), 'red').save(buf, 'PNG')
+        base = {'timezone': 'Asia/Dubai', 'theme_preference': 'system', 'locale': 'en'}
+        with self.settings(MEDIA_ROOT=media):
+            r = self.c.post('/api/app/profile/', {**base, 'avatar_upload': SimpleUploadedFile('me.png', buf.getvalue(), 'image/png')})
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertTrue(r.json()['has_avatar'])
+            self.assertTrue(r.json()['user']['avatar_url'].endswith('.webp'))
+            r = self.c.post('/api/app/profile/', {**base, 'remove_avatar': 'true'})
+            self.assertFalse(r.json()['has_avatar'])
+            bad = self.c.post('/api/app/profile/', {**base, 'avatar_upload': SimpleUploadedFile('x.png', b'not an image', 'image/png')})
+            self.assertIn('avatar_upload', bad.json()['errors'])
+
+    def test_password(self):
+        bad = self.c.post('/api/app/profile/password/', {'old_password': 'wrong', 'new_password1': 'n3w-Secret-456', 'new_password2': 'n3w-Secret-456'},
+                          content_type='application/json')
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn('old_password', bad.json()['errors'])
+        r = self.c.post('/api/app/profile/password/', {'old_password': 'old-Secret-123', 'new_password1': 'n3w-Secret-456', 'new_password2': 'n3w-Secret-456'},
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.c.get('/api/app/profile/').status_code, 200)   # still signed in
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('n3w-Secret-456'))

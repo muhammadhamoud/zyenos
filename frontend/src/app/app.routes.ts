@@ -58,6 +58,8 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/properties/organizations').then(m => m.OrganizationsPage) },
       { path: 'organizations/:id', title: 'Organization', data: { heading: 'Organization' },
         loadComponent: () => import('./pages/properties/organization').then(m => m.OrganizationPage) },
+      { path: 'profile', title: 'My profile', data: { heading: 'My profile', subtitle: 'Your photo, details, preferences and password, all on one page.' },
+        loadComponent: () => import('./pages/profile/profile').then(m => m.ProfilePage) },
       { path: '**', title: 'Not found', data: { heading: 'Page not found' },
         loadComponent: () => import('./pages/not-found').then(m => m.NotFoundPage) },
     ],

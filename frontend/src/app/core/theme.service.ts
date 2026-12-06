@@ -25,7 +25,8 @@ export class ThemeService {
 
   isDark(): boolean { return document.documentElement.classList.contains('dark'); }
 
-  private apply(mode: ThemeMode): void {
+  /** Show a mode without saving it (the profile page saves it with the rest of the form). */
+  apply(mode: ThemeMode): void {
     this.mode.set(mode);
     localStorage.setItem('theme', mode);
     const dark = mode === 'dark' || (mode === 'system' && this.media.matches);

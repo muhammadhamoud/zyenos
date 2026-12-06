@@ -35,6 +35,9 @@ ANGULAR_ROUTES = {
     'properties:portfolio-update': '/portfolios/{pk}',
     'properties:organization-list': '/organizations',
     'properties:organization-detail': '/organizations/{pk}',
+    'profiles:detail': '/profile',
+    'profiles:update': '/profile',
+    'profiles:change-password': '/profile',
 }
 
 

@@ -89,6 +89,26 @@ def _counts(user) -> dict:
     return out
 
 
+def user_json(user) -> dict:
+    """The signed-in user as the shell shows it (bootstrap; again after the profile is saved)."""
+    from apps.core.common import access
+    profile = getattr(user, 'profile', None)
+    avatar = getattr(profile, 'avatar', None) if profile else None
+    initials = ((user.first_name or user.email or '?')[:1] + (user.last_name or '')[:1]).upper()
+    return {
+        'id': user.pk,
+        'email': user.email,
+        'username': user.username or '',
+        'name': getattr(user, 'display_name', '') or user.get_full_name() or '',
+        'short_name': getattr(user, 'display_name', '') or user.first_name or '',
+        'initials': initials,
+        'role': user.primary_role or 'User',
+        'avatar_url': avatar.url if avatar else None,
+        'theme': getattr(profile, 'theme_preference', 'system') if profile else 'system',
+        'is_site_owner': access.user_is_site_owner(user),
+    }
+
+
 # ---------------------------------------------------------------------------------------------- endpoints
 class BootstrapView(AppAPIView):
     def get(self, request):
@@ -98,23 +118,9 @@ class BootstrapView(AppAPIView):
 
         user = request.user
         site = get_site_info()
-        profile = getattr(user, 'profile', None)
-        avatar = getattr(profile, 'avatar', None) if profile else None
         get_token(request)   # sets the csrftoken cookie the app sends back as X-CSRFToken
-        initials = ((user.first_name or user.email or '?')[:1] + (user.last_name or '')[:1]).upper()
         return Response({
-            'user': {
-                'id': user.pk,
-                'email': user.email,
-                'username': user.username or '',
-                'name': getattr(user, 'display_name', '') or user.get_full_name() or '',
-                'short_name': getattr(user, 'display_name', '') or user.first_name or '',
-                'initials': initials,
-                'role': user.primary_role or 'User',
-                'avatar_url': avatar.url if avatar else None,
-                'theme': getattr(profile, 'theme_preference', 'system') if profile else 'system',
-                'is_site_owner': access.user_is_site_owner(user),
-            },
+            'user': user_json(user),
             'site': {
                 'name': site.site_name,
                 'slogan': site.slogan,

@@ -55,6 +55,12 @@ export class SessionStore {
     if (d) this.data.set({ ...d, counts });
   }
 
+  /** The user changed after a profile save: the header (name, photo) follows. */
+  setUser(user: Bootstrap['user']): void {
+    const d = this.data();
+    if (d) this.data.set({ ...d, user });
+  }
+
   /** Signed out (or the session ended): Django's login page, then back here. */
   toLogin(): void {
     const next = location.pathname + location.search;

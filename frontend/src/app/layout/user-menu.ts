@@ -22,7 +22,7 @@ interface MenuRow { label: string; icon: string; tone: string; link: string; sho
       </button>
       @if (open()) {
         <div class="app-bar-menu absolute right-0 z-50 mt-3 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-panel dark:border-slate-700 dark:bg-slate-900">
-          <a [href]="links()['profile']">
+          <a href="/app/profile">
             <div class="rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-800">
               @if (u.name) { <p class="mb-1 truncate text-sm font-semibold text-slate-900 dark:text-white" [title]="u.name">{{ u.name }}</p> }
               <p class="flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"><i class="fas fa-shield-alt w-3.5 shrink-0 text-center"></i><span class="app-bar-user-role">{{ u.role }}</span></p>
@@ -65,8 +65,8 @@ export class UserMenu {
   rows(): MenuRow[] {
     const l = this.links(), can = this.session.can();
     return [
-      { label: 'My Profile', icon: 'fa-user-cog', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: l['profile'], show: true },
-      { label: 'Preferences', icon: 'fa-sliders-h', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: l['profile'] + '#preferences', show: true },
+      { label: 'My Profile', icon: 'fa-user-cog', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/app/profile', show: true },
+      { label: 'Preferences', icon: 'fa-sliders-h', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: '/app/profile#preferences', show: true },
       { label: 'Property profiles', icon: 'fa-id-card', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/app/properties', show: true },
       { label: 'Portfolios', icon: 'fa-layer-group', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/app/portfolios', show: true },
       { label: 'Create Property', icon: 'fa-building', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: l['property_create'], show: !!can?.create_properties },
