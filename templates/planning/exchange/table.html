@@ -21,12 +21,14 @@
         </p>
         <p class="fx-sub">Each value is how many {{ table.target.code }} one unit of the row's currency is worth, e.g. EUR 1.0850 = 1 EUR is 1.0850 {{ table.target.code }}.{% if table.is_constant %} A constant table has one rate per currency, used for every month and year.{% endif %}</p>
     </div>
-    <div class="fx-intro-actions" x-data="{ panel: '' }">
-        <button type="button" class="btn btn-secondary btn-sm" :class="{ 'is-active': panel === 'excel' }" @click="panel = panel === 'excel' ? '' : 'excel'"><i class="fas fa-file-excel"></i> Excel</button>
+    {# A click outside closes the open panel; clicks in a select menu (fixed to the page body, static/js/select_menu.js) don't count. #}
+    <div class="fx-intro-actions" x-data="{ panel: '' }"
+         @click.outside="if (!$event.target.closest('.select-menu-panel')) panel = ''" @keydown.escape.window="panel = ''">
+        <button type="button" class="btn btn-secondary btn-sm" :class="{ 'is-active': panel === 'excel' }" @click="panel = panel === 'excel' ? '' : 'excel'"><i class="fas fa-file-excel"></i> Import/Export</button>
         <button type="button" class="btn btn-secondary btn-sm" :class="{ 'is-active': panel === 'copy' }" @click="panel = panel === 'copy' ? '' : 'copy'"><i class="fas fa-clone"></i> New version / constant</button>
         {% if editable %}<button type="button" class="btn btn-ghost btn-sm" :class="{ 'is-active': panel === 'settings' }" @click="panel = panel === 'settings' ? '' : 'settings'"><i class="fas fa-cog"></i> Details</button>{% endif %}
 
-        {# Excel: download the template, import it back #}
+        {# Import/Export: download the Excel template, import it back #}
         <div class="fx-panel" x-show="panel === 'excel'" x-cloak x-transition.opacity>
             <form method="get" action="{% url 'exchange:template' table.pk %}" class="fx-panel-block">
                 <p class="fx-h4">Download the template</p>
