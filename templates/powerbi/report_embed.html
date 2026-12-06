@@ -3,7 +3,7 @@
 {% block title %}{{ report.name }} · {{ APP_NAME }}{% endblock %}
 {% block extra_js %}
 {{ block.super }}
-<script src="https://cdn.jsdelivr.net/npm/powerbi-client/dist/powerbi.min.js"></script>
+<script src="{% static 'vendor/powerbi/powerbi.min.js' %}"></script>
 <script src="{% static 'js/powerbi_embed.js' %}"></script>
 {% endblock %}
 

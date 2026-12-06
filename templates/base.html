@@ -31,17 +31,18 @@
   </style>
   {% endif %}
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
-  <!-- HTMX -->
-  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
-  <script src="{% static 'js/pickers.js' %}"></script>
+  {% comment %}Libraries are served from our own static files (static/vendor, pinned in package.json, `npm run vendor`):
+  no outside host can hold up a page. Scripts are deferred and run in this order after the page is parsed;
+  Alpine goes last, so the components the others define exist when it starts.{% endcomment %}
+  <link rel="preload" href="{% static 'vendor/inter/inter-latin-400-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'vendor/inter/inter.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
+  <script defer src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
+  <script defer src="{% static 'js/pickers.js' %}"></script>
   <script defer src="{% static 'js/file_inputs.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}"></script>
   <script defer src="{% static 'js/confirm_dialog.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}"></script>
   <script defer src="{% static 'js/select_menu.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}"></script>
-  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script defer src="{% static 'vendor/alpine/alpine.min.js' %}"></script>
   <style>
     [x-cloak] {
       display: none !important;
@@ -63,8 +64,7 @@
 <body class="h-full bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
   {% include 'partials/toasts.html' %}
   {% block body %}{% endblock %}
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="{% static 'js/dashboard.js' %}"></script>
+  <script src="{% static 'js/dashboard.js' %}" data-chartjs="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
   <script src="{% static 'js/toasts.js' %}"></script>
   {% if user.is_authenticated %}
   <div id="job-toasts" class="job-toasts" aria-live="polite" data-feed="{% url 'jobs:feed' %}" data-csrf="{{ csrf_token }}"></div>
