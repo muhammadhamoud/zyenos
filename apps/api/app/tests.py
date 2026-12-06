@@ -510,3 +510,39 @@ class AppProfileApiTests(TestCase):
         self.assertEqual(self.c.get('/api/app/profile/').status_code, 200)   # still signed in
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('n3w-Secret-456'))
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AngularRedirectTests(TestCase):
+    """Django pages that have an Angular version redirect to /app/...; ?classic=1 / ANGULAR_FRONTEND=False keep them."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.usermanagement.users.models import User
+        cls.owner = User.objects.create_superuser(email='owner@example.com', username='owner', password='x')
+
+    def setUp(self):
+        self.c = Client()
+        self.c.force_login(self.owner)
+
+    def test_redirects(self):
+        from django.urls import reverse
+        self.assertEqual(self.c.get('/')['Location'], '/app/')
+        r = self.c.get(reverse('analytics:metrics'))
+        self.assertEqual((r.status_code, r['Location']), (302, '/app/dashboard'))
+        r = self.c.get(reverse('exchange:table', args=[12]) + '?year=2027')
+        self.assertEqual(r['Location'], '/app/exchange/12?year=2027')
+        self.assertEqual(self.c.get(reverse('profiles:detail'))['Location'], '/app/profile')
+        self.assertEqual(self.c.get(reverse('users:list')).status_code, 200)            # not ported: Django page
+        self.assertEqual(self.c.get('/dashboard/')['Location'], '/app/dashboard')        # not a Django URL, an Angular path
+        self.assertEqual(self.c.get('/no-such-page/').status_code, 404)
+        self.assertEqual(self.c.get(reverse('analytics:metrics'), HTTP_HX_REQUEST='true').status_code, 200)   # htmx
+
+    def test_classic_backup(self):
+        from django.urls import reverse
+        url = reverse('analytics:metrics')
+        self.assertEqual(self.c.get(url + '?classic=1').status_code, 200)
+        self.assertEqual(self.c.get(url).status_code, 200)                    # kept for the session
+        self.assertEqual(self.c.get(url + '?classic=0').status_code, 302)
+        with self.settings(ANGULAR_FRONTEND=False):
+            self.assertEqual(self.c.get(url).status_code, 200)

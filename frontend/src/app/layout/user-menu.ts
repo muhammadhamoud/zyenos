@@ -39,10 +39,6 @@ interface MenuRow { label: string; icon: string; tone: string; link: string; sho
                 </a>
               }
             }
-            <a [href]="links()['classic_dashboard']" class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white">
-              <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><i class="fas fa-columns"></i></span>
-              <span>Classic portal</span>
-            </a>
             <div class="my-2 border-t border-slate-200 dark:border-slate-700"></div>
             <form method="post" [action]="links()['logout']">
               <input type="hidden" name="csrfmiddlewaretoken" [value]="csrf()">

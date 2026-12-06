@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.helpcenter import services as svc
@@ -59,6 +59,7 @@ class LinkTests(TestCase):
         self.assertIsNone(svc.presentation_embed('http://docs.google.com/presentation/d/abc/edit'))
 
 
+@override_settings(ANGULAR_FRONTEND=False)   # these test the Django pages (the backup), not the redirect to /app/
 class AccessAndTicketTests(TestCase):
     """Who sees what, and the ticket flow: create, reply, status changes, internal notes."""
 

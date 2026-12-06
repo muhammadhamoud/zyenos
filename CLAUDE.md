@@ -27,7 +27,7 @@ STATIC_ROOT=<scratch>/s .venv/Scripts/python manage.py collectstatic --noinput  
 
 1. Read the Django view and template of the section.
 2. API module in `apps/api/app/<section>.py`: reuse the Django view's services and forms. Move shared rules into the app's `services.py` and make the Django view call them too, so both behave the same.
-3. URLs in `apps/api/app/urls.py`, routes in `navigation.py` `ANGULAR_ROUTES`.
+3. URLs in `apps/api/app/urls.py`, routes in `navigation.py` `ANGULAR_ROUTES`: from then on the Django page redirects to the Angular one (`apps/api/app/middleware.py`; its tests must use `@override_settings(ANGULAR_FRONTEND=False)` or `?classic=1`).
 4. Angular: `pages/<section>/` with `*.models.ts`, `*.api.ts` and components that use the same CSS classes as the Django template.
 5. Tests in `apps/api/app/tests.py` (access rules first), a browser check, a README changelog row and the roadmap status (README, *Angular app*), then commit.
 

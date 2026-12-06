@@ -26,7 +26,8 @@ admin.site.index_title = 'Platform administration'
 
 
 def root_redirect(request):
-    return redirect('analytics:metrics')   # the Dashboard page
+    from django.conf import settings
+    return redirect('/app/' if settings.ANGULAR_FRONTEND else 'analytics:metrics')   # the Dashboard page
 
 
 urlpatterns = [

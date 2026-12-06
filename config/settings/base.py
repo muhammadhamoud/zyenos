@@ -86,6 +86,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.api.app.middleware.AngularRedirectMiddleware',  # Django pages with an Angular version -> /app/...
     'apps.core.common.middleware.UserPreferencesMiddleware',  # profile language + timezone
     'apps.core.common.middleware.DownloadDoneCookieMiddleware',  # stops the navbar loader after a file download
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -286,7 +287,10 @@ if len(sys.argv) > 1 and sys.argv[1] == 'test':
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = 'login'
-LOGIN_REDIRECT_URL = 'analytics:metrics'   # the Dashboard page
+# The Angular app is the front end (apps/api/app/middleware.py): Django pages it has redirect to /app/...; the Django
+# templates stay as the backup (ANGULAR_FRONTEND=False for everyone, ?classic=1 for one session).
+ANGULAR_FRONTEND = os.getenv('ANGULAR_FRONTEND', 'True').lower() in ('1', 'true', 'yes')
+LOGIN_REDIRECT_URL = '/app/' if ANGULAR_FRONTEND else 'analytics:metrics'   # the Dashboard page
 LOGOUT_REDIRECT_URL = 'login'
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Zyenos <noreply@example.com>')
