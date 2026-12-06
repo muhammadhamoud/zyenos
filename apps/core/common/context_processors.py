@@ -49,6 +49,8 @@ def global_ui(request):
         'DEBUG': settings.DEBUG,
         'TAILWIND_USE_CDN': settings.TAILWIND_USE_CDN,
         'available_properties': [],
+        'available_properties_count': 0,
+        'available_properties_first': None,
         'current_property': None,
         'property_scope': None,
         'available_portfolios': [],
@@ -96,9 +98,14 @@ def global_ui(request):
         from apps.dataops.files.models import ReloadRequest
         dataops_open = visible_requests(request.user).filter(status=ReloadRequest.Status.OPEN).order_by('-created_at')
 
+    # Counted once in the database: the header asks "how many?" several times, and len() on the queryset
+    # loaded every property (1,000+ for the site team, ~250 ms per page).
+    available_count = available_properties.count()
     context.update(
         {
             'available_properties': available_properties,
+            'available_properties_count': available_count,
+            'available_properties_first': available_properties.first() if available_count == 1 else None,
             **(switcher := switcher_choices(available_properties, current_property)),
             'current_property': current_property,
             'property_scope': (scope := get_scope(request)),
@@ -106,7 +113,7 @@ def global_ui(request):
             # many portfolios: search on the server for everything (properties, clusters, portfolios)
             **({'switcher_client_filter': False} if portfolios['switcher_portfolios_total'] > SWITCHER_PORTFOLIOS + 10 else {}),
             **(switcher_clusters(request.user, scope, switcher['switcher_client_filter'])
-               if len(available_properties) > 1 else {}),
+               if available_count > 1 else {}),
             'latest_notifications': latest_notifications,
             'unread_notifications_count': notifications.filter(read_at__isnull=True).count(),
             'active_announcements_count': active_announcements_count,
@@ -152,13 +159,17 @@ SWITCHER_LIMIT = 50   # properties rendered in the header switcher; more are fou
 def switcher_choices(available_properties, current_property, limit=SWITCHER_LIMIT):
     """The switcher's property buttons: all of them for a short list (filtered in the browser), else the
     current property plus the first `limit` by name, and a server search for the rest."""
-    props = list(available_properties)
+    # Read at most limit + 11 rows: loading every property (1,000+ for the site team) cost ~190 ms per page.
+    from django.db.models import QuerySet
+    is_qs = isinstance(available_properties, QuerySet)
+    props = list(available_properties[:limit + 11]) if is_qs else list(available_properties)
     if len(props) <= limit + 10:
         return {'switcher_properties': props, 'switcher_more': 0, 'switcher_client_filter': True}
+    total = available_properties.count() if is_qs else len(props)
     shown = props[:limit]
     if current_property and all(p.pk != current_property.pk for p in shown):
         shown = [current_property] + shown[:limit - 1]
-    return {'switcher_properties': shown, 'switcher_more': len(props) - len(shown), 'switcher_client_filter': False}
+    return {'switcher_properties': shown, 'switcher_more': total - len(shown), 'switcher_client_filter': False}
 
 
 SWITCHER_CLUSTERS = 3   # clusters shown in the switcher before typing; the rest are found by search
