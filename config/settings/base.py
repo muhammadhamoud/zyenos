@@ -220,7 +220,10 @@ _PORTAL = {
 # ---- opera: the hotel data. Server, port and login default to the portal's (same server, same login);
 # OPERA_DB_NAME empty (or OPERA_DB_ENGINE=none) means there is no hotel data at all.
 OPERA_DB_ENGINE = _env('OPERA_DB_ENGINE', 'django.db.backends.postgresql')
-OPERA_DB_NAME = _env('OPERA_DB_NAME', 'opera')
+# Default: a database "opera" next to a PostgreSQL portal (the local layout). With another portal engine (e.g. MySQL on
+# shared hosting) there is no hotel data unless OPERA_DB_NAME (and OPERA_DB_HOST, ...) are set explicitly; otherwise the
+# portal would try a PostgreSQL server that is not there and log a warning every minute.
+OPERA_DB_NAME = _env('OPERA_DB_NAME', 'opera' if DB_VENDOR == 'postgresql' else '')
 OPERA_DB_ENABLED = bool(OPERA_DB_NAME) and OPERA_DB_ENGINE.lower() not in ('', 'none', 'off')
 OPERA_DB_VENDOR = _vendor(OPERA_DB_ENGINE) if OPERA_DB_ENABLED else ''
 
@@ -275,7 +278,7 @@ HELP_MAX_UPLOAD_MB = int(os.getenv('HELP_MAX_UPLOAD_MB', '25'))
 DATA_UPLOAD_MAX_NUMBER_FIELDS = int(os.getenv('DATA_UPLOAD_MAX_NUMBER_FIELDS', '25000'))
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+    'staticfiles': {'BACKEND': 'config.storage.StaticStorage'},   # see config/storage.py
 }
 if len(sys.argv) > 1 and sys.argv[1] == 'test':
     # Tests render pages without running collectstatic first: plain static names, no manifest needed.

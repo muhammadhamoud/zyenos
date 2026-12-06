@@ -1,7 +1,7 @@
 // Copy the browser libraries the Django pages use from node_modules into static/vendor/ (committed: the server
 // runs only `git pull` + `collectstatic`, no npm). Versions are pinned in package.json. Run after changing one:
 //   npm install && npm run vendor
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const out = 'static/vendor';
 rmSync(out, { recursive: true, force: true });
@@ -15,6 +15,21 @@ copy('@fortawesome/fontawesome-free/css/all.min.css', 'fontawesome/css/all.min.c
 // Only the woff2 / woff webfonts: every current browser picks woff2 (the css lists eot/ttf/svg too, never fetched).
 for (const f of ['fa-solid-900', 'fa-regular-400', 'fa-brands-400']) {
   for (const ext of ['woff2', 'woff']) copy(`@fortawesome/fontawesome-free/webfonts/${f}.${ext}`, `fontawesome/webfonts/${f}.${ext}`);
+}
+// ...and the stylesheet must name only those: Django's collectstatic (ManifestStaticFilesStorage) checks every url()
+// in a CSS file and stops on a missing one, which leaves no manifest and breaks every page.
+const faCss = `${out}/fontawesome/css/all.min.css`;
+const faText = readFileSync(faCss, 'utf8').replace(
+  /src:url\(\.\.\/webfonts\/(fa-[a-z]+-\d+)\.eot\);src:[^}]*/g,
+  (_m, font) => `src:url(../webfonts/${font}.woff2) format("woff2"),url(../webfonts/${font}.woff) format("woff")`);
+if (/\.(eot|ttf|svg)\b/.test(faText)) throw new Error('Font Awesome CSS still names fonts that are not copied (eot/ttf/svg)');
+writeFileSync(faCss, faText);
+
+// Source-map comments name .map files that are not copied; collectstatic checks those too. Drop them.
+for (const f of ['htmx/htmx.min.js', 'alpine/alpine.min.js', 'chartjs/chart.umd.min.js', 'powerbi/powerbi.min.js',
+                 'fontawesome/css/all.min.css']) {
+  const path = `${out}/${f}`;
+  writeFileSync(path, readFileSync(path, 'utf8').replace(/\/[/*][#@] sourceMappingURL=[^\s*]+(\s*\*\/)?/g, ''));
 }
 
 // Inter, latin, the five weights the design uses (was Google Fonts).
