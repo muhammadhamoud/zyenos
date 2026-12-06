@@ -67,8 +67,8 @@ export class UserMenu {
     return [
       { label: 'My Profile', icon: 'fa-user-cog', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: l['profile'], show: true },
       { label: 'Preferences', icon: 'fa-sliders-h', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: l['profile'] + '#preferences', show: true },
-      { label: 'Property profiles', icon: 'fa-id-card', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: l['property_profiles'], show: true },
-      { label: 'Portfolios', icon: 'fa-layer-group', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: l['portfolios'], show: true },
+      { label: 'Property profiles', icon: 'fa-id-card', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/app/properties', show: true },
+      { label: 'Portfolios', icon: 'fa-layer-group', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/app/portfolios', show: true },
       { label: 'Create Property', icon: 'fa-building', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: l['property_create'], show: !!can?.create_properties },
       { label: 'User Management', icon: 'fa-users-cog', tone: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400', link: l['users'], show: !!can?.manage_users },
       { label: 'Help and support', icon: 'fa-life-ring', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: '/app/help', show: true },

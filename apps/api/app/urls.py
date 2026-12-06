@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import dataops, exchange, help as help_api, inbox, views
+from apps.api.app import dataops, exchange, help as help_api, inbox, properties, views
 
 app_name = 'api-app'
 
@@ -43,4 +43,14 @@ urlpatterns = [
     path('exchange/<int:pk>/delete/', exchange.ExchangeDeleteView.as_view(), name='exchange-delete'),
     path('exchange/<int:pk>/copy/', exchange.ExchangeCopyView.as_view(), name='exchange-copy'),
     path('exchange/<int:pk>/import/', exchange.ExchangeImportView.as_view(), name='exchange-import'),
+    path('properties/profiles/', properties.ProfilesView.as_view(), name='profiles'),
+    path('properties/profiles/<int:pk>/cell/<int:attribute_id>/', properties.ProfileCellView.as_view(), name='profile-cell'),
+    path('properties/<int:pk>/reactivate/', properties.ReactivateView.as_view(), name='property-reactivate'),
+    path('portfolios/', properties.PortfoliosView.as_view(), name='portfolios'),
+    path('portfolios/form/', properties.PortfolioFormView.as_view(), name='portfolio-form-new'),
+    path('portfolios/form/<int:pk>/', properties.PortfolioFormView.as_view(), name='portfolio-form'),
+    path('portfolios/<int:pk>/', properties.PortfolioView.as_view(), name='portfolio'),
+    path('portfolios/<int:pk>/delete/', properties.PortfolioDeleteView.as_view(), name='portfolio-delete'),
+    path('organizations/', properties.OrganizationsView.as_view(), name='organizations'),
+    path('organizations/<int:pk>/', properties.OrganizationView.as_view(), name='organization'),
 ]

@@ -380,3 +380,63 @@ class AppExchangeApiTests(TestCase):
         self.assertEqual(r.status_code, 302)
         gbp = [x for x in c.get(f'/api/app/exchange/{tid}/', {'year': 2026}).json()['rows'] if x['code'] == 'GBP'][0]
         self.assertEqual(gbp['values'][0], '1.27')
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppPropertiesApiTests(TestCase):
+    """Profiles with attribute filters and inline values (validated), portfolios owned by their creator, organizations."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property, PropertyAttribute
+        from apps.usermanagement.users.models import User, UserPropertyAccess
+        cls.org = Organization.objects.create(name='Prop Org', slug='prop-org', code='PROPORG')
+        cls.p1 = Property.objects.create(organization=cls.org, code='PA', name='Alpha Hotel', resort='ALPH1')
+        cls.p2 = Property.objects.create(organization=cls.org, code='PB', name='Beta Hotel', resort='BETA1')
+        cls.rooms = PropertyAttribute.objects.create(organization=cls.org, key='rooms_x', label='Rooms X', data_type='number', is_filterable=True)
+        cls.owner = User.objects.create_user(email='powner@example.com', username='powner', password='x')
+        cls.viewer = User.objects.create_user(email='pviewer@example.com', username='pviewer', password='x')
+        cls.owner.groups.add(Group.objects.get_or_create(name='Owner')[0])
+        cls.viewer.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        for u in (cls.owner, cls.viewer):
+            for p in (cls.p1, cls.p2):
+                UserPropertyAccess.objects.create(user=u, property=p)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        c.post('/api/app/scope/', {'value': 'all'}, content_type='application/json')
+        return c
+
+    def test_profiles_cells_and_filters(self):
+        c = self.login(self.owner)
+        url = f'/api/app/properties/profiles/{self.p1.pk}/cell/{self.rooms.pk}/'
+        self.assertEqual(c.post(url, {'value': 'lots'}, content_type='application/json').status_code, 400)   # not a number
+        self.assertEqual(c.post(url, {'value': '120'}, content_type='application/json').json()['display'], '120')
+        data = c.get('/api/app/properties/profiles/').json()
+        self.assertEqual({r['name'] for r in data['rows']}, {'Alpha Hotel', 'Beta Hotel'})
+        filtered = c.get('/api/app/properties/profiles/', {'f_rooms_x': '120'}).json()
+        self.assertEqual([r['name'] for r in filtered['rows']], ['Alpha Hotel'])
+        self.assertEqual(self.login(self.viewer).post(url, {'value': '5'}, content_type='application/json').status_code, 403)
+
+    def test_portfolios(self):
+        o, v = self.login(self.owner), self.login(self.viewer)
+        bad = o.post('/api/app/portfolios/', {'name': '', 'properties': []}, content_type='application/json')
+        self.assertEqual(bad.status_code, 400)
+        r = o.post('/api/app/portfolios/', {'name': 'Gulf', 'description': 'x', 'is_shared': False,
+                                            'properties': [self.p1.pk, self.p2.pk]}, content_type='application/json')
+        self.assertEqual(r.status_code, 201)
+        pid = r.json()['id']
+        self.assertEqual(o.get('/api/app/portfolios/', {'mine': '1'}).json()['items'][0]['name'], 'Gulf')
+        self.assertEqual(v.post(f'/api/app/portfolios/{pid}/', {'name': 'Mine now'}, content_type='application/json').status_code, 404)
+        self.assertEqual(v.post(f'/api/app/portfolios/{pid}/delete/').status_code, 404)
+        self.assertEqual(sorted(o.get(f'/api/app/portfolios/form/{pid}/').json()['portfolio']['properties']), sorted([self.p1.pk, self.p2.pk]))
+        self.assertEqual(o.post(f'/api/app/portfolios/{pid}/delete/').status_code, 200)
+
+    def test_organizations(self):
+        c = self.login(self.owner)
+        orgs = c.get('/api/app/organizations/').json()['items']
+        self.assertIn('Prop Org', [o['name'] for o in orgs])
+        detail = c.get(f'/api/app/organizations/{self.org.pk}/').json()
+        self.assertEqual({p['name'] for p in detail['properties']}, {'Alpha Hotel', 'Beta Hotel'})

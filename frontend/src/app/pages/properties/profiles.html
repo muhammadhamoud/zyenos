@@ -1,0 +1,77 @@
+@let d = data();
+<div class="space-y-4" [class.opacity-60]="loading() && d">
+  <div class="card">
+    <form #ff (submit)="$event.preventDefault(); search()">
+      <div class="toolbar">
+        <div class="toolbar-search">
+          <i class="fas fa-search" aria-hidden="true"></i>
+          <input type="search" placeholder="Name, code or resort" aria-label="Search" [value]="term()" (input)="term.set($any($event.target).value)"
+                 class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        </div>
+        @if (d?.filters?.length) { <button type="button" class="btn btn-secondary relative" (click)="showFilters.update(v => !v)" title="Show or hide filters"><i class="fas fa-sliders-h text-xs"></i><span class="hidden sm:inline">Filters</span></button> }
+        @if (filtered()) { <button type="button" class="btn btn-ghost" title="Clear search and filters" (click)="clear()"><i class="fas fa-times text-xs"></i><span class="hidden sm:inline">Clear</span></button> }
+        <div class="toolbar-actions">
+          @if (d) {
+            @if (d.show_inactive) {
+              <span class="toolbar-meta">{{ d.matched }} deactivated propert{{ d.matched === 1 ? 'y' : 'ies' }}</span>
+              <button type="button" class="btn btn-secondary" (click)="inactive(false)"><i class="fas fa-arrow-left text-xs"></i><span class="hidden sm:inline">Active</span></button>
+            } @else {
+              <span class="toolbar-meta">{{ d.matched }} of {{ d.scope_count }} in {{ d.scope_label }}</span>
+              @if (d.inactive_count) { <button type="button" class="btn btn-secondary" (click)="inactive(true)"><i class="fas fa-power-off text-xs"></i><span class="hidden sm:inline">Deactivated ({{ d.inactive_count }})</span></button> }
+            }
+            <a routerLink="/organizations" class="btn btn-secondary"><i class="fas fa-building text-xs"></i><span class="hidden sm:inline">Organizations</span></a>
+            <a [href]="d.links['attributes']" class="btn btn-secondary"><i class="fas fa-columns text-xs"></i><span class="hidden sm:inline">Attributes</span></a>
+            @if (session.can()?.create_properties) { <a [href]="d.links['property_new']" class="btn btn-primary"><i class="fas fa-plus text-xs"></i><span class="hidden sm:inline">New property</span></a> }
+          }
+        </div>
+      </div>
+      @if (showFilters() && d?.filters?.length) {
+        <div class="filter-panel">
+          @for (f of d!.filters; track f.key) {
+            <div>
+              <label [for]="'f_' + f.key">{{ f.label }}</label>
+              <select [id]="'f_' + f.key" [name]="'f_' + f.key" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                <option value="">All</option>
+                @for (o of f.options; track o) { <option [value]="o" [selected]="o.toLowerCase() === f.selected.toLowerCase()">{{ optionLabel(f.data_type, o) }}</option> }
+              </select>
+            </div>
+          }
+          <div class="filter-actions">
+            <button type="button" class="btn btn-primary btn-sm" (click)="applyFilters(ff)">Apply</button>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="clear()">Reset</button>
+          </div>
+        </div>
+      }
+    </form>
+  </div>
+  @if (d) {
+    <div class="card table-wrap">
+      <table class="data-table profile-table">
+        <thead><tr><th class="col-sticky">Property</th><th>Resort</th><th>Organization</th><th>Cluster</th>@for (c of d.columns; track c.key) { <th>{{ c.label }}</th> }</tr></thead>
+        <tbody>
+          @for (row of d.rows; track row.id) {
+            <tr>
+              <td class="font-medium col-sticky" [title]="row.name">
+                <span class="profile-name">
+                  <a class="btn btn-ghost btn-sm btn-icon" [title]="d.can_manage ? 'Edit property' : 'View property'" [href]="row.edit_url"><i class="fas text-xs" [class]="d.can_manage ? 'fa-pen' : 'fa-eye'"></i></a>
+                  <span class="truncate">{{ row.name }}</span>
+                  @if (!row.is_active) { <button type="button" class="btn btn-secondary btn-sm ml-auto" (click)="reactivate(row.id, row.name)">Reactivate</button> }
+                </span>
+              </td>
+              <td><code class="text-xs">{{ row.resort }}</code></td>
+              <td [title]="row.organization">{{ row.organization }}</td>
+              <td>@if (row.cluster) { {{ row.cluster }} } @else { <span class="text-slate-400">—</span> }</td>
+              @for (cell of row.cells; track $index; let i = $index) {
+                <td appProfileCell [cell]="cell" [propertyId]="row.id" [canManage]="d.can_manage" (changed)="updateCell(row.id, i, $event)"></td>
+              }
+            </tr>
+          } @empty {
+            <tr><td [attr.colspan]="d.columns.length + 4" class="py-8 text-center text-slate-500">No property matches these filters.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [info]="d.page" (go)="page($event)" />
+    @if (!d.columns.length && d.can_manage) { <p class="text-sm text-slate-500">No attributes defined yet. <a class="link" [href]="d.links['attribute_new']">Add the first one</a>.</p> }
+  }
+</div>

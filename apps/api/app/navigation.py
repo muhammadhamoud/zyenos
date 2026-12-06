@@ -29,6 +29,12 @@ ANGULAR_ROUTES = {
     'exchange:home': '/exchange',
     'exchange:table': '/exchange/{pk}',
     'exchange:currencies': '/exchange/currencies',
+    'properties:profile-list': '/properties',
+    'properties:portfolio-list': '/portfolios',
+    'properties:portfolio-create': '/portfolios/new',
+    'properties:portfolio-update': '/portfolios/{pk}',
+    'properties:organization-list': '/organizations',
+    'properties:organization-detail': '/organizations/{pk}',
 }
 
 
