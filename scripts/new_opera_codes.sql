@@ -1,5 +1,7 @@
 -- New Opera codes the portal does not have yet: what "Sync codes from Database" would add.
 -- Run in pgAdmin / DBeaver / psql against database opera, after the ROI loader has loaded the day.
+-- ONLY while the portal's tables are in the same database as the hotel data (DB_NAME = OPERA_DB_NAME). With
+-- separate databases this cross-database query cannot run: use the portal's "Sync codes from Database" instead.
 -- Read-only. Each code is looked up through the (property, code) index, so it is quick.
 -- Change the first WHERE to check one property, e.g.  and upper(resort) = 'DXBJV'
 with props as (

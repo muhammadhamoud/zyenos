@@ -19,6 +19,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection, models, transaction
 from django.utils import timezone
 
+from apps.core.common.dbvendor import opera_atomic, opera_cursor
 from apps.demos.models import DemoRun
 from apps.demos.services import names as N
 from apps.demos.services.seed import assert_allowed, dashboard, relation_ready
@@ -82,14 +83,14 @@ def purge_demo_data(*, log=print, batch=50, user=None) -> DemoRun:
     counts, timings = defaultdict(int), {}
     started = time.perf_counter()
     try:
-        with connection.cursor() as cur:
-            for name in ('demo_daily', 'demo_status'):
-                if relation_ready(dashboard(name), 'DELETE'):
-                    with transaction.atomic():
-                        cur.execute(f'delete from {dashboard(name)} where resort like %s', [f'{N.RESORT_PREFIX}%'])
-                        counts[f'dashboard.{name}'] += cur.rowcount
-            timings['dashboard feed'] = round(time.perf_counter() - started, 2)
+        for name in ('demo_daily', 'demo_status'):      # the demo feed, in the hotel data database
+            if relation_ready(dashboard(name), 'DELETE'):
+                with opera_atomic(), opera_cursor() as ocur:
+                    ocur.execute(f'delete from {dashboard(name)} where resort like %s', [f'{N.RESORT_PREFIX}%'])
+                    counts[f'dashboard.{name}'] += ocur.rowcount
+        timings['dashboard feed'] = round(time.perf_counter() - started, 2)
 
+        with connection.cursor() as cur:
             t = time.perf_counter()
             ids = list(inv['properties'].values_list('pk', flat=True))
             for i in range(0, len(ids), batch):

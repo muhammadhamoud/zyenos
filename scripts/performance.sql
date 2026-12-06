@@ -1,6 +1,6 @@
 -- Indexes and statistics for large portals (1,000+ properties, millions of mapping codes).
--- Run as postgres, connected to database opera, AFTER scripts/app_schemas.sql:
---   psql -U postgres -d opera -f scripts/performance.sql
+-- Run as postgres, connected to the PORTAL database (DB_NAME, e.g. portal), AFTER scripts/app_schemas.sql:
+--   psql -U postgres -d portal -f scripts/performance.sql
 -- Safe to run again (IF NOT EXISTS). Run it again after a big load such as demo_seed.
 -- Takes a few minutes on 5 million rate codes. The tables stay readable meanwhile; writes to a table
 -- wait while its index is built.

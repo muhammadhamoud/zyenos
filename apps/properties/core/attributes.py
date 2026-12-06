@@ -2,24 +2,25 @@
 Property attributes: user-defined columns on the property profile, defaulting to Opera's
 config.property_def where an attribute names an Opera column.
 
-The effective value (portal value, else Opera value) is computed in one place, the SQL view
-`property_profile` (see migration 0004), so the portal pages, filters, SQL and Power BI all
-agree.
+The effective value (portal value, else Opera value) is computed in one place, property_profiles(),
+so the pages and filters agree. The Opera values come from the hotel data database (`opera`), which may
+be on another server, so they are merged here in Python. The SQL view `property_profile` in the portal
+database shows the portal values only (migration 0012).
 """
 
 from __future__ import annotations
 
 import datetime
 import json
+from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
-from django.db import connection
 
-from apps.core.common.dbvendor import is_postgres, opera_data_available
+from apps.core.common.dbvendor import opera_cursor, opera_data_available
 from apps.properties.core.models import PropertyAttribute
 
-PROFILE_VIEW = 'property_profile'
+PROFILE_VIEW = 'property_profile'   # SQL view in the portal database (PostgreSQL): portal values only
 BOOLEAN_TRUE = {'true', 'yes', 'y', '1'}
 BOOLEAN_FALSE = {'false', 'no', 'n', '0'}
 
@@ -125,34 +126,45 @@ def clean_attribute_value(attribute: PropertyAttribute, raw) -> str | None:
 
 
 def property_profiles(property_ids) -> dict[int, dict]:
-    """{property_id: {'attributes': {key: value}, 'opera': {...property_def...} or None}}."""
-    if not property_ids:
-        return {}
-    if not is_postgres():
-        return _profiles_orm(property_ids)
-    with connection.cursor() as cur:
-        cur.execute(
-            f'select property_id, attributes, opera_property_def from {PROFILE_VIEW} where property_id = any(%s)',
-            [list(property_ids)],
-        )
-        return {pid: {'attributes': _json(attrs) or {}, 'opera': _json(opera)} for pid, attrs, opera in cur.fetchall()}
+    """{property_id: {'attributes': {key: value}, 'opera': {...property_def...} or None}}.
 
-
-def _profiles_orm(property_ids) -> dict[int, dict]:
-    """The property_profile view built with the ORM, for databases without it (MySQL): the portal values of
-    the organization's active attributes, plus the cluster. No Opera fallback (no Opera data there)."""
+    An attribute's value is the portal value, else the Opera property_def column it names (opera_column).
+    Only the active attributes of the property's own organization count; `cluster` is the property's cluster."""
     from apps.properties.core.models import Property, PropertyAttributeValue
-    props = {p.pk: p for p in Property.objects.filter(pk__in=list(property_ids)).select_related('cluster')}
-    out = {pid: {'attributes': {}, 'opera': None} for pid in props}
-    values = (PropertyAttributeValue.objects.filter(property_id__in=list(props), attribute__is_active=True)
-              .values_list('property_id', 'attribute__key', 'value', 'attribute__organization_id'))
-    for pid, key, value, org_id in values:
-        if value not in (None, '') and org_id == props[pid].organization_id:
-            out[pid]['attributes'][key] = value
+    ids = list(property_ids)
+    if not ids:
+        return {}
+    props = {p.pk: p for p in Property.objects.filter(pk__in=ids).select_related('cluster')}
+    attributes = defaultdict(list)
+    for a in PropertyAttribute.objects.filter(organization_id__in={p.organization_id for p in props.values()}, is_active=True):
+        attributes[a.organization_id].append(a)
+    values = {(pid, aid): value for pid, aid, value in
+              PropertyAttributeValue.objects.filter(property_id__in=list(props)).values_list('property_id', 'attribute_id', 'value')}
+    needs_opera = any(a.opera_column for group in attributes.values() for a in group)
+    opera = _opera_defs({p.resort for p in props.values() if p.resort}) if props else {}
+    out = {}
     for pid, prop in props.items():
+        od = opera.get((prop.resort or '').upper())
+        found = {}
+        for a in attributes[prop.organization_id]:
+            value = values.get((pid, a.pk))
+            if value in (None, '') and needs_opera and a.opera_column and od:
+                value = _text(od.get(a.opera_column))
+            if value not in (None, ''):
+                found[a.key] = value
         if prop.cluster_id:
-            out[pid]['attributes']['cluster'] = prop.cluster.name
+            found['cluster'] = prop.cluster.name
+        out[pid] = {'attributes': found, 'opera': od}
     return out
+
+
+def _text(value):
+    """An Opera JSON value as the text the attribute holds (like SQL ->>)."""
+    if value is None or isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    return json.dumps(value) if isinstance(value, (dict, list)) else str(value)
 
 
 def _json(value):
@@ -165,17 +177,9 @@ def filter_property_ids(property_ids, filters: dict[str, str]) -> list[int]:
     property_ids = list(property_ids)
     if not filters or not property_ids:
         return property_ids
-    if not is_postgres():
-        wanted = {k: str(v).lower() for k, v in filters.items()}
-        return [pid for pid, profile in _profiles_orm(property_ids).items()
-                if all(str(profile['attributes'].get(k, '')).lower() == v for k, v in wanted.items())]
-    where, params = ['property_id = any(%s)'], [property_ids]
-    for key, value in filters.items():
-        where.append('lower(attributes ->> %s) = lower(%s)')
-        params += [key, value]
-    with connection.cursor() as cur:
-        cur.execute(f'select property_id from {PROFILE_VIEW} where {" and ".join(where)}', params)
-        return [row[0] for row in cur.fetchall()]
+    wanted = {k: str(v).lower() for k, v in filters.items()}
+    return [pid for pid, profile in property_profiles(property_ids).items()
+            if all(str(profile['attributes'].get(k, '')).lower() == v for k, v in wanted.items())]
 
 
 def filter_options(attributes, property_ids) -> dict[str, list[str]]:
@@ -203,7 +207,7 @@ def _opera_rows(where: str = '', params=()) -> list[dict]:
     schema = settings.OPERA_CONFIG_SCHEMA
     if not opera_data_available():
         return []
-    with connection.cursor() as cur:
+    with opera_cursor() as cur:
         cur.execute('select to_regclass(%s) is not null', [f'{schema}.property_def'])
         if not cur.fetchone()[0]:
             return []
@@ -213,6 +217,16 @@ def _opera_rows(where: str = '', params=()) -> list[dict]:
             list(params),
         )
         return [_json(row[0]) for row in cur.fetchall()]
+
+
+def _opera_defs(resorts) -> dict[str, dict]:
+    """{RESORT: property_def row} for these resorts (the first row of a resort, like the old view)."""
+    wanted = sorted({r.upper() for r in resorts if r})
+    out = {}
+    if wanted:
+        for row in _opera_rows('where upper(pd.resort) = any(%s)', [wanted]):
+            out.setdefault((row.get('resort') or '').upper(), row)
+    return out
 
 
 def opera_property_def(resort: str) -> dict | None:

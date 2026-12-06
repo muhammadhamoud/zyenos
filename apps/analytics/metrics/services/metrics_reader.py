@@ -6,9 +6,8 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
-from django.db import connection
 from django.db.models import Sum
-from apps.core.common.dbvendor import opera_data_available
+from apps.core.common.dbvendor import opera_data_available, opera_cursor
 
 from apps.analytics.metrics.models import MetricsData
 
@@ -53,7 +52,7 @@ def metrics_source_available() -> bool:
     if not opera_data_available():
         return False
     if not _SOURCE_AVAILABLE:  # re-check until found; cheap catalog lookup
-        with connection.cursor() as cursor:
+        with opera_cursor() as cursor:
             cursor.execute('SELECT to_regclass(%s) IS NOT NULL', [MetricsData._meta.db_table.replace('"."', '.')])
             _SOURCE_AVAILABLE = cursor.fetchone()[0]
     return _SOURCE_AVAILABLE

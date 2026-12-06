@@ -13,7 +13,8 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--resort', help='Only this Opera resort code')
         parser.add_argument('--year', type=int, help='Only this budget year')
-        parser.add_argument('--publish', action='store_true', help='Reload every version into dashboard.budget')
+        parser.add_argument('--publish', action='store_true', help='Reload every version into dashboard.budget / dashboard.forecast, '
+                            'and the latest system forecasts into dashboard.system_forecast')
         parser.add_argument('--clear-cache', action='store_true', help='Clear the cache (budget and Dashboard figures)')
 
     def handle(self, *args, **options):
@@ -51,6 +52,12 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.ERROR(f'{publish.table()} is missing, out of date or not writable: run scripts/dashboard_views.sql (again) as the database owner.'))
             else:
                 self.stdout.write(self.style.SUCCESS(f'{publish.table()}: {r["versions"]} versions, {r["rows"]:,} rows loaded.'))
+            from apps.planning.forecast import publish as system_publish
+            rs = system_publish.rebuild()
+            if rs.get('available'):
+                self.stdout.write(self.style.SUCCESS(f'{system_publish.table()}: {rs["properties"]} properties, {rs["rows"]:,} rows loaded.'))
+            else:
+                self.stdout.write(self.style.WARNING(f'{system_publish.table()} is missing or still the old view: run scripts/dashboard_views.sql (again).'))
         if options.get('clear_cache'):
             cache.clear()
             self.stdout.write('Cache cleared.')

@@ -24,9 +24,8 @@ import re
 from dataclasses import dataclass, field
 
 from django.conf import settings
-from django.db import connection, transaction
 from django.utils import timezone
-from apps.core.common.dbvendor import opera_data_available
+from apps.core.common.dbvendor import opera_data_available, opera_cursor, opera_atomic
 
 from apps.dataops.files.models import FileUpload, ReloadRequest
 
@@ -87,7 +86,7 @@ class Day:
 def _rows(sql, params):
     if not opera_data_available():
         return []
-    with connection.cursor() as cur:
+    with opera_cursor() as cur:
         cur.execute(sql, params)
         cols = [c.name for c in cur.description]
         return [dict(zip(cols, r)) for r in cur.fetchall()]
@@ -98,7 +97,7 @@ def etl_readable() -> bool:
     if not opera_data_available():
         return False
     try:
-        with transaction.atomic(), connection.cursor() as cur:
+        with opera_atomic(), opera_cursor() as cur:
             cur.execute("select to_regnamespace('etl') is not null and has_schema_privilege('etl', 'USAGE')")
             if not cur.fetchone()[0]:
                 return False

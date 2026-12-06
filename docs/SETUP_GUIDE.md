@@ -28,7 +28,7 @@ The [README](../README.md) is the full reference: access rules, mapping domains,
 ## 1. How the pieces fit
 
 ```
-Opera PMS ──XML──> SFTP ──> ROI loader (process_xml.py) ──> PostgreSQL "opera"
+Opera PMS ──XML──> SFTP ──> ROI loader (process_xml.py) ──> PostgreSQL "opera"   (the portal's own tables: database "portal")
                                                               ├─ config, reservation, … (loader schemas, read-only for the portal)
                                                               ├─ dashboard   (views from scripts/dashboard_views.sql)
                                                               └─ portal      (Django: users, properties, mappings, budgets, reports)
@@ -78,15 +78,18 @@ On Linux or macOS, activate with `source .venv/bin/activate`.
 
 ## 4. Prepare the database (as postgres)
 
-These scripts need the postgres login, so run them yourself, in pgAdmin, DBeaver, VS Code or psql, connected to database `opera`. The portal never runs them, and it never needs the postgres password.
+The portal has its own database (`portal`) and reads the hotel data from the loader's (`opera`); see README,
+*Database configuration*. These scripts need the postgres login, so run them yourself, in pgAdmin, DBeaver, VS Code
+or psql, connected to the database named in the table. The portal never runs them, and it never needs the postgres password.
 
-| Order | Script | What it does | When |
-|---|---|---|---|
-| 1 | `scripts/db_roles.sql` | Creates the login role `portal_app`, its schema `portal`, and read-only access to the loader schemas. Edit the values at the top first. | Once, before the first `migrate` |
-| 2 | `scripts/dashboard_views.sql` | Creates schema `dashboard` with the views the Dashboard reads, and the budget table | Once, and again after an update to the script |
-| 3 | `scripts/grant_etl_read.sql` | Lets the portal read the loader's load log (shown on Data Management) | Once, optional |
-| 4 | `scripts/app_schemas.sql` | Creates schemas `settings`, `powerbi` and `dataops` for the mapping, Power BI and data-ops tables. `migrate` then moves the tables there (check with `python manage.py app_schemas`). `db_roles.sql` already creates them on a fresh install. | Once |
-| 5 | `scripts/performance.sql` | Search and unmapped indexes, fresh statistics; recommended memory settings in its comments | Once the portal holds many properties (hundreds), and again after big loads |
+| Order | Script | Database | What it does | When |
+|---|---|---|---|---|
+| 1 | `scripts/db_roles.sql` | `opera` | Creates the login role `portal_app` and read-only access to the loader schemas. Edit the values at the top first. | Once, before the first `migrate` |
+| 2 | `scripts/dashboard_views.sql` | `opera` | Creates schema `dashboard` with the views the Dashboard reads, and the tables the portal loads (budget, forecast, system forecast) | Once, and again after an update to the script |
+| 3 | `scripts/grant_etl_read.sql` | `opera` | Lets the portal read the loader's load log (shown on Data Management) | Once, optional |
+| 4 | `scripts/portal_database.sql` | any (e.g. `postgres`) | Creates database `portal`, owned by `portal_app` | Once |
+| 5 | `scripts/app_schemas.sql` | `portal` | Creates schemas `portal`, `settings`, `powerbi`, `dataops` and `planning` for the portal's tables. `migrate` puts each app's tables in its schema (check with `python manage.py app_schemas`). | Once |
+| 6 | `scripts/performance.sql` | `portal` | Search and unmapped indexes, fresh statistics; recommended memory settings in its comments | Once the portal holds many properties (hundreds), and again after big loads |
 
 Set the `portal_app` password yourself in psql (`\password portal_app`) and put it in `.env`. Never paste it into a chat or a ticket.
 
@@ -102,7 +105,8 @@ Fill in at least these:
 |---|---|
 | `DJANGO_SECRET_KEY` | A long random string. Generate one: `python -c "import secrets; print(secrets.token_urlsafe(50))"` |
 | `DJANGO_DEBUG` | `True` on your machine, `False` on a server |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | `opera`, `portal_app`, its password, `localhost`, `5432` |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | The portal database: `portal`, `portal_app`, its password, `localhost`, `5432` |
+| `OPERA_DB_NAME` | The hotel data database: `opera`. `OPERA_DB_HOST`, `OPERA_DB_USER`, `OPERA_DB_PASSWORD` only when it is on another server or login |
 | `DB_SCHEMA` | `portal` |
 | `OPERA_CONFIG_SCHEMA`, `OPERA_DASHBOARD_SCHEMA` | `config`, `dashboard` (the defaults) |
 | `POWERBI_*` | Later, for embedded reports (section 11) |

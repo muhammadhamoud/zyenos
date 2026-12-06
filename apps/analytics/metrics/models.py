@@ -3,6 +3,8 @@ from django.db import models
 
 
 class MetricsData(models.Model):
+    OPERA_DATA = True   # read from the hotel data database (config.db_router)
+
     property_id = models.IntegerField(db_index=True)
     reservation_date = models.DateField(db_index=True)
 

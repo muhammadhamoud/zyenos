@@ -7,8 +7,8 @@ config schema is not loaded, and keeps an existing value that is not (or no long
 from zoneinfo import available_timezones
 
 from django.core.cache import cache
-from django.db import DatabaseError, connection, transaction
-from apps.core.common.dbvendor import opera_data_available
+from django.db import DatabaseError, transaction
+from apps.core.common.dbvendor import opera_data_available, opera_cursor, opera_atomic
 
 DEFAULT_COUNTRY = 'AE'
 DEFAULT_CURRENCY = 'AED'
@@ -46,7 +46,7 @@ def _query(key, sql, fallback):
     if rows is None:
         try:
             # savepoint: a missing config table must not break the surrounding transaction
-            with transaction.atomic(), connection.cursor() as cursor:
+            with opera_atomic(), opera_cursor() as cursor:
                 cursor.execute(sql)
                 rows = [(code, name or code) for code, name in cursor.fetchall()]
         except DatabaseError:  # config schema not loaded here (tests, fresh install)

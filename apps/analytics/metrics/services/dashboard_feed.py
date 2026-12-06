@@ -19,8 +19,7 @@ from itertools import accumulate
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db import connection
-from apps.core.common.dbvendor import opera_data_available
+from apps.core.common.dbvendor import opera_data_available, opera_cursor
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +35,7 @@ def schema() -> str:
 def _rows(sql, params=()):
     if not opera_data_available():
         return []
-    with connection.cursor() as cur:
+    with opera_cursor() as cur:
         cur.execute(sql, params)
         cols = [c.name for c in cur.description]
         return [dict(zip(cols, r)) for r in cur.fetchall()]

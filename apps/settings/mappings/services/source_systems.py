@@ -14,8 +14,7 @@ A value someone set is never replaced. `fill_source_systems` sets it on rows tha
 
 from __future__ import annotations
 
-from django.db import connection
-from apps.core.common.dbvendor import opera_data_available
+from apps.core.common.dbvendor import opera_data_available, opera_cursor
 
 PMS, OPERA, RMS, CRS, MANUAL = 'pms', 'opera', 'rms', 'crs', 'manual'
 
@@ -51,7 +50,7 @@ def opera_resorts() -> set[str]:
     table = f'{getattr(settings, "OPERA_CONFIG_SCHEMA", "config")}.property_def'
     if not opera_data_available():
         return set()
-    with connection.cursor() as cur:
+    with opera_cursor() as cur:
         cur.execute('select to_regclass(%s) is not null', [table])
         if not cur.fetchone()[0]:
             return set()

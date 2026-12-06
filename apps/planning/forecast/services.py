@@ -64,6 +64,9 @@ def calculate(props, *, user=None, progress=None, backtest=True) -> dict:
             skipped.append(resort)
             continue
         runs.append(_save(p, res, seg_map, user, base_currency(p)))
+    if runs:  # copy the new latest runs into dashboard.system_forecast (hotel data database)
+        from apps.planning.forecast import publish
+        publish.publish([r.property_id for r in runs])
     return {'runs': runs, 'skipped': skipped, 'info': info}
 
 

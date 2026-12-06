@@ -30,6 +30,7 @@ from django.db.models import Count
 from django.utils import timezone
 from django.utils.text import slugify
 
+from apps.core.common.dbvendor import opera_atomic, opera_cursor, opera_data_available
 from apps.demos.models import DemoRun
 from apps.demos.services import names as N
 
@@ -44,8 +45,10 @@ def assert_allowed():
 
 
 def relation_ready(name: str, privilege: str = 'SELECT') -> bool:
-    """The table or view exists and this login has the privilege on it."""
-    with connection.cursor() as cur:
+    """The table or view exists in the hotel data database and this login has the privilege on it."""
+    if not opera_data_available():
+        return False
+    with opera_cursor() as cur:
         cur.execute('select to_regclass(%s) is not null', [name])
         if not cur.fetchone()[0]:
             return False
@@ -427,7 +430,7 @@ class Seeder:
         if not relation_ready(dashboard('property_daily')):
             self.log('  no dashboard.property_daily to copy daily figures from: skipped')
             return
-        with connection.cursor() as cur:
+        with opera_cursor() as cur:
             cur.execute(f'select upper(resort), total_rooms, data_as_of from {dashboard("property_status")} where total_rooms > 0')
             status = {r: (rooms, as_of) for r, rooms, as_of in cur.fetchall() if not r.startswith(N.RESORT_PREFIX)}
         wanted = [t.upper() for t in self.o.data_templates] or sorted(status)
@@ -458,7 +461,7 @@ class Seeder:
                   join unnest(%s::bigint[], %s::text[], %s::numeric[], %s::int[]) as d(pid, resort, factor, rooms) on true
                  where upper(p.resort) = %s'''
             params = [pids, resorts, factors, capacity, src]
-            with transaction.atomic(), connection.cursor() as cur:
+            with opera_atomic(), opera_cursor() as cur:
                 if feed:
                     cur.execute(f'''
                         insert into {dashboard("demo_daily")} (resort, stay_date, capacity, room_nights, room_revenue, total_revenue)

@@ -1,9 +1,11 @@
--- Database role for the portal inside the `opera` database.
+-- Database role for the portal (portal_app) and its rights on the HOTEL DATA database (`opera`).
 --
--- The portal owns schema `portal` and can only READ the loader's schemas.
+-- The portal has its own database (`portal`, see scripts/portal_database.sql), which portal_app owns. In `opera`
+-- it may only READ the loader's schemas, plus write the tables it publishes to (scripts/dashboard_views.sql).
 -- Plain SQL: runs in pgAdmin, DBeaver, VS Code or psql. Connect to database `opera` as a
 -- superuser (e.g. postgres), edit the two values below, and run the whole script.
--- Then put DB_USER=portal_app and the password in dajngo/bi/.env instead of postgres.
+-- Then put DB_USER=portal_app and the password in dajngo/bi/.env (OPERA_DB_USER / OPERA_DB_PASSWORD default
+-- to the same login). If the hotel data is on another server, create the role there too.
 -- Safe to run again (e.g. to change the password or after new loader schemas appear).
 
 DO $$
@@ -25,30 +27,6 @@ BEGIN
     ALTER ROLE portal_app SET search_path = portal, settings, powerbi, dataops, planning;
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO portal_app', current_database());
 
-    -- The portal's own schema: full control, including the tables Django already created.
-    CREATE SCHEMA IF NOT EXISTS portal;
-    ALTER SCHEMA portal OWNER TO portal_app;
-    FOR r IN SELECT format('%I.%I', schemaname, tablename) AS t FROM pg_tables WHERE schemaname = 'portal' LOOP
-        EXECUTE 'ALTER TABLE ' || r.t || ' OWNER TO portal_app';
-    END LOOP;
-    FOR r IN SELECT format('%I.%I', schemaname, viewname) AS v FROM pg_views WHERE schemaname = 'portal' LOOP
-        EXECUTE 'ALTER VIEW ' || r.v || ' OWNER TO portal_app';
-    END LOOP;
-    FOR r IN SELECT format('%I.%I', sequence_schema, sequence_name) AS s
-               FROM information_schema.sequences WHERE sequence_schema = 'portal' LOOP
-        EXECUTE 'ALTER SEQUENCE ' || r.s || ' OWNER TO portal_app';
-    END LOOP;
-
-    -- Schemas of their own for the mappings, Power BI and data-ops apps (see scripts/app_schemas.sql).
-    CREATE SCHEMA IF NOT EXISTS settings;
-    CREATE SCHEMA IF NOT EXISTS powerbi;
-    CREATE SCHEMA IF NOT EXISTS dataops;
-    CREATE SCHEMA IF NOT EXISTS planning;
-    ALTER SCHEMA settings OWNER TO portal_app;
-    ALTER SCHEMA powerbi OWNER TO portal_app;
-    ALTER SCHEMA dataops OWNER TO portal_app;
-    ALTER SCHEMA planning OWNER TO portal_app;
-
     -- Loader schemas the portal reads: config (mapping sources), reservation (companies and
     -- travel agents on reservations), reporting (the metrics view, once it exists).
     CREATE SCHEMA IF NOT EXISTS reporting;
@@ -63,5 +41,5 @@ BEGIN
     -- Nothing else: no access to etl, no write access to loader data.
     REVOKE CREATE ON SCHEMA public FROM portal_app;
 
-    RAISE NOTICE 'portal_app ready: owns schemas portal, settings, powerbi, dataops, planning, reads config/reservation/reporting.';
+    RAISE NOTICE 'portal_app ready in %: reads config/reservation/reporting. Now run scripts/dashboard_views.sql here, and scripts/portal_database.sql for the portal database.', current_database();
 END $$;

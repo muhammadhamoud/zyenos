@@ -32,7 +32,7 @@ class Command(BaseCommand):
     help = 'First-time setup and health check of the portal, step by step (--check changes nothing).'
 
     STEPS = [
-        ('database', 'Database connection and the portal schema'),
+        ('database', 'Database connections (portal and hotel data)'),
         ('migrate', 'Django tables (migrations)'),
         ('cache', 'Cache table (login lock-out counters)'),
         ('roles', 'Roles and job titles'),
@@ -102,13 +102,17 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS('All set. Start the server: python manage.py runserver, then open /accounts/login/.'))
 
     # ------------------------------------------------------------------ helpers
-    def _relation_exists(self, name):
-        with connection.cursor() as c:
+    def _relation_exists(self, name, conn=None):
+        """A table or view of the portal database (conn: another connection, e.g. the hotel data's)."""
+        conn = conn or connection
+        if conn.vendor != 'postgresql':
+            return name in conn.introspection.table_names()
+        with conn.cursor() as c:
             c.execute('select to_regclass(%s) is not null', [name])
             return c.fetchone()[0]
 
-    def _can_select(self, name):
-        with connection.cursor() as c:
+    def _can_select(self, name, conn):
+        with conn.cursor() as c:
             c.execute("select has_table_privilege(%s, 'select')", [name])
             return c.fetchone()[0]
 
@@ -119,15 +123,24 @@ class Command(BaseCommand):
     # ------------------------------------------------------------------ steps
     def step_database(self):
         schema = getattr(settings, 'DB_SCHEMA', 'portal')
-        with connection.cursor() as c:
-            c.execute('select current_user, current_database(), version()')
-            user, db, version = c.fetchone()
-            c.execute('select exists(select 1 from information_schema.schemata where schema_name = %s)', [schema])
-            has_schema = c.fetchone()[0]
-        detail = f'{user}@{db}, {version.split(",")[0]}'
-        if not has_schema:
-            return TODO, detail + f', schema {schema} missing', f'run scripts/db_roles.sql as postgres (creates the portal_app role and schema {schema})'
-        return OK, detail, ''
+        cfg = connection.settings_dict
+        detail = f'portal: {connection.vendor} {cfg["USER"]}@{cfg["HOST"] or "local"}/{cfg["NAME"]}'
+        connection.ensure_connection()
+        if connection.vendor == 'postgresql':
+            with connection.cursor() as c:
+                c.execute('select exists(select 1 from information_schema.schemata where schema_name = %s)', [schema])
+                has_schema = c.fetchone()[0]
+            if not has_schema:
+                return TODO, detail + f', schema {schema} missing', ('run scripts/portal_database.sql, then scripts/app_schemas.sql '
+                                                                     'in the portal database, as postgres')
+        from apps.core.common.dbvendor import OPERA, opera_configured, opera_data_available
+        if not opera_configured():
+            return OK, detail + '; hotel data: none configured (OPERA_DB_NAME empty)', ''
+        ocfg = settings.DATABASES[OPERA]
+        odetail = f'hotel data: {ocfg["USER"]}@{ocfg["HOST"] or "local"}/{ocfg["NAME"]}'
+        if not opera_data_available():
+            return WARN, f'{detail}; {odetail} not reachable or not PostgreSQL', 'check OPERA_DB_* in .env'
+        return OK, f'{detail}; {odetail}', ''
 
     def step_migrate(self):
         from django.db.migrations.executor import MigrationExecutor
@@ -219,12 +232,16 @@ class Command(BaseCommand):
     def step_opera(self):
         from apps.properties.core.models import Property
         from apps.settings.mappings.services.standard_org import standard_codes
+        from apps.core.common.dbvendor import opera_data_available, opera_db
         schema = getattr(settings, 'OPERA_CONFIG_SCHEMA', 'config')
-        if not self._relation_exists(f'{schema}.property_def'):
+        if not opera_data_available():
+            return SKIP, 'no hotel data database', 'set OPERA_DB_* in .env (see README, Database configuration)'
+        opera = opera_db()
+        if not self._relation_exists(f'{schema}.property_def', opera):
             return SKIP, f'{schema}.property_def not found', 'load Opera files with the ROI loader (process_xml.py) and grant read access (scripts/db_roles.sql)'
-        if not self._can_select(f'{schema}.property_def'):
-            return WARN, f'no read access to {schema}', 'run scripts/db_roles.sql as postgres'
-        with connection.cursor() as c:
+        if not self._can_select(f'{schema}.property_def', opera):
+            return WARN, f'no read access to {schema}', 'run scripts/db_roles.sql as postgres in the hotel data database'
+        with opera.cursor() as c:
             c.execute(f'select count(distinct resort) from {schema}.property_def')
             resorts = c.fetchone()[0]
         props = Property.objects.filter(is_active=True).exclude(organization__code=standard_codes()[0])
@@ -239,13 +256,17 @@ class Command(BaseCommand):
         return DONE, f'codes synced for {props.count()} properties (new codes mapped like the other properties)', ''
 
     def step_dashboard(self):
+        from apps.core.common.dbvendor import opera_data_available, opera_db
         schema = getattr(settings, 'OPERA_DASHBOARD_SCHEMA', 'dashboard')
         view = f'{schema}.property_daily'
-        if not self._relation_exists(view):
-            return TODO, f'{view} missing', 'run scripts/dashboard_views.sql as postgres (the Dashboard page shows empty until then)'
-        if not self._can_select(view):
+        if not opera_data_available():
+            return SKIP, 'no hotel data database', 'set OPERA_DB_* in .env'
+        opera = opera_db()
+        if not self._relation_exists(view, opera):
+            return TODO, f'{view} missing', 'run scripts/dashboard_views.sql as postgres in the hotel data database (the Dashboard page shows empty until then)'
+        if not self._can_select(view, opera):
             return WARN, f'no read access to {view}', 'run scripts/dashboard_views.sql as postgres (it re-grants access)'
-        etl = self._relation_exists('etl.load_log') and self._can_select('etl.load_log')
+        etl = self._relation_exists('etl.load_log', opera) and self._can_select('etl.load_log', opera)
         return (OK, f'{view} readable' + ('' if etl else '; etl.load_log not readable'),
                 '' if etl else 'optional: scripts/grant_etl_read.sql as postgres (load detail on Data Management)')
 

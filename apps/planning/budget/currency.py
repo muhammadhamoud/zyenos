@@ -17,8 +17,8 @@ from __future__ import annotations
 import re
 
 from django.core.cache import cache
-from django.db import DatabaseError, connection, transaction
-from apps.core.common.dbvendor import opera_data_available
+from django.db import DatabaseError
+from apps.core.common.dbvendor import opera_data_available, opera_cursor, opera_atomic
 
 CODE = re.compile(r'^[A-Z]{3}$')
 
@@ -44,7 +44,7 @@ def opera_codes(resort: str) -> set | None:
     if found is not None:
         return set(found) or None
     try:
-        with transaction.atomic(), connection.cursor() as cur:
+        with opera_atomic(), opera_cursor() as cur:
             cur.execute('SELECT DISTINCT upper(currency_code) FROM config.foreign_currency WHERE upper(resort) = %s', [resort.upper()])
             codes = sorted(r[0] for r in cur.fetchall() if r[0])
     except DatabaseError:

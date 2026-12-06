@@ -1,4 +1,5 @@
 # apps/powerbi/embedded/context_processors.py
+from apps.powerbi.embedded import menu_cache
 from apps.powerbi.embedded.selectors import get_accessible_report_groups, get_accessible_reports, scope_property_ids
 
 DEFAULT_GROUP_ICON = "fa-folder"
@@ -15,14 +16,33 @@ def report_menu(request):
             "can_view_reports_menu": False,
         }
 
+    menu = getattr(request, "_report_menu", None)
+    if menu is None:
+        property_ids = scope_property_ids(request)
+        cache_key = menu_cache.key(user, property_ids) if menu_cache.enabled() else None
+        menu = menu_cache.get(cache_key) if cache_key else None
+        if menu is None:
+            menu = _build_menu(request, user, property_ids)
+            if cache_key:
+                menu_cache.put(cache_key, menu)
+        request._report_menu = menu
+
+    return {
+        "report_menu": menu,
+        "can_view_reports_menu": bool(menu),
+    }
+
+
+def _build_menu(request, user, property_ids):
+    """The menu as plain data (cached by menu_cache): groups with at least one report, and their reports."""
     groups = getattr(request, "_accessible_report_groups", None)
     if groups is None:
-        groups = list(get_accessible_report_groups(user, property_ids=scope_property_ids(request)))
+        groups = list(get_accessible_report_groups(user, property_ids=property_ids))
         request._accessible_report_groups = groups
 
     reports = getattr(request, "_accessible_reports", None)
     if reports is None:
-        reports = list(get_accessible_reports(user, property_ids=scope_property_ids(request)))
+        reports = list(get_accessible_reports(user, property_ids=property_ids))
         request._accessible_reports = reports
 
     reports_by_group = {}
@@ -54,7 +74,4 @@ def report_menu(request):
             }
         )
 
-    return {
-        "report_menu": menu,
-        "can_view_reports_menu": bool(menu),
-    }
+    return menu

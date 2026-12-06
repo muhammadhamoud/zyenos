@@ -9,18 +9,26 @@ version is the budget in force for that property and year (its most specific act
 written on every change: lines of the properties a change touched are replaced, status changes only update
 the version's columns. `budget_rebuild` reloads everything.
 
+The table is in the hotel data database (`opera`), which may be on another server than the portal: the rows
+are built here from the portal's budget lines and written with COPY, never with a query joining both. The
+portal's save and the load are separate transactions: when the load fails the save stands, and the version
+shows as not loaded (summary / up_to_date) until "Load into database" or `budget_rebuild --publish` runs.
+
 The table belongs to the database owner; the portal login has SELECT, INSERT, UPDATE and DELETE on it. If it
 does not exist yet, saving in the portal still works and the page says the table is waiting for the script.
 """
 
 from __future__ import annotations
 
+import calendar
 import logging
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
-from django.db import DatabaseError, connection, transaction
-from apps.core.common.dbvendor import opera_data_available
+from django.db import DatabaseError
+from django.utils import timezone
 
+from apps.core.common.dbvendor import opera_atomic, opera_cursor, opera_data_available
 from apps.planning.budget.models import BudgetLine, BudgetVersion
 
 log = logging.getLogger(__name__)
@@ -36,13 +44,20 @@ def table(kind: str = BudgetVersion.Kind.BUDGET) -> str:
 
 COLUMNS = ('in_force', 'scope', 'capacity', 'currency')     # added after the first release: the script adds them
 
+ROW_COLUMNS = ('version_id', 'version', 'year', 'status', 'is_active', 'in_force', 'scope', 'organization', 'property_id',
+               'resort', 'property_name', 'stay_date', 'line_type', 'segment_group', 'segment_category', 'segment_code',
+               'segment_name', 'granularity', 'currency', 'capacity', 'room_nights', 'room_revenue', 'other_revenue',
+               'total_revenue', 'published_at')
+_SIX = Decimal('0.000001')
+_ZERO = Decimal('0')
+
 
 def state(kind: str = BudgetVersion.Kind.BUDGET) -> str:
     """'ok', 'outdated' (table from an older script: run it again) or 'missing'."""
     if not opera_data_available():
         return 'missing'
     try:
-        with transaction.atomic(), connection.cursor() as cur:
+        with opera_atomic(), opera_cursor() as cur:
             cur.execute("""SELECT c.relkind = 'r' AND has_table_privilege(c.oid, 'INSERT') AND has_table_privilege(c.oid, 'DELETE'),
                                   (SELECT count(*) FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = ANY(%s) AND NOT a.attisdropped)
                              FROM pg_class c WHERE c.oid = to_regclass(%s)""", [list(COLUMNS), table(kind)])
@@ -59,53 +74,66 @@ def available(kind: str = BudgetVersion.Kind.BUDGET) -> bool:
     return state(kind) == 'ok'
 
 
-def _insert_sql(by_property: bool, kind: str = BudgetVersion.Kind.BUDGET) -> str:
-    t = lambda model: model._meta.db_table  # noqa: E731
-    seg = BudgetLine._meta.get_field('segment').related_model
-    cat = seg._meta.get_field('category').related_model
-    grp = cat._meta.get_field('group').related_model
-    lines, versions = t(BudgetLine), t(BudgetVersion)
-    orgs = t(BudgetVersion._meta.get_field('organization').related_model)
-    props = t(BudgetLine._meta.get_field('property').related_model)
-    return f"""
-INSERT INTO {table(kind)} (version_id, version, year, status, is_active, in_force, scope, organization, property_id, resort,
-                       property_name, stay_date, line_type, segment_group, segment_category, segment_code, segment_name,
-                       granularity, currency, capacity, room_nights, room_revenue, other_revenue, total_revenue, published_at)
-SELECT v.id, v.name, v.year, v.status, v.is_active, false, v.scope, o.name, p.id, p.resort, p.name,
-       d::date, l.line_type, g.name, c.name,
-       coalesce(s.code, upper(l.line_type)), coalesce(s.name, initcap(replace(l.line_type, '_', ' '))),
-       l.granularity, l.currency,
-       round(CASE WHEN l.line_type = 'capacity' THEN coalesce(l.room_nights, 0) / n.days ELSE 0 END, 6),
-       round(CASE WHEN l.line_type = 'segment' THEN coalesce(l.room_nights, 0) / n.days ELSE 0 END, 6),
-       round(CASE WHEN l.line_type = 'segment' THEN l.revenue / n.days ELSE 0 END, 6),
-       round(CASE WHEN l.line_type IN ('segment', 'capacity') THEN 0 ELSE l.revenue / n.days END, 6),
-       round(l.revenue / n.days, 6),
-       now()
-  FROM {lines} l
-  JOIN {versions} v ON v.id = l.version_id
-  JOIN {orgs} o ON o.id = v.organization_id
-  JOIN {props} p ON p.id = l.property_id
-  LEFT JOIN {t(seg)} s ON s.id = l.segment_id
-  LEFT JOIN {t(cat)} c ON c.id = s.category_id
-  LEFT JOIN {t(grp)} g ON g.id = c.group_id
- CROSS JOIN LATERAL (SELECT CASE WHEN l.granularity = 'month'
-                                 THEN extract(day FROM date_trunc('month', l.period) + interval '1 month' - interval '1 day')::int
-                                 ELSE 1 END AS days) n
- CROSS JOIN LATERAL generate_series(l.period, l.period + (n.days - 1) * interval '1 day', interval '1 day') d
- WHERE l.version_id = %s {'AND l.property_id = ANY(%s)' if by_property else ''}"""
+def _per_day(value, days: int) -> Decimal:
+    return (Decimal(value or 0) / days).quantize(_SIX, rounding=ROUND_HALF_UP)
 
 
-def _run(statements, kind: str = BudgetVersion.Kind.BUDGET) -> int | None:
-    """Run in a savepoint so a missing table never breaks the portal's own save. Returns rows inserted."""
+def _rows(version, property_ids=None):
+    """The table's rows of a version, from the portal: one per property, day, line and currency. A line by month
+    is spread evenly over the days of its month. in_force starts false (set afterwards by _in_force_sql)."""
+    lines = (BudgetLine.objects.filter(version=version)
+             .select_related('property', 'segment__category__group').order_by('pk'))
+    if property_ids is not None:
+        lines = lines.filter(property_id__in=list(property_ids))
+    org = version.organization.name
+    now = timezone.now()
+    head = (version.pk, version.name, version.year, version.status, version.is_active, False, version.scope, org)
+    for line in lines.iterator(chunk_size=5000):
+        days = calendar.monthrange(line.period.year, line.period.month)[1] if line.granularity == 'month' else 1
+        seg = line.segment
+        cat = seg.category if seg else None
+        grp = cat.group if cat else None
+        lt = line.line_type
+        total = _per_day(line.revenue, days)
+        nights = _per_day(line.room_nights, days)
+        row = (
+            line.property_id, line.property.resort, line.property.name,
+            None,  # stay_date, per day below
+            lt, grp.name if grp else None, cat.name if cat else None,
+            seg.code if seg else lt.upper(), seg.name if seg else lt.replace('_', ' ').title(),
+            line.granularity, line.currency,
+            nights if lt == 'capacity' else _ZERO,
+            nights if lt == 'segment' else _ZERO,
+            total if lt == 'segment' else _ZERO,
+            _ZERO if lt in ('segment', 'capacity') else total,
+            total, now,
+        )
+        start = line.period.toordinal()
+        for d in range(days):
+            yield head + row[:3] + (line.period.fromordinal(start + d),) + row[4:]
+
+
+def _copy(cur, kind: str, rows) -> int:
+    n = 0
+    with cur.cursor.copy(f'COPY {table(kind)} ({", ".join(ROW_COLUMNS)}) FROM STDIN') as copy:
+        for row in rows:
+            copy.write_row(row)
+            n += 1
+    return n
+
+
+def _run(statements, kind: str = BudgetVersion.Kind.BUDGET, rows=None, after=()) -> int | None:
+    """Run on the opera database in one transaction: statements, then the rows (COPY), then `after`. A failure
+    rolls back only this work and never breaks the portal's own save. Returns rows inserted, None if not done."""
     if not available(kind):
         return None
     try:
-        with transaction.atomic(), connection.cursor() as cur:
-            inserted = 0
+        with opera_atomic(), opera_cursor() as cur:
             for sql, params in statements:
                 cur.execute(sql, params)
-                if sql.lstrip().upper().startswith('INSERT'):
-                    inserted += cur.rowcount
+            inserted = _copy(cur, kind, rows) if rows is not None else 0
+            for sql, params in after:
+                cur.execute(sql, params)
             return inserted
     except DatabaseError:
         log.exception('loading the %s into %s failed', kind, table(kind))
@@ -132,12 +160,11 @@ def publish(version, property_ids=None) -> int | None:
         ids = list(property_ids)
         if not ids:
             return 0
-        stmts = [(f'DELETE FROM {table(k)} WHERE version_id = %s AND property_id = ANY(%s)', [version.pk, ids]),
-                 (_insert_sql(True, k), [version.pk, ids])]
+        delete = (f'DELETE FROM {table(k)} WHERE version_id = %s AND property_id = ANY(%s)', [version.pk, ids])
     else:
-        stmts = [(f'DELETE FROM {table(k)} WHERE version_id = %s', [version.pk]),
-                 (_insert_sql(False, k), [version.pk])]
-    return _run(stmts + [_in_force_sql(version.organization_id, version.year, k)], k)
+        ids = None
+        delete = (f'DELETE FROM {table(k)} WHERE version_id = %s', [version.pk])
+    return _run([delete], k, rows=_rows(version, ids), after=[_in_force_sql(version.organization_id, version.year, k)])
 
 
 def publish_status(versions) -> None:
@@ -145,8 +172,9 @@ def publish_status(versions) -> None:
     versions = list(versions)
     for k in KINDS:
         mine = [v for v in versions if v.kind == k]
-        stmts = [(f'UPDATE {table(k)} SET version = %s, status = %s, is_active = %s, published_at = now() WHERE version_id = %s',
-                  [v.name, v.status, v.is_active, v.pk]) for v in mine]
+        now = timezone.now()
+        stmts = [(f'UPDATE {table(k)} SET version = %s, status = %s, is_active = %s, published_at = %s WHERE version_id = %s',
+                  [v.name, v.status, v.is_active, now, v.pk]) for v in mine]
         stmts += [_in_force_sql(o, y, k) for o, y in sorted({(v.organization_id, v.year) for v in mine})]
         if stmts:
             _run(stmts, k)
@@ -175,7 +203,7 @@ def summary(version) -> dict:
     st = state(version.kind)
     if st != 'ok':
         return {'available': False, 'table': table(version.kind), 'outdated': st == 'outdated'}
-    with connection.cursor() as cur:
+    with opera_cursor() as cur:
         cur.execute(f'SELECT count(*), count(DISTINCT resort), max(published_at), sum(total_revenue), bool_and(status = %s AND is_active = %s), '
                     f'count(DISTINCT property_id) FILTER (WHERE in_force) '
                     f'FROM {table(version.kind)} WHERE version_id = %s', [version.status, version.is_active, version.pk])

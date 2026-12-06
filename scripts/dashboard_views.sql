@@ -4,7 +4,8 @@
 -- VS Code or psql:   psql -d opera -f scripts/dashboard_views.sql
 -- Safe to run again: it creates or replaces the views, creates dashboard.budget if missing (its rows are kept)
 -- and re-grants access.
--- dashboard.budget is written by the portal (the only table here it may change).
+-- dashboard.budget, dashboard.forecast and dashboard.system_forecast are written by the portal (the only tables
+-- here it may change). Nothing here reads the portal's database: it may be on another server.
 --
 -- Definitions match the Power BI model (powerbi/.../reservation measures.tmdl):
 --   room nights   = sum(reservation_daily.room_nights)
@@ -134,17 +135,37 @@ COMMENT ON TABLE dashboard.forecast IS
     'User forecast versions loaded by the portal (Forecast page): same columns as dashboard.budget. in_force = the forecast of that property (most specific active version). Filter one currency.';
 GRANT SELECT, INSERT, UPDATE, DELETE ON dashboard.forecast TO portal_app;
 
--- dashboard.system_forecast: the latest SYSTEM forecast (machine learning + pickup) of every property, per stay
--- date and market code, with its standard segment. Days after the as-of date only; room revenue in `currency`.
--- The portal writes it (portal.forecast_system_*); this view only reads it. Schemas: portal (DB_SCHEMA), settings.
-CREATE OR REPLACE VIEW dashboard.system_forecast AS
-SELECT r.id AS run_id, p.resort, p.name AS property_name, r.as_of, r.created_at AS calculated_at, r.currency,
-       l.stay_date, l.market_code, l.segment_code, s.name AS segment_name, l.method,
-       l.otb_nights, l.otb_revenue, l.nights, l.revenue, l.nights_low, l.nights_high, l.nights_ml, l.nights_pickup, l.ly_nights
-  FROM portal.forecast_system_lines l
-  JOIN portal.forecast_system_runs r ON r.id = l.run_id AND r.is_latest
-  JOIN portal.properties p ON p.id = r.property_id
-  LEFT JOIN settings.settings_segments s ON s.id = l.segment_id;
-COMMENT ON VIEW dashboard.system_forecast IS
-    'Latest system forecast per property (portal Forecast page): stay date x market code, with standard segment; nights = chosen method, nights_low/high = 10%/90% range.';
-GRANT SELECT ON dashboard.system_forecast TO portal_app;
+-- dashboard.system_forecast: a TABLE the portal loads with the latest SYSTEM forecast (machine learning + pickup) of
+-- every property, per stay date and market code, with its standard segment. Days after the as-of date only; room
+-- revenue in `currency`. It was a view over the portal's tables; the portal now has its own database (maybe on
+-- another server), so after every forecast run it replaces that property's rows here, and
+-- `python manage.py budget_rebuild --publish` reloads all of them.
+DROP VIEW IF EXISTS dashboard.system_forecast;
+CREATE TABLE IF NOT EXISTS dashboard.system_forecast (
+    run_id         bigint            NOT NULL,
+    property_id    bigint            NOT NULL,
+    resort         text,
+    property_name  text,
+    as_of          date              NOT NULL,
+    calculated_at  timestamptz       NOT NULL,
+    currency       text,
+    stay_date      date              NOT NULL,
+    market_code    text              NOT NULL,
+    segment_code   text,
+    segment_name   text,
+    method         text,
+    otb_nights     double precision  NOT NULL DEFAULT 0,
+    otb_revenue    double precision  NOT NULL DEFAULT 0,
+    nights         double precision  NOT NULL DEFAULT 0,
+    revenue        double precision  NOT NULL DEFAULT 0,
+    nights_low     double precision  NOT NULL DEFAULT 0,
+    nights_high    double precision  NOT NULL DEFAULT 0,
+    nights_ml      double precision  NOT NULL DEFAULT 0,
+    nights_pickup  double precision  NOT NULL DEFAULT 0,
+    ly_nights      double precision
+);
+CREATE INDEX IF NOT EXISTS system_forecast_property_idx ON dashboard.system_forecast (property_id);
+CREATE INDEX IF NOT EXISTS system_forecast_resort_date_idx ON dashboard.system_forecast (resort, stay_date);
+COMMENT ON TABLE dashboard.system_forecast IS
+    'Latest system forecast per property, loaded by the portal (Forecast page): stay date x market code, with standard segment; nights = chosen method, nights_low/high = 10%/90% range.';
+GRANT SELECT, INSERT, UPDATE, DELETE ON dashboard.system_forecast TO portal_app;

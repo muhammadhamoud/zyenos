@@ -154,53 +154,90 @@ ROI_LOADER_DAYS_BACK = int(os.getenv('ROI_LOADER_DAYS_BACK', '7'))  # the schedu
 ROI_COVER_DAYS = int(os.getenv('ROI_COVER_DAYS', '3'))              # a daily file also carries this many past days
 ROI_UPLOAD_MAX_MB = int(os.getenv('ROI_UPLOAD_MAX_MB', '1024'))
 
-# DB_ENGINE: the portal's own tables migrate on any of these (the Opera hotel data exists only in PostgreSQL;
-# on the others the portal runs without it, see apps.core.common.dbvendor):
-#   django.db.backends.postgresql  default, with the Opera data
+# Two databases, each with its own engine, server and login:
+#   default  the PORTAL: Django's tables (users, properties, mappings, budgets, ...). Any engine below.
+#   opera    the HOTEL DATA the ROI loader writes (config, reservation, etl, dashboard, reporting). The portal only
+#            reads it, except the tables it publishes to (dashboard.budget, dashboard.forecast,
+#            dashboard.system_forecast). Its SQL is PostgreSQL. With another engine, or none, the portal runs
+#            without hotel data (apps.core.common.dbvendor.opera_data_available()).
+# They may share one server (local), or not; nothing joins across them. Django migrates `default` only
+# (config.db_router). Engines (DB_ENGINE, OPERA_DB_ENGINE):
+#   django.db.backends.postgresql  default
 #   django.db.backends.mysql       MySQL 8 / MariaDB 10.5+ (pip install mysqlclient, or PyMySQL)
 #   mssql                          SQL Server 2016+ / Azure SQL (pip install mssql-django; ODBC Driver 18)
-#   django.db.backends.sqlite3     tests and quick local checks (DB_NAME is the file path)
-DB_ENGINE = os.getenv('DB_ENGINE', 'django.db.backends.postgresql').strip().strip('"\'')
-_engine = DB_ENGINE.lower()
-DB_VENDOR = ('mysql' if 'mysql' in _engine else 'mssql' if 'mssql' in _engine or 'sql_server' in _engine
-             else 'sqlite' if 'sqlite' in _engine else 'postgresql')
+#   django.db.backends.sqlite3     tests and quick local checks (NAME is the file path)
+DEFAULT_PORTS = {'postgresql': '5432', 'mysql': '3306', 'mssql': '1433', 'sqlite': ''}
+
+
+def _vendor(engine: str) -> str:
+    engine = engine.lower()
+    return ('mysql' if 'mysql' in engine else 'mssql' if 'mssql' in engine or 'sql_server' in engine
+            else 'sqlite' if 'sqlite' in engine else 'postgresql')
+
+
+def _db_options(vendor: str, prefix: str, search_path=None) -> dict:
+    if vendor == 'mssql':
+        return {'driver': os.getenv(f'{prefix}ODBC_DRIVER', 'ODBC Driver 18 for SQL Server'),
+                'extra_params': os.getenv(f'{prefix}ODBC_EXTRA_PARAMS', 'Encrypt=yes;TrustServerCertificate=no')}
+    if vendor == 'mysql':
+        try:
+            import MySQLdb  # noqa: F401  (mysqlclient)
+        except ImportError:  # hosts that cannot build mysqlclient: PyMySQL stands in for it
+            import pymysql
+            pymysql.version_info = (2, 2, 1, 'final', 0)
+            pymysql.install_as_MySQLdb()
+        return {'charset': 'utf8mb4', 'init_command': "SET sql_mode='STRICT_TRANS_TABLES'"}
+    if vendor == 'postgresql' and search_path:
+        return {'options': f'-c search_path={",".join(search_path)}'}
+    return {}
+
+
+def _env(name: str, default: str = '') -> str:
+    return os.getenv(name, default).strip().strip('"\'')
+
+
+# ---- default: the portal
+DB_ENGINE = _env('DB_ENGINE', 'django.db.backends.postgresql')
+DB_VENDOR = _vendor(DB_ENGINE)
 DB_IS_MYSQL = DB_VENDOR == 'mysql'
 if DB_VENDOR != 'postgresql':
     DB_APP_SCHEMAS = {}   # app schemas (search_path) are a PostgreSQL feature: elsewhere all tables share one schema
-if DB_VENDOR == 'mssql':
-    _DB_OPTIONS = {'driver': os.getenv('DB_ODBC_DRIVER', 'ODBC Driver 18 for SQL Server'),
-                   'extra_params': os.getenv('DB_ODBC_EXTRA_PARAMS', 'Encrypt=yes;TrustServerCertificate=no')}
-elif DB_VENDOR == 'sqlite':
-    _DB_OPTIONS = {}
-elif DB_IS_MYSQL:
-    try:
-        import MySQLdb  # noqa: F401  (mysqlclient)
-    except ImportError:  # hosts that cannot build mysqlclient: PyMySQL stands in for it
-        import pymysql
-        pymysql.version_info = (2, 2, 1, 'final', 0)
-        pymysql.install_as_MySQLdb()
-    _DB_OPTIONS = {'charset': 'utf8mb4', 'init_command': "SET sql_mode='STRICT_TRANS_TABLES'"}
-else:
-    _DB_OPTIONS = {
-        # Unqualified names resolve to Django's own schema first (new tables and django_migrations
-        # go there), then the app schemas. Opera data is always addressed with an explicit schema
-        # (config.*, reporting.*). A schema that does not exist yet is skipped by PostgreSQL.
-        'options': f'-c search_path={",".join(DB_SEARCH_PATH)}',
-    }
-
-DATABASES = {
-    'default': {
-        'ENGINE': DB_ENGINE,
-        'NAME': os.getenv('DB_NAME', 'opera'),
-        'USER': os.getenv('DB_USER', 'postgres'),
-        'PASSWORD': os.getenv('DB_PASSWORD', ''),
-        'HOST': os.getenv('DB_HOST', '127.0.0.1'),
-        'PORT': os.getenv('DB_PORT', {'mysql': '3306', 'mssql': '1433', 'sqlite': ''}.get(DB_VENDOR, '5432')),
-        'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
-        'CONN_HEALTH_CHECKS': True,
-        'OPTIONS': _DB_OPTIONS,
-    },
+# PostgreSQL: unqualified names resolve to Django's own schema first (new tables and django_migrations go
+# there), then the app schemas. A schema that does not exist yet is skipped.
+_PORTAL = {
+    'ENGINE': DB_ENGINE,
+    'NAME': _env('DB_NAME', 'portal'),
+    'USER': _env('DB_USER', 'postgres'),
+    'PASSWORD': os.getenv('DB_PASSWORD', ''),
+    'HOST': _env('DB_HOST', '127.0.0.1'),
+    'PORT': _env('DB_PORT', DEFAULT_PORTS[DB_VENDOR]),
+    'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+    'CONN_HEALTH_CHECKS': True,
+    'OPTIONS': _db_options(DB_VENDOR, 'DB_', DB_SEARCH_PATH),
 }
+
+# ---- opera: the hotel data. Server, port and login default to the portal's (same server, same login);
+# OPERA_DB_NAME empty (or OPERA_DB_ENGINE=none) means there is no hotel data at all.
+OPERA_DB_ENGINE = _env('OPERA_DB_ENGINE', 'django.db.backends.postgresql')
+OPERA_DB_NAME = _env('OPERA_DB_NAME', 'opera')
+OPERA_DB_ENABLED = bool(OPERA_DB_NAME) and OPERA_DB_ENGINE.lower() not in ('', 'none', 'off')
+OPERA_DB_VENDOR = _vendor(OPERA_DB_ENGINE) if OPERA_DB_ENABLED else ''
+
+DATABASES = {'default': _PORTAL}
+if OPERA_DB_ENABLED:
+    _same_server = OPERA_DB_VENDOR == DB_VENDOR
+    DATABASES['opera'] = {
+        'ENGINE': OPERA_DB_ENGINE,
+        'NAME': OPERA_DB_NAME,
+        'USER': _env('OPERA_DB_USER', _PORTAL['USER'] if _same_server else ''),
+        'PASSWORD': os.getenv('OPERA_DB_PASSWORD', _PORTAL['PASSWORD'] if _same_server else ''),
+        'HOST': _env('OPERA_DB_HOST', _PORTAL['HOST'] if _same_server else ''),
+        'PORT': _env('OPERA_DB_PORT', DEFAULT_PORTS[OPERA_DB_VENDOR]),
+        'CONN_MAX_AGE': int(os.getenv('OPERA_DB_CONN_MAX_AGE', os.getenv('DB_CONN_MAX_AGE', '60'))),
+        'CONN_HEALTH_CHECKS': True,
+        'OPTIONS': _db_options(OPERA_DB_VENDOR, 'OPERA_DB_'),
+    }
+DATABASE_ROUTERS = ['config.db_router.DatabaseRouter']
 
 AUTH_USER_MODEL = 'usercore.User'
 AUTHENTICATION_BACKENDS = ['apps.usermanagement.users.backends.EmailOrUsernameModelBackend']
@@ -289,6 +326,9 @@ CACHES = {
 TAILWIND_USE_CDN = env_bool('TAILWIND_USE_CDN', False)
 
 # --------------------------------------------------------------------------- Power BI
+# The Reports menu (report groups and reports a user may open) is cached per user and scope for this long; any
+# change to reports, groups, subscriptions or roles clears it at once (apps.powerbi.embedded.menu_cache). 0 = off.
+REPORT_MENU_CACHE_SECONDS = int(os.getenv('REPORT_MENU_CACHE_SECONDS', '600'))
 POWERBI_TENANT_ID = os.getenv('POWERBI_TENANT_ID', '')
 POWERBI_CLIENT_ID = os.getenv('POWERBI_CLIENT_ID', '')
 POWERBI_CLIENT_SECRET = os.getenv('POWERBI_CLIENT_SECRET', '')

@@ -29,7 +29,8 @@ This guide puts the portal on GitHub and then runs it on another server (for exa
 | `.env` with passwords | No, and it must never be committed | Written by hand on the server (section 6) |
 | `media/` (uploaded logos, upload files, Excel exports) | No | Copied from the old server if you want to keep them |
 | ROI loader (`roi_project/process_xml.py`, `roi_loader/`) and `run_load.bat` | No, the `roi_project` root is not a Git repo | Copied separately, with its own `.env` (see the loader README) |
-| Database `opera` (loader schemas + `portal`, `settings`, `powerbi`, `dataops`, `dashboard`) | No | New (section 5A) or copied with `pg_dump` (section 5B) |
+| Database `portal` (the portal: schemas `portal`, `settings`, `powerbi`, `dataops`) | No | New (section 5A) or copied with `pg_dump` (section 5B) |
+| Database `opera` (hotel data: loader schemas + `dashboard`) | No | Loaded by the ROI loader, or copied with `pg_dump` (section 5B) |
 
 ## 2. Push the code to GitHub
 
@@ -100,23 +101,29 @@ A private repository asks for a login when you clone. Use a GitHub *fine-grained
 
 ## 5. Database: new or copied
 
-### 5A. A new, empty database
+The portal and the hotel data are two databases (README, *Database configuration*): `portal` holds Django's tables,
+`opera` holds what the ROI loader writes. They can be on the same server or on different ones, and the portal database
+may also be MySQL or SQL Server / Azure SQL. The steps below use PostgreSQL for both on one server.
+
+### 5A. New, empty databases
 
 Follow [SETUP_GUIDE.md](SETUP_GUIDE.md) sections 4 to 6, as postgres, on the new server:
 
-1. `scripts/db_roles.sql` (edit the values at the top first), then `\password portal_app`.
-2. `scripts/dashboard_views.sql`, `scripts/grant_etl_read.sql`, then `scripts/performance.sql` once there is data.
-3. Load the Opera data with the ROI loader.
-4. `python manage.py setup_portal` (section 7 below).
+1. In `opera`: `scripts/db_roles.sql` (edit the values at the top first), then `\password portal_app`.
+2. In `opera`: `scripts/dashboard_views.sql`, then `scripts/grant_etl_read.sql`.
+3. `scripts/portal_database.sql` (creates `portal`, owned by portal_app), then in `portal`: `scripts/app_schemas.sql`, and `scripts/performance.sql` once there is data.
+4. Load the Opera data with the ROI loader.
+5. `python manage.py setup_portal` (section 7 below): it runs `migrate` on `portal`.
 
 Users, mappings, budgets and reports then have to be set up again.
 
-### 5B. A copy of the current database (keeps users, mappings, budgets)
+### 5B. Copies of the current databases (keeps users, mappings, budgets)
 
 On the current machine, as postgres. Stop the portal and the loader first, so nothing changes during the dump:
 
 ```powershell
-pg_dump -U postgres -d opera -Fc -f opera_2026-12-05.dump
+pg_dump -U postgres -d portal -Fc -f portal_2026-12-06.dump
+pg_dump -U postgres -d opera  -Fc -f opera_2026-12-06.dump
 ```
 
 On the new server, as postgres:
@@ -124,11 +131,14 @@ On the new server, as postgres:
 ```powershell
 createdb -U postgres opera
 psql -U postgres -d opera -c "CREATE ROLE portal_app LOGIN"     # skip if it exists; db_roles.sql sets the rest
-pg_restore -U postgres -d opera --no-owner opera_2026-12-05.dump
-psql -U postgres -d opera -f scripts\db_roles.sql              # grants for portal_app
+pg_restore -U postgres -d opera --no-owner opera_2026-12-06.dump
+psql -U postgres -d opera -f scripts\db_roles.sql              # role and read grants for portal_app
+psql -U postgres -d opera -f scripts\dashboard_views.sql       # dashboard views and the tables the portal writes
+createdb -U postgres -O portal_app portal
+pg_restore -U postgres -d portal portal_2026-12-06.dump
 ```
 
-Then set the password with `\password portal_app` and put it in `.env`. The dump holds user accounts and every hotel's data, so move it over an internal share or SFTP, never by e-mail or chat, and delete it afterwards.
+Then set the password with `\password portal_app` and put it in `.env`. The dumps hold user accounts and every hotel's data, so move them over an internal share or SFTP, never by e-mail or chat, and delete them afterwards.
 
 ## 6. Production .env
 
@@ -140,7 +150,8 @@ Copy `.env.example` to `.env` on the server and change these values. Never copy 
 | `DJANGO_DEBUG` | `False` |
 | `DJANGO_ALLOWED_HOSTS` | The server's host names, for example `bi.example.com` |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://bi.example.com` |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_SCHEMA` | `opera`, `portal_app`, its password, the database host, `5432`, `portal` |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_SCHEMA` | The portal database: `portal`, `portal_app`, its password, the database host, `5432`, `portal` (`DB_ENGINE` for MySQL or SQL Server) |
+| `OPERA_DB_NAME`, and `OPERA_DB_HOST`, `OPERA_DB_USER`, `OPERA_DB_PASSWORD`, `OPERA_DB_PORT` when the hotel data is elsewhere | The hotel data database: `opera`; the others default to the portal's |
 | `TAILWIND_USE_CDN` | `False` (uses the compiled CSS) |
 | `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` | `True` once HTTPS works |
 | `USE_X_FORWARDED_PROTO` | `True` when IIS or nginx ends HTTPS and passes requests on over HTTP |
