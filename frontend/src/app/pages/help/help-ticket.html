@@ -1,0 +1,97 @@
+<app-help-tabs tab="tickets" />
+@if (missing()) { <div class="dm-note mt-4"><i class="fas fa-info-circle"></i> This ticket doesn't exist or isn't yours.</div> }
+@if (data(); as d) {
+  @let t = d.ticket;
+  @if (notice()) { <div class="dm-note mt-4"><i class="fas fa-check-circle text-emerald-500"></i> {{ notice() }}</div> }
+  @if (error()) { <div class="dm-note mt-4"><i class="fas fa-exclamation-triangle text-amber-500"></i> {{ error() }}</div> }
+  <div class="help-article-grid mt-4">
+    <div class="min-w-0">
+      <div class="card help-thread">
+        @for (m of d.thread; track m.id; let last = $last) {
+          @if (m.is_event) {
+            <div class="help-event"><i class="fas fa-circle"></i> {{ m.body }} · {{ m.author?.name || 'Portal' }} · {{ m.created_at | date: 'dd MMM HH:mm' }}</div>
+          } @else {
+            <div class="help-msg" [class.is-requester]="m.from_requester" [class.is-support]="!m.from_requester" [class.is-internal]="m.is_internal" [attr.id]="last ? 'latest' : null">
+              <div class="help-msg-head">
+                @if (m.author?.avatar_url) { <img [src]="m.author!.avatar_url" alt="" class="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700"> }
+                @else { <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-secondary text-xs font-semibold text-white" aria-hidden="true">{{ m.author?.initials || '?' }}</span> }
+                <strong>{{ m.author?.name || 'Deleted user' }}</strong>
+                @if (!m.from_requester) { <span class="badge badge-info">Support</span> }
+                @if (m.is_internal) { <span class="badge badge-warning"><i class="fas fa-lock"></i> Internal note</span> }
+                <em>{{ m.created_at | date: 'dd MMM y HH:mm' }}</em>
+              </div>
+              <div class="help-msg-body whitespace-pre-line">{{ m.body }}</div>
+              @if (m.file) {
+                <a class="help-file help-file-sm" [href]="m.file.url"><span class="help-file-icon"><i class="fas fa-paperclip"></i></span><span class="min-w-0"><strong>{{ m.file.name }}</strong></span><i class="fas fa-download"></i></a>
+              }
+            </div>
+          }
+        }
+      </div>
+      @if (d.can_reply) {
+        <form #f class="card p-4 mt-4 help-reply" (submit)="sendReply(f, $event)">
+          <label for="r-body" class="help-h4">Reply</label>
+          <textarea id="r-body" name="body" rows="4" class="field w-full" placeholder="Write a reply…" required></textarea>
+          <div class="help-reply-row">
+            <label class="help-attach"><i class="fas fa-paperclip"></i> <input type="file" name="attachment"></label>
+            @if (d.is_support) { <label class="help-inline-check"><input type="checkbox" name="internal"> Internal note</label> }
+            <button class="btn btn-primary btn-sm ml-auto" type="submit" [disabled]="busy()"><i class="fas fa-paper-plane"></i> Send</button>
+          </div>
+          @if (t.status === 'resolved' && !d.is_support) { <p class="help-muted mt-2">Replying reopens the ticket.</p> }
+        </form>
+      } @else {
+        <div class="dm-note mt-4">This ticket is closed. <a class="link" routerLink="/help/tickets/new" [queryParams]="{ subject: t.subject }">Open a new ticket</a> if you still need help.</div>
+      }
+    </div>
+    <aside class="help-side">
+      <div class="card p-4">
+        <p class="help-h4">Details</p>
+        <dl class="help-dl">
+          <dt>Status</dt><dd><span class="help-status" [class]="'help-status-' + t.status">{{ t.status_label }}</span></dd>
+          <dt>Priority</dt><dd><span class="help-prio" [class]="'help-prio-' + t.priority">{{ t.priority_label }}</span></dd>
+          <dt>Type</dt><dd>{{ t.category_label }}</dd>
+          <dt>Opened by</dt><dd>{{ t.requester.name }}<br><span class="help-muted">{{ t.created_at | date: 'dd MMM y HH:mm' }}</span></dd>
+          @if (t.property) { <dt>Property</dt><dd>{{ t.property }}</dd> }
+          @if (t.page_url) {
+            <dt>Page</dt><dd>
+              @if (t.page_link?.route) { <a class="link break-all" [appLink]="t.page_link!.route!">{{ t.page_url }}</a> }
+              @else { <a class="link break-all" [href]="t.page_url">{{ t.page_url }}</a> }
+            </dd>
+          }
+          <dt>Assigned</dt><dd>@if (t.assignee) { {{ t.assignee.name }} } @else { <span class="help-muted">Not yet</span> }</dd>
+        </dl>
+        @if (!d.is_support) {
+          @if (t.status === 'open' || t.status === 'in_progress' || t.status === 'waiting') {
+            <button class="btn btn-secondary btn-sm w-full mt-3" type="button" (click)="setStatus('resolved')" [disabled]="busy()"><i class="fas fa-check"></i> My problem is solved</button>
+          } @else if (t.status === 'resolved') {
+            <button class="btn btn-secondary btn-sm w-full mt-3" type="button" (click)="setStatus('open')" [disabled]="busy()"><i class="fas fa-undo"></i> Reopen</button>
+          }
+        }
+      </div>
+      @if (d.is_support) {
+        <div class="card p-4 mt-4">
+          <p class="help-h4">Status</p>
+          <div class="help-status-buttons">
+            @for (s of d.statuses; track s.value) {
+              <button type="button" class="help-status" [class]="'help-status-' + s.value" [class.is-current]="t.status === s.value" (click)="setStatus(s.value)" [disabled]="busy()">{{ s.label }}</button>
+            }
+          </div>
+        </div>
+        <form class="card p-4 mt-4" (submit)="$event.preventDefault(); saveManage(assignee.value, priority.value)">
+          <p class="help-h4">Assign and prioritise</p>
+          <label class="fx-label">Assigned to
+            <select #assignee class="field mt-1 w-full"><option value="">Nobody</option>
+              @for (u of d.team; track u.value) { <option [value]="u.value" [selected]="t.assignee_id === u.value">{{ u.label }}</option> }
+            </select>
+          </label>
+          <label class="fx-label">Priority
+            <select #priority class="field mt-1 w-full">
+              @for (p of d.priorities; track p.value) { <option [value]="p.value" [selected]="t.priority === p.value">{{ p.label }}</option> }
+            </select>
+          </label>
+          <button class="btn btn-primary btn-sm mt-3" type="submit" [disabled]="busy()">Save</button>
+        </form>
+      }
+    </aside>
+  </div>
+}

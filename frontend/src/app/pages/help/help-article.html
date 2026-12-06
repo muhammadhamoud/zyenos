@@ -1,0 +1,64 @@
+<app-help-tabs tab="articles" [canManage]="!!a()?.edit_url" />
+@if (missing()) {
+  <div class="dm-note mt-4"><i class="fas fa-info-circle"></i> This article doesn't exist or isn't available to you.</div>
+}
+@if (a(); as a) {
+  <div class="help-article-grid mt-4">
+    <article class="card help-article">
+      <header class="help-article-head">
+        <p class="help-card-kind help-ink" [class]="'help-c-' + a.color"><i class="fas" [class]="a.icon"></i> {{ a.kind_label }}@if (a.duration) { · {{ a.duration }}}@if (a.category) { · <a class="link" routerLink="/help/articles" [queryParams]="{ category: a.category.slug }">{{ a.category.name }}</a>}</p>
+        <h1>{{ a.title }}</h1>
+        @if (a.summary) { <p class="help-lead">{{ a.summary }}</p> }
+        <p class="help-meta">Updated {{ a.updated_at | date: 'dd MMM y' }} · {{ a.views }} view{{ a.views === 1 ? '' : 's' }}
+          @if (!a.is_published) { · <span class="badge badge-warning">Draft: only you see it</span> }
+          @if (a.edit_url) { · <a class="link" [href]="a.edit_url"><i class="fas fa-edit"></i> Edit</a> }
+        </p>
+      </header>
+      @if (video()) {
+        <div class="help-embed help-embed-video"><iframe [src]="video()" [title]="a.title" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+      }
+      @if (slides()) {
+        <div class="help-embed help-embed-slides"><iframe [src]="slides()" [title]="a.title" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      } @else if (pdf()) {
+        <div class="help-embed help-embed-pdf"><iframe [src]="pdf()" [title]="a.file!.name" loading="lazy"></iframe></div>
+      }
+      @if (a.file) {
+        <a class="help-file" [href]="a.file.download_url">
+          <span class="help-file-icon"><i class="fas" [class]="fileIcon(a.file.name)"></i></span>
+          <span class="min-w-0"><strong>{{ a.file.name }}</strong><em>Download the file</em></span>
+          <i class="fas fa-download"></i>
+        </a>
+      }
+      @if (a.body_html) { <div class="help-prose" [innerHTML]="a.body_html"></div> }
+      <section id="feedback" class="help-feedback">
+        <p class="help-h4">Was this helpful?</p>
+        <div class="help-feedback-row">
+          <button type="button" class="btn btn-secondary btn-sm" [class.is-active]="a.my_feedback === true" (click)="vote(true)"><i class="fas fa-thumbs-up"></i> Yes</button>
+          <button type="button" class="btn btn-secondary btn-sm" [class.is-active]="a.my_feedback === false" (click)="vote(false)"><i class="fas fa-thumbs-down"></i> No</button>
+          @if (a.votes) { <span class="help-muted">{{ a.votes.yes }} yes · {{ a.votes.no }} no</span> }
+        </div>
+        @if (thanks()) { <p class="help-muted mt-2"><i class="fas fa-check-circle text-emerald-500"></i> {{ thanks() }}</p> }
+        <p class="help-muted mt-2">Still stuck? <a class="link" routerLink="/help/tickets/new" [queryParams]="{ subject: a.title, page: '/app/help/articles/' + a.slug }">Open a ticket about this</a>.</p>
+      </section>
+    </article>
+    <aside class="help-side">
+      @if (a.toc.length > 1) {
+        <nav class="card p-4 help-toc" aria-label="On this page">
+          <p class="help-h4">On this page</p>
+          @for (h of a.toc; track h.id) { <a [href]="'#' + h.id" (click)="scrollTo($event, h.id)" [class]="'help-toc-l' + h.level">{{ h.title }}</a> }
+        </nav>
+      }
+      @if (a.related.length) {
+        <div class="card p-4" [class.mt-4]="a.toc.length > 1">
+          <p class="help-h4">Related</p>
+          @for (r of a.related; track r.slug) { <a [routerLink]="['/help/articles', r.slug]" class="help-mini-article"><i class="fas help-ink" [class]="r.icon + ' help-c-' + r.color"></i><span>{{ r.title }}</span></a> }
+        </div>
+      }
+      <div class="card p-4 mt-4">
+        <p class="help-h4">Need a person?</p>
+        <p class="help-muted">The support team answers tickets in the portal; you get a notice in the bell.</p>
+        <a routerLink="/help/tickets/new" [queryParams]="{ subject: a.title, page: '/app/help/articles/' + a.slug }" class="btn btn-primary btn-sm mt-3"><i class="fas fa-ticket-alt"></i> Open a ticket</a>
+      </div>
+    </aside>
+  </div>
+}

@@ -16,6 +16,13 @@ ANGULAR_ROUTES = {
     'powerbi:report-detail': '/reports/reports/{slug}',
     'notifications:list': '/notifications',
     'announcements:list': '/announcements',
+    'help:home': '/help',
+    'help:articles': '/help/articles',
+    'help:article': '/help/articles/{slug}',
+    'help:tickets': '/help/tickets',
+    'help:ticket-new': '/help/tickets/new',
+    'help:ticket': '/help/tickets/{pk}',
+    'help:chat': '/help/chat',
 }
 
 

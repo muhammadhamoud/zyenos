@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import inbox, views
+from apps.api.app import help as help_api, inbox, views
 
 app_name = 'api-app'
 
@@ -17,4 +17,15 @@ urlpatterns = [
     path('notifications/<int:pk>/read/', inbox.NotificationReadView.as_view(), name='notification-read'),
     path('announcements/', inbox.AnnouncementsView.as_view(), name='announcements'),
     path('announcements/<int:pk>/dismiss/', inbox.AnnouncementDismissView.as_view(), name='announcement-dismiss'),
+    path('help/', help_api.HelpHomeView.as_view(), name='help-home'),
+    path('help/articles/', help_api.HelpArticlesView.as_view(), name='help-articles'),
+    path('help/articles/<slug:slug>/', help_api.HelpArticleView.as_view(), name='help-article'),
+    path('help/articles/<slug:slug>/feedback/', help_api.HelpArticleFeedbackView.as_view(), name='help-article-feedback'),
+    path('help/tickets/', help_api.HelpTicketsView.as_view(), name='help-tickets'),
+    path('help/tickets/new/', help_api.HelpTicketNewView.as_view(), name='help-ticket-new'),
+    path('help/tickets/<int:pk>/', help_api.HelpTicketView.as_view(), name='help-ticket'),
+    path('help/tickets/<int:pk>/reply/', help_api.HelpTicketReplyView.as_view(), name='help-ticket-reply'),
+    path('help/tickets/<int:pk>/status/', help_api.HelpTicketStatusView.as_view(), name='help-ticket-status'),
+    path('help/tickets/<int:pk>/manage/', help_api.HelpTicketManageView.as_view(), name='help-ticket-manage'),
+    path('help/chat/', help_api.HelpChatView.as_view(), name='help-chat'),
 ]

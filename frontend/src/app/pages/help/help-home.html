@@ -1,0 +1,101 @@
+@let d = data();
+<app-help-tabs tab="home" [canManage]="!!d?.can_manage" [manageUrl]="d?.manage_url ?? ''" />
+<section class="help-hero mt-4">
+  <div class="help-hero-text">
+    <p class="help-eyebrow"><i class="fas fa-life-ring"></i> Help center</p>
+    <h2>How can we help{{ name ? ', ' + name : '' }}?</h2>
+    <form class="help-search" role="search" (submit)="$event.preventDefault(); search(q.value)">
+      <i class="fas fa-search" aria-hidden="true"></i>
+      <input #q type="search" placeholder="Search guides, tutorials and FAQs…" aria-label="Search the help center" autocomplete="off">
+      <button type="submit" class="btn btn-primary btn-sm">Search</button>
+    </form>
+    <p class="help-hero-hint">Try "exchange rates", "mapping", "password" or "missing data".</p>
+  </div>
+  <div class="help-hero-actions">
+    <a routerLink="/help/tickets/new" class="help-action"><span class="help-action-icon"><i class="fas fa-ticket-alt"></i></span><span><strong>Open a ticket</strong><em>Ask the support team</em></span></a>
+    <a routerLink="/help/tickets" class="help-action">
+      <span class="help-action-icon"><i class="fas fa-inbox"></i></span>
+      @let open = session.data()?.counts?.help_open ?? 0;
+      <span><strong>My tickets</strong><em>{{ open ? open + ' open' : 'None open' }}</em></span>
+      @if (open) { <b class="help-count">{{ open }}</b> }
+    </a>
+    <a routerLink="/help/chat" class="help-action"><span class="help-action-icon"><i class="fas fa-comments"></i></span><span><strong>Live chat</strong><em>Coming soon</em></span><span class="badge badge-info">Soon</span></a>
+  </div>
+</section>
+
+@if (d) {
+  <div class="help-kinds mt-4">
+    @for (k of d.kinds; track k.key) {
+      <a routerLink="/help/articles" [queryParams]="{ kind: k.key }" class="help-kind lift-card">
+        <span class="help-kind-icon help-ink" [class]="'help-c-' + k.color"><i class="fas" [class]="k.icon"></i></span>
+        <span class="help-kind-label">{{ k.label }}</span>
+        <span class="help-kind-count">{{ k.count }}</span>
+      </a>
+    }
+  </div>
+  <div class="help-grid mt-4">
+    <div class="help-main">
+      @if (d.featured.length) {
+        <section>
+          <div class="help-section-head"><h3>Start here</h3>@if (d.can_manage) { <a class="link text-sm" [href]="d.manage_url">Manage content</a> }</div>
+          <div class="help-cards">@for (a of d.featured; track a.slug) { <app-help-card [article]="a" /> }</div>
+        </section>
+      }
+      <section class="mt-6">
+        <div class="help-section-head"><h3><i class="fas fa-play-circle text-rose-500"></i> Video tutorials</h3><a class="link text-sm" routerLink="/help/articles" [queryParams]="{ kind: 'tutorial' }">All tutorials</a></div>
+        @if (d.tutorials.length) {
+          <div class="help-videos">
+            @for (a of d.tutorials; track a.slug) {
+              <a [routerLink]="['/help/articles', a.slug]" class="help-video lift-card">
+                <span class="help-video-thumb">@if (a.thumb) { <img [src]="a.thumb" alt="" loading="lazy"> }<i class="fas fa-play"></i>@if (a.duration) { <b>{{ a.duration }}</b> }</span>
+                <span class="help-video-title">{{ a.title }}</span>
+              </a>
+            }
+          </div>
+        } @else {
+          <div class="help-empty card"><i class="fas fa-video"></i><p>No video tutorials yet.</p></div>
+        }
+      </section>
+      <section class="mt-6">
+        <div class="help-section-head"><h3>Browse by topic</h3></div>
+        <div class="help-topics">
+          @for (c of d.categories; track c.slug) {
+            <a routerLink="/help/articles" [queryParams]="{ category: c.slug }" class="help-topic lift-card">
+              <span class="help-topic-icon help-soft" [class]="'help-c-' + c.color"><i class="fas" [class]="c.icon"></i></span>
+              <span class="min-w-0"><strong>{{ c.name }}</strong><em>{{ c.description }}</em></span>
+              <span class="help-topic-count">{{ c.count }}</span>
+            </a>
+          }
+        </div>
+      </section>
+    </div>
+    <aside class="help-side">
+      <div class="card p-4">
+        <div class="help-section-head"><h3>Your open tickets</h3><a class="link text-sm" routerLink="/help/tickets">All</a></div>
+        @for (t of d.my_tickets; track t.id) {
+          <a [routerLink]="['/help/tickets', t.id]" class="help-mini-ticket">
+            <span class="help-status" [class]="'help-status-' + t.status">{{ t.status_label }}</span>
+            <strong>{{ t.subject }}</strong>
+            <em>{{ t.number }} · {{ t.last_activity_at | timeAgo }}</em>
+          </a>
+        } @empty {
+          <p class="help-muted">Nothing open. <a class="link" routerLink="/help/tickets/new">Open a ticket</a> when you need us.</p>
+        }
+      </div>
+      <div class="card p-4 mt-4">
+        <div class="help-section-head"><h3>Latest</h3></div>
+        @for (a of d.latest; track a.slug) {
+          <a [routerLink]="['/help/articles', a.slug]" class="help-mini-article"><i class="fas help-ink" [class]="a.icon + ' help-c-' + a.color"></i><span>{{ a.title }}</span></a>
+        }
+      </div>
+      <div class="card help-chat-card p-4 mt-4">
+        <span class="help-chat-dot"></span>
+        <h3>Live chat with support</h3>
+        <p class="help-muted">Chat with the support team without leaving the portal. Coming soon.</p>
+        <button class="btn btn-secondary btn-sm mt-3" type="button" (click)="toggleChat()">
+          @if (d.on_waitlist) { <i class="fas fa-bell-slash"></i> Stop notifying me } @else { <i class="fas fa-bell"></i> Notify me when it opens }
+        </button>
+      </div>
+    </aside>
+  </div>
+}

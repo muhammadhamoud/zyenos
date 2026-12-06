@@ -1,0 +1,74 @@
+@let d = data();
+@let err = errors();
+<app-help-tabs tab="tickets" />
+@if (d) {
+  <div class="help-article-grid mt-4">
+    <form #f class="card p-5 help-form" (submit)="send(f, $event)" enctype="multipart/form-data">
+      @if (err['__all__']) { <div class="dm-note">{{ err['__all__'].join(' ') }}</div> }
+      <div class="help-field" [class.has-error]="err['subject']">
+        <label for="t-subject">Subject <span class="help-req">*</span></label>
+        <input id="t-subject" name="subject" class="field w-full" maxlength="160" required [value]="d.initial.subject">
+        @for (e of err['subject'] ?? []; track e) { <p class="help-error">{{ e }}</p> }
+      </div>
+      <div class="help-form-row">
+        <div class="help-field" [class.has-error]="err['category']">
+          <label for="t-category">Category <span class="help-req">*</span></label>
+          <select id="t-category" name="category" class="field w-full">
+            @for (c of d.categories; track c.value) { <option [value]="c.value" [selected]="c.value === d.initial.category">{{ c.label }}</option> }
+          </select>
+        </div>
+        <div class="help-field" [class.has-error]="err['priority']">
+          <label for="t-priority">Priority <span class="help-req">*</span></label>
+          <select id="t-priority" name="priority" class="field w-full">
+            @for (p of d.priorities; track p.value) { <option [value]="p.value" [selected]="p.value === d.initial.priority">{{ p.label }}</option> }
+          </select>
+        </div>
+      </div>
+      <div class="help-field" [class.has-error]="err['property']">
+        <label for="t-property">Property (optional)</label>
+        <select id="t-property" name="property" class="field w-full">
+          <option value="">—</option>
+          @for (p of d.properties; track p.value) { <option [value]="p.value" [selected]="p.value === d.initial.property">{{ p.label }}</option> }
+        </select>
+        @for (e of err['property'] ?? []; track e) { <p class="help-error">{{ e }}</p> }
+      </div>
+      <div class="help-field" [class.has-error]="err['page_url']">
+        <label for="t-page">Page it is about (optional)</label>
+        <input id="t-page" name="page_url" class="field w-full" maxlength="300" [value]="d.initial.page_url">
+      </div>
+      <div class="help-field" [class.has-error]="err['body']">
+        <label for="t-body">Describe the request <span class="help-req">*</span></label>
+        <textarea id="t-body" name="body" rows="7" class="field w-full" required></textarea>
+        <p class="help-hint">What did you try, what did you expect, and what happened? Include dates and properties.</p>
+        @for (e of err['body'] ?? []; track e) { <p class="help-error">{{ e }}</p> }
+      </div>
+      <div class="help-field" [class.has-error]="err['attachment']">
+        <label for="t-file">Screenshot or file (optional)</label>
+        <input id="t-file" name="attachment" type="file" class="field w-full">
+        @for (e of err['attachment'] ?? []; track e) { <p class="help-error">{{ e }}</p> }
+      </div>
+      <div class="mt-5 flex items-center justify-between gap-3">
+        <a routerLink="/help/tickets" class="btn btn-ghost btn-sm">Cancel</a>
+        <button class="btn btn-primary" type="submit" [disabled]="sending()"><i class="fas fa-paper-plane"></i> {{ sending() ? 'Sending…' : 'Send to support' }}</button>
+      </div>
+    </form>
+    <aside class="help-side">
+      @if (d.suggestions.length) {
+        <div class="card p-4">
+          <p class="help-h4">These might answer it</p>
+          @for (a of d.suggestions; track a.slug) { <a [routerLink]="['/help/articles', a.slug]" class="help-mini-article"><i class="fas help-ink" [class]="a.icon + ' help-c-' + a.color"></i><span>{{ a.title }}</span></a> }
+        </div>
+      }
+      <div class="card p-4" [class.mt-4]="d.suggestions.length">
+        <p class="help-h4">A good ticket</p>
+        <ul class="help-tips">
+          <li><i class="fas fa-check"></i> One question or problem per ticket.</li>
+          <li><i class="fas fa-check"></i> The property and dates it is about.</li>
+          <li><i class="fas fa-check"></i> What you expected and what you saw.</li>
+          <li><i class="fas fa-check"></i> A screenshot (up to {{ d.max_upload_mb }} MB).</li>
+        </ul>
+        <p class="help-muted mt-3"><b>Urgent</b> is for work that is blocked, e.g. nobody can open the Dashboard.</p>
+      </div>
+    </aside>
+  </div>
+}

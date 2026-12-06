@@ -24,7 +24,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.common.access import get_accessible_properties, role_list_q, user_is_admin, user_is_site_owner
-from apps.helpcenter.models import HelpArticle, SupportTicket, TicketMessage
+from apps.helpcenter.models import ChatWaitlist, HelpArticle, SupportTicket, TicketMessage
 
 # --------------------------------------------------------------------------- who
 def can_manage_content(user) -> bool:
@@ -204,4 +204,78 @@ def change_status(ticket: SupportTicket, user, status: str, quiet: bool = False)
         notify([ticket.requester], title=f'{ticket.number} is now {ticket.get_status_display().lower()}',
                message=ticket.subject, link=reverse('help:ticket', kwargs={'pk': ticket.pk}),
                level='success' if status == 'resolved' else 'info')
+    return True
+
+
+# ---------------------------------------------------------------------------------------------- ticket actions
+# The rules of a ticket page, shared by the Django page (views.TicketView) and the Angular app's API, so both
+# behave the same. Each returns an error message for the user, or '' when done.
+
+def requester_may_set(status: str) -> bool:
+    """A requester (not support) may only mark the ticket solved or reopen it."""
+    return status in ('resolved', 'open')
+
+
+def set_status(ticket: SupportTicket, user, status: str) -> str:
+    if not is_support(user) and not requester_may_set(status):
+        return 'Only the support team can set that status.'
+    change_status(ticket, user, status)
+    return ''
+
+
+def assign_and_prioritise(ticket: SupportTicket, user, assignee_id, priority: str) -> str:
+    """Support only. Writes one event line with what changed and tells a new assignee."""
+    if not is_support(user):
+        return 'Only the support team can assign tickets.'
+    changes = []
+    assignee = support_team().filter(pk=assignee_id or 0).first()
+    if (assignee.pk if assignee else None) != ticket.assignee_id:
+        ticket.assignee = assignee
+        changes.append(f'Assigned to {assignee.get_full_name() or assignee.email}' if assignee else 'Unassigned')
+    if priority in SupportTicket.Priority.values and priority != ticket.priority:
+        ticket.priority = priority
+        changes.append(f'Priority: {ticket.get_priority_display()}')
+    if changes:
+        ticket.save(update_fields=['assignee', 'priority', 'updated_at'])
+        add_message(ticket, user, ' · '.join(changes), event=True)
+        if assignee and assignee.pk != user.pk and 'Assigned' in changes[0]:
+            notify([assignee], title=f'{ticket.number} assigned to you', message=ticket.subject, link=ticket.get_absolute_url())
+    return ''
+
+
+def reply(ticket: SupportTicket, user, body: str, *, internal: bool = False, upload=None) -> str:
+    """A reply (or, for support, an internal note). Moves the status like a help desk: support answers → waiting
+    for the requester; the requester answers a waiting or resolved ticket → open again."""
+    support = is_support(user)
+    if ticket.status == SupportTicket.Status.CLOSED and not support:
+        return 'This ticket is closed: open a new one.'
+    internal = bool(support and internal)
+    add_message(ticket, user, body, internal=internal, upload=upload)
+    if not internal:
+        if support and user.pk != ticket.requester_id and ticket.status in ('open', 'in_progress'):
+            change_status(ticket, user, 'waiting', quiet=True)
+        elif not support and ticket.status in ('waiting', 'resolved'):
+            change_status(ticket, user, 'open', quiet=True)
+    after_reply(ticket, user, internal)
+    return ''
+
+
+def create_ticket(form, user) -> SupportTicket:
+    """Save a valid TicketForm: the ticket, its first message, and the team's notice."""
+    t = form.save(commit=False)
+    t.requester = user
+    t.organization_id = t.property.organization_id if t.property_id else next(iter(user_org_ids(user)), None)
+    t.save()
+    add_message(t, user, form.cleaned_data['body'], upload=form.cleaned_data.get('attachment'))
+    after_create(t)
+    return t
+
+
+def toggle_chat_waitlist(user) -> bool:
+    """On or off the live-chat waiting list. Returns True when the user is now on it."""
+    row = ChatWaitlist.objects.filter(user=user).first()
+    if row:
+        row.delete()
+        return False
+    ChatWaitlist.objects.create(user=user)
     return True

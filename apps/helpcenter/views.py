@@ -295,13 +295,7 @@ class TicketCreateView(HelpMixin, TemplateView):
         form = TicketForm(request.POST, request.FILES, user=request.user)
         if not form.is_valid():
             return self.render_to_response(self.get_context_data(form=form))
-        t = form.save(commit=False)
-        t.requester = request.user
-        t.organization_id = t.property.organization_id if t.property_id else (
-            next(iter(svc.user_org_ids(request.user)), None))
-        t.save()
-        svc.add_message(t, request.user, form.cleaned_data['body'], upload=form.cleaned_data.get('attachment'))
-        svc.after_create(t)
+        t = svc.create_ticket(form, request.user)
         messages.success(request, f'Ticket {t.number} sent. The support team is notified and you will see replies here and in the bell.')
         return redirect(t.get_absolute_url())
 
@@ -328,47 +322,28 @@ class TicketView(HelpMixin, TemplateView):
     def post(self, request, pk):
         t = self.get_ticket()
         user = request.user
-        support = svc.is_support(user)
         action = request.POST.get('action', 'reply')
         if action == 'status':
-            status = request.POST.get('status')
-            if not support and status not in ('resolved', 'open'):   # a requester may close or reopen only
-                return deny_access(request, 'Only the support team can set that status.')
-            if svc.change_status(t, user, status):
-                messages.success(request, f'{t.number} is now {t.get_status_display().lower()}.')
+            error = svc.set_status(t, user, request.POST.get('status'))
+            if error:
+                return deny_access(request, error)
+            messages.success(request, f'{t.number} is now {t.get_status_display().lower()}.')
             return redirect(t.get_absolute_url())
-        if action == 'manage' and support:
-            changes = []
-            assignee = svc.support_team().filter(pk=request.POST.get('assignee') or 0).first()
-            if (assignee.pk if assignee else None) != t.assignee_id:
-                t.assignee = assignee
-                changes.append(f'Assigned to {assignee.get_full_name() or assignee.email}' if assignee else 'Unassigned')
-            prio = request.POST.get('priority')
-            if prio in SupportTicket.Priority.values and prio != t.priority:
-                t.priority = prio
-                changes.append(f'Priority: {t.get_priority_display()}')
-            if changes:
-                t.save(update_fields=['assignee', 'priority', 'updated_at'])
-                svc.add_message(t, user, ' · '.join(changes), event=True)
-                if assignee and assignee.pk != user.pk and 'Assigned' in changes[0]:
-                    svc.notify([assignee], title=f'{t.number} assigned to you', message=t.subject, link=t.get_absolute_url())
+        if action == 'manage' and svc.is_support(user):
+            before = (t.assignee_id, t.priority)
+            svc.assign_and_prioritise(t, user, request.POST.get('assignee'), request.POST.get('priority'))
+            if (t.assignee_id, t.priority) != before:
                 messages.success(request, 'Ticket updated.')
             return redirect(t.get_absolute_url())
         form = ReplyForm(request.POST, request.FILES)
         if not form.is_valid():
             messages.error(request, 'Reply not sent: ' + '; '.join(v[0] for v in form.errors.values()))
             return self.render_to_response(self.get_context_data(form=form))
-        if t.status == SupportTicket.Status.CLOSED and not support:
-            messages.error(request, 'This ticket is closed: open a new one.')
+        internal = svc.is_support(user) and form.cleaned_data.get('internal')
+        error = svc.reply(t, user, form.cleaned_data['body'], internal=internal, upload=form.cleaned_data.get('attachment'))
+        if error:
+            messages.error(request, error)
             return redirect(t.get_absolute_url())
-        internal = support and form.cleaned_data.get('internal')
-        svc.add_message(t, user, form.cleaned_data['body'], internal=internal, upload=form.cleaned_data.get('attachment'))
-        if not internal:
-            if support and user.pk != t.requester_id and t.status in ('open', 'in_progress'):
-                svc.change_status(t, user, 'waiting', quiet=True)
-            elif not support and t.status in ('waiting', 'resolved'):
-                svc.change_status(t, user, 'open', quiet=True)
-        svc.after_reply(t, user, internal)
         messages.success(request, 'Internal note added.' if internal else 'Reply sent.')
         return redirect(t.get_absolute_url() + '#latest')
 
@@ -395,12 +370,9 @@ class ChatView(HelpMixin, TemplateView):
         return ctx
 
     def post(self, request):
-        row = ChatWaitlist.objects.filter(user=request.user).first()
-        if row:
-            row.delete()
-            messages.info(request, 'You will not get a notice when live chat opens.')
-        else:
-            ChatWaitlist.objects.create(user=request.user)
+        if svc.toggle_chat_waitlist(request.user):
             messages.success(request, 'Done: you will get a notice in the bell when live chat opens.')
+        else:
+            messages.info(request, 'You will not get a notice when live chat opens.')
         nxt = request.POST.get('next') or ''
         return redirect(nxt if nxt.startswith('/help/') and '\\' not in nxt else 'help:chat')

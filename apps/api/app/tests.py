@@ -180,3 +180,78 @@ class AppInboxApiTests(TestCase):
         item = self.c.get('/api/app/announcements/').json()['items'][0]
         self.assertTrue(item['dismissed'])
         self.assertFalse(item['can_dismiss'])
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppHelpApiTests(TestCase):
+    """Help center: articles and feedback; tickets with the same rules as the Django pages."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.helpcenter.models import HelpArticle, HelpCategory
+        from apps.usermanagement.users.models import User
+        cls.support = User.objects.create_superuser(email='support@example.com', username='support', password='x')
+        cls.user = User.objects.create_user(email='user@example.com', username='user', password='x')
+        cls.other = User.objects.create_user(email='other@example.com', username='other', password='x')
+        for u in (cls.user, cls.other):
+            u.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        cat = HelpCategory.objects.create(name='Budgets', slug='budgets')
+        cls.art = HelpArticle.objects.create(category=cat, kind='guide', title='Load a budget', slug='load-a-budget',
+                                             body='# Steps\n\nUse **Excel**.\n\n<script>alert(1)</script>')
+        HelpArticle.objects.create(kind='faq', title='Draft FAQ', slug='draft-faq', body='x', is_published=False)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def test_articles_and_safe_body(self):
+        c = self.login(self.user)
+        home = c.get('/api/app/help/').json()
+        self.assertEqual([k['key'] for k in home['kinds']][:2], ['guide', 'tutorial'])
+        found = c.get('/api/app/help/articles/', {'q': 'budget'}).json()
+        slugs = [a['slug'] for a in found['items']]
+        self.assertIn('load-a-budget', slugs)
+        self.assertNotIn('draft-faq', [a['slug'] for a in c.get('/api/app/help/articles/', {'kind': 'faq'}).json()['items']])   # drafts hidden
+        self.assertEqual(c.get('/api/app/help/articles/draft-faq/').status_code, 404)
+        art = c.get('/api/app/help/articles/load-a-budget/').json()
+        self.assertIn('<strong>Excel</strong>', art['body_html'])
+        self.assertNotIn('<script>', art['body_html'])                          # escaped by helpcenter.markdown
+        self.assertIsNone(art['votes'])                                         # vote counts: content managers only
+        self.assertEqual(c.post('/api/app/help/articles/load-a-budget/feedback/', {'helpful': False},
+                                content_type='application/json').json(), {'my_feedback': False})
+        self.assertFalse(c.get('/api/app/help/articles/load-a-budget/').json()['my_feedback'])
+
+    def test_ticket_flow(self):
+        c, s = self.login(self.user), self.login(self.support)
+        bad = c.post('/api/app/help/tickets/', {'subject': '', 'category': 'question', 'priority': 'normal', 'body': ''})
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn('subject', bad.json()['errors'])
+        r = c.post('/api/app/help/tickets/', {'subject': 'Budget empty', 'category': 'question', 'priority': 'normal',
+                                              'body': 'The budget column is empty.', 'page_url': '//evil.example.com'})
+        self.assertEqual(r.status_code, 201)
+        tid = r.json()['id']
+        t = c.get(f'/api/app/help/tickets/{tid}/').json()
+        self.assertIsNone(t['ticket']['page_url'])                              # only pages of this site are kept
+        self.assertEqual(self.login(self.other).get(f'/api/app/help/tickets/{tid}/').status_code, 404)
+        # support: internal note (hidden from the requester), then a reply → waiting
+        self.assertEqual(s.post(f'/api/app/help/tickets/{tid}/reply/', {'body': 'checking the version', 'internal': 'on'}).status_code, 200)
+        s.post(f'/api/app/help/tickets/{tid}/reply/', {'body': 'Approve the version first.'})
+        mine = c.get(f'/api/app/help/tickets/{tid}/').json()
+        bodies = [m['body'] for m in mine['thread'] if not m['is_event']]
+        self.assertNotIn('checking the version', bodies)
+        self.assertEqual(mine['ticket']['status'], 'waiting')
+        # requester: may not set "in progress" or assign, may mark solved
+        self.assertEqual(c.post(f'/api/app/help/tickets/{tid}/status/', {'status': 'in_progress'}, content_type='application/json').status_code, 403)
+        self.assertEqual(c.post(f'/api/app/help/tickets/{tid}/manage/', {'assignee': self.support.pk, 'priority': 'urgent'}, content_type='application/json').status_code, 403)
+        self.assertEqual(c.post(f'/api/app/help/tickets/{tid}/status/', {'status': 'resolved'}, content_type='application/json').status_code, 200)
+        # support assigns
+        self.assertEqual(s.post(f'/api/app/help/tickets/{tid}/manage/', {'assignee': self.support.pk, 'priority': 'high'}, content_type='application/json').status_code, 200)
+        t = s.get(f'/api/app/help/tickets/{tid}/').json()['ticket']
+        self.assertEqual((t['assignee_id'], t['priority']), (self.support.pk, 'high'))
+
+    def test_chat_waitlist(self):
+        c = self.login(self.user)
+        self.assertTrue(c.post('/api/app/help/chat/').json()['on_waitlist'])
+        self.assertFalse(c.post('/api/app/help/chat/').json()['on_waitlist'])
