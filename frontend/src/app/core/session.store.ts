@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
-import { Bootstrap, ReportMenuGroup, Scope } from './models';
+import { Bootstrap, Counts, ReportMenuGroup, Scope } from './models';
 
 /** Everything the shell needs, loaded once when the app starts (GET /api/app/bootstrap/) and kept in signals.
  *  Pages change only what they change (e.g. the scope), instead of the whole page reloading every time. */
@@ -47,6 +47,12 @@ export class SessionStore {
     } catch {
       return false;
     }
+  }
+
+  /** New header counts from an API answer (after reading a notification, dismissing an announcement, …). */
+  setCounts(counts: Counts): void {
+    const d = this.data();
+    if (d) this.data.set({ ...d, counts });
   }
 
   /** Signed out (or the session ended): Django's login page, then back here. */

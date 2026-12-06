@@ -131,3 +131,52 @@ class AppReportsApiTests(TestCase):
         menu = self.c.get('/api/app/bootstrap/').json()['report_menu']
         self.assertEqual(menu[0]['route'], '/reports/groups/revenue')
         self.assertEqual(menu[0]['items'][0]['route'], '/reports/reports/daily-revenue')
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppInboxApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.notifications.announcements.models import Announcement
+        from apps.notifications.inbox.models import Notification
+        from apps.usermanagement.users.models import User
+        cls.a = User.objects.create_user(email='a@example.com', username='a', password='x')
+        cls.b = User.objects.create_user(email='b@example.com', username='b', password='x')
+        for u in (cls.a, cls.b):
+            u.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        cls.n1 = Notification.objects.create(recipient=cls.a, title='Load done', message='DXBJV loaded', link_url='/reports/')
+        cls.n2 = Notification.objects.create(recipient=cls.a, title='Second', message='m')
+        cls.nb = Notification.objects.create(recipient=cls.b, title='For B', message='m')
+        cls.ann = Announcement.objects.create(title='Maintenance', body='Sunday 2am', is_published=True)
+
+    def setUp(self):
+        self.c = Client()
+        self.c.force_login(self.a)
+
+    def test_only_own_notifications(self):
+        data = self.c.get('/api/app/notifications/').json()
+        self.assertEqual({n['title'] for n in data['items']}, {'Load done', 'Second'})
+        self.assertFalse(data['can_manage'])
+        opened = [n for n in data['items'] if n['title'] == 'Load done'][0]['open']
+        self.assertEqual(opened['route'], '/reports')     # the link's page is in the Angular app
+        self.assertEqual(self.c.post(f'/api/app/notifications/{self.nb.pk}/read/').status_code, 404)
+
+    def test_mark_read_updates_counts(self):
+        self.assertEqual(self.c.get('/api/app/bootstrap/').json()['counts']['notifications_unread'], 2)
+        r = self.c.post(f'/api/app/notifications/{self.n1.pk}/read/').json()
+        self.assertEqual(r['counts']['notifications_unread'], 1)
+        r = self.c.post('/api/app/notifications/read-all/').json()
+        self.assertEqual(r['counts']['notifications_unread'], 0)
+        self.nb.refresh_from_db()
+        self.assertIsNone(self.nb.read_at)                # someone else's stays unread
+
+    def test_announcement_dismiss(self):
+        data = self.c.get('/api/app/announcements/').json()
+        self.assertEqual([a['title'] for a in data['items']], ['Maintenance'])
+        self.assertTrue(data['items'][0]['can_dismiss'])
+        r = self.c.post(f'/api/app/announcements/{self.ann.pk}/dismiss/').json()
+        self.assertEqual(r['counts']['announcements'], 0)
+        item = self.c.get('/api/app/announcements/').json()['items'][0]
+        self.assertTrue(item['dismissed'])
+        self.assertFalse(item['can_dismiss'])

@@ -53,11 +53,11 @@
                 @if (session.data()?.counts?.dataops_open) { <span class="app-bar-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white">{{ session.data()!.counts.dataops_open }}</span> }
               </a>
             }
-            <a [href]="session.links()['announcements']" class="app-bar-icon" aria-label="Announcements" title="Announcements">
+            <a routerLink="/announcements" class="app-bar-icon" aria-label="Announcements" title="Announcements">
               <i class="fas fa-bullhorn text-base"></i>
               @if (session.data()?.counts?.announcements) { <span class="app-bar-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white">{{ session.data()!.counts.announcements }}</span> }
             </a>
-            <a [href]="session.links()['notifications']" class="app-bar-icon" aria-label="Notifications" title="Notifications">
+            <a routerLink="/notifications" class="app-bar-icon" aria-label="Notifications" title="Notifications">
               <i class="fas fa-bell text-base"></i>
               @if (session.data()?.counts?.notifications_unread) { <span class="app-bar-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white">{{ session.data()!.counts.notifications_unread }}</span> }
             </a>

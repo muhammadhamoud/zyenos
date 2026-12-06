@@ -31,19 +31,20 @@ export class Shell {
   readonly mobileOpen = signal(false);
 
   /** The page heading: the page's own (PageHeading), else the route's data (app.routes.ts). */
-  readonly heading = computed(() => this.page.title() ?? this.routeHeading());
+  readonly heading = computed(() => this.page.title() ?? this.routeHeading().heading);
   private readonly routeHeading = toSignal(this.router.events.pipe(
     filter(e => e instanceof NavigationEnd),
     startWith(null),
     map(() => {
       let r = this.route.snapshot;
       while (r.firstChild) r = r.firstChild;
-      return (r.data['heading'] as string) ?? '';
+      return { heading: (r.data['heading'] as string) ?? '', subtitle: (r.data['subtitle'] as string) ?? '' };
     }),
-  ), { initialValue: '' });
+  ), { initialValue: { heading: '', subtitle: '' } });
 
   readonly subtitle = computed(() => {
     if (this.page.subtitle()) return this.page.subtitle()!;
+    if (this.routeHeading().subtitle) return this.routeHeading().subtitle;
     const s = this.session.scope();
     if (!s?.label) return 'Monitor your platform, users, and live business metrics.';
     return s.kind === 'property' ? s.label : `${s.label} · ${s.count} propert${s.count === 1 ? 'y' : 'ies'}`;

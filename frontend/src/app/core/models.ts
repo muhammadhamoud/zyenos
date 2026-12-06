@@ -70,3 +70,17 @@ export interface ReportEmbedData {
   report: ReportCard; error: string; classic_url: string;
   embed: { type: string; token_type: string; access_token: string; embed_url: string; report_id: string; expires_at: string | null } | null;
 }
+
+export interface PageInfo { page: number; pages: number; count: number; start: number; end: number; }
+export type Counts = Bootstrap['counts'];
+export interface NotificationItem {
+  id: number; title: string; message: string; level: string; is_read: boolean; created_at: string; mine: boolean;
+  recipient: string | null; open: (Link & { open_url: string }) | null; edit_url: string | null;
+}
+export interface NotificationsData { can_manage: boolean; page: PageInfo; create_url: string | null; items: NotificationItem[]; }
+export interface AnnouncementItem {
+  id: number; title: string; body: string; level: string; level_label: string; starts_at: string | null; ends_at: string | null;
+  is_published: boolean; dismissed: boolean; can_dismiss: boolean; edit_url: string | null;
+  audience: { label: string; names: string[]; roles: string[] } | null;
+}
+export interface AnnouncementsData { can_manage: boolean; page: PageInfo; create_url: string | null; items: AnnouncementItem[]; }

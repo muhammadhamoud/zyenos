@@ -14,6 +14,8 @@ ANGULAR_ROUTES = {
     'powerbi:group-list': '/reports',
     'powerbi:group-detail': '/reports/groups/{slug}',
     'powerbi:report-detail': '/reports/reports/{slug}',
+    'notifications:list': '/notifications',
+    'announcements:list': '/announcements',
 }
 
 
