@@ -1,4 +1,5 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { SessionStore } from '../core/session.store';
 import { ClickOutside } from '../shared/click-outside';
 
@@ -6,7 +7,7 @@ import { ClickOutside } from '../shared/click-outside';
  *  centred under the button and kept 1rem inside the window. */
 @Component({
   selector: 'app-reports-menu',
-  imports: [ClickOutside],
+  imports: [ClickOutside, RouterLink],
   template: `
     @if (session.reportMenu().length) {
       <div class="relative hidden lg:block" (clickOutside)="close()" (escape)="close()">
@@ -33,7 +34,11 @@ import { ClickOutside } from '../shared/click-outside';
                 <div>
                   <p class="reports-menu-head">{{ g.title }}</p>
                   @for (r of g.items; track r.slug) {
-                    <a [href]="r.url" class="reports-menu-link"><i class="fas" [class]="r.icon + ' text-' + g.color + '-500 dark:text-' + g.color + '-400'"></i><span>{{ r.title }}</span></a>
+                    @if (r.route) {
+                      <a [routerLink]="r.route" (click)="close()" class="reports-menu-link"><i class="fas" [class]="r.icon + ' text-' + g.color + '-500 dark:text-' + g.color + '-400'"></i><span>{{ r.title }}</span></a>
+                    } @else {
+                      <a [href]="r.href || r.url" class="reports-menu-link"><i class="fas" [class]="r.icon + ' text-' + g.color + '-500 dark:text-' + g.color + '-400'"></i><span>{{ r.title }}</span></a>
+                    }
                   } @empty {
                     <p class="reports-menu-empty">No reports in this group yet.</p>
                   }

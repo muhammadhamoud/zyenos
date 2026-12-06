@@ -6,9 +6,9 @@ export interface Link { route: string | null; href: string | null; }
 export interface SidebarItem extends Link { label: string; icon: string; icon_classes: string; }
 export interface SidebarSection { title: string; card: boolean; items: SidebarItem[]; }
 
-export interface ReportMenuGroup {
+export interface ReportMenuGroup extends Link {
   title: string; slug: string; icon: string; color: string; url: string;
-  items: { title: string; slug: string; icon: string; url: string }[];
+  items: ({ title: string; slug: string; icon: string; url: string } & Link)[];
 }
 
 export interface Scope {
@@ -60,4 +60,13 @@ export interface DashboardData {
   dataops: { attention_properties: number; open_requests: number; freshness_more: number; freshness_behind: number;
              freshness: { resort: string; data_as_of: string | null; behind: number | null; tone: string }[] } | null;
   links: Record<string, string>;
+}
+
+export interface ReportGroupCard { slug: string; name: string; description: string; category: string; icon: string; color: string; reports: number | null; }
+export interface ReportCard { slug: string; name: string; description: string; thumbnail_url: string | null; group: { slug: string; name: string; color: string }; }
+export interface ReportGroupsData { q: string; groups: ReportGroupCard[]; reports: ReportCard[]; }
+export interface ReportGroupData { group: ReportGroupCard; reports: ReportCard[]; }
+export interface ReportEmbedData {
+  report: ReportCard; error: string; classic_url: string;
+  embed: { type: string; token_type: string; access_token: string; embed_url: string; report_id: string; expires_at: string | null } | null;
 }

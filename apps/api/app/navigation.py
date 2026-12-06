@@ -1,24 +1,49 @@
 """
-Which pages the Angular app already has. A menu item whose Django URL name is listed here becomes an Angular route
-(`route`); every other item keeps its Django URL (`href`) and opens the Django page. As sections are ported, add
-their URL names here: the menus switch over by themselves.
+Which pages the Angular app already has. ANGULAR_ROUTES maps a Django URL name to its Angular route (with the same
+URL arguments, e.g. {slug}). Every link the API sends goes through link() or link_for_url(): it becomes an Angular
+`route` when the page is ported, else keeps its Django `href` and opens the Django page. As sections are ported, add
+their URL names here and the menus, tiles and links switch over by themselves.
+
+The Angular routes mirror the Django paths, so /app/<django path> is the same page in both.
 """
 
-from django.urls import NoReverseMatch, reverse
+from django.urls import NoReverseMatch, Resolver404, resolve, reverse
 
 ANGULAR_ROUTES = {
     'analytics:metrics': '/dashboard',
+    'powerbi:group-list': '/reports',
+    'powerbi:group-detail': '/reports/groups/{slug}',
+    'powerbi:report-detail': '/reports/reports/{slug}',
 }
 
 
 def link(url_name: str, **kwargs) -> dict:
-    """{'route': '/dashboard'} for a ported page, else {'href': '/settings/mappings/'} (None when it doesn't resolve)."""
-    if url_name in ANGULAR_ROUTES and not kwargs:
-        return {'route': ANGULAR_ROUTES[url_name], 'href': None}
+    """{'route': '/reports/groups/x', 'href': None} for a ported page, else {'route': None, 'href': '/django/url/'}
+    (both None when the URL name doesn't resolve)."""
+    if url_name in ANGULAR_ROUTES:
+        try:
+            return {'route': ANGULAR_ROUTES[url_name].format(**kwargs), 'href': None}
+        except (KeyError, IndexError):
+            pass
     try:
         return {'route': None, 'href': reverse(url_name, kwargs=kwargs or None)}
     except NoReverseMatch:
         return {'route': None, 'href': None}
+
+
+def link_for_url(href: str | None) -> dict:
+    """The same for a Django URL already built (e.g. a model's get_absolute_url): its route if that page is ported."""
+    if not href:
+        return {'route': None, 'href': None}
+    path, _, query = href.partition('?')
+    try:
+        match = resolve(path)
+    except Resolver404:
+        return {'route': None, 'href': href}
+    target = link(match.view_name, **match.kwargs)
+    if target['route']:
+        return {'route': target['route'] + (f'?{query}' if query else ''), 'href': None}
+    return {'route': None, 'href': href}
 
 
 def sidebar(user) -> list[dict]:

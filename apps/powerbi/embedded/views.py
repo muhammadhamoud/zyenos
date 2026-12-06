@@ -12,6 +12,31 @@ from apps.powerbi.embedded.selectors import get_accessible_report_groups, get_ac
 from apps.powerbi.embedded.services import PowerBIEmbedService, PowerBIServiceError
 
 
+def embed_report(request, report):
+    """(embed_config or None, error message) for one report the user may open, with a view audit row either way.
+    Used by the Django report page and the Angular app's API (apps/api/app)."""
+    property_obj = get_current_property(request, request.user)
+    if not PowerBIEmbedService.is_configured():
+        return None, 'Power BI environment variables are not configured yet. Configure the .env file to enable embedding.'
+    audit = dict(report=report, user=request.user, property=property_obj, ip_address=request.META.get('REMOTE_ADDR'),
+                 user_agent=request.META.get('HTTP_USER_AGENT', '')[:255])
+    try:
+        config = PowerBIEmbedService.build_embed_config(report, user=request.user, property_obj=property_obj)
+    except PowerBIServiceError as exc:
+        ReportViewAuditLog.objects.create(success=False, detail=str(exc)[:255], **audit)
+        return None, str(exc)
+    ReportViewAuditLog.objects.create(success=True, detail='Embed config generated', **audit)
+    return config, ''
+
+
+def accessible_report(request, slug):
+    """The report with this slug if the user may open it in the current scope, else None."""
+    report = PowerBIReport.objects.select_related('report_group').filter(slug=slug).first()
+    if report and get_accessible_reports(request.user, property_ids=scope_property_ids(request)).filter(pk=report.pk).exists():
+        return report
+    return None
+
+
 class ReportGroupListView(LoginRequiredMixin, BreadcrumbMixin, ListView):
     template_name = 'powerbi/group_list.html'
     context_object_name = 'report_groups'
@@ -80,42 +105,15 @@ class EmbeddedReportView(LoginRequiredMixin, BreadcrumbMixin, TemplateView):
     template_name = 'powerbi/report_embed.html'
 
     def get_report(self):
-        report = PowerBIReport.objects.select_related('report_group').filter(slug=self.kwargs['slug']).first()
-        if not report or not get_accessible_reports(self.request.user, property_ids=scope_property_ids(self.request)).filter(pk=report.pk).exists():
+        report = accessible_report(self.request, self.kwargs['slug'])
+        if not report:
             raise Http404('Report not found.')
         return report
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         report = self.get_report()
-        property_obj = get_current_property(self.request, self.request.user)
-        error_message = ''
-        embed_config = None
-        try:
-            if PowerBIEmbedService.is_configured():
-                embed_config = PowerBIEmbedService.build_embed_config(report, user=self.request.user, property_obj=property_obj)
-                ReportViewAuditLog.objects.create(
-                    report=report,
-                    user=self.request.user,
-                    property=property_obj,
-                    success=True,
-                    detail='Embed config generated',
-                    ip_address=self.request.META.get('REMOTE_ADDR'),
-                    user_agent=self.request.META.get('HTTP_USER_AGENT', '')[:255],
-                )
-            else:
-                error_message = 'Power BI environment variables are not configured yet. Configure the .env file to enable embedding.'
-        except PowerBIServiceError as exc:
-            error_message = str(exc)
-            ReportViewAuditLog.objects.create(
-                report=report,
-                user=self.request.user,
-                property=property_obj,
-                success=False,
-                detail=str(exc)[:255],
-                ip_address=self.request.META.get('REMOTE_ADDR'),
-                user_agent=self.request.META.get('HTTP_USER_AGENT', '')[:255],
-            )
+        embed_config, error_message = embed_report(self.request, report)
 
         context.update(
             {

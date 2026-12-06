@@ -34,10 +34,13 @@ class AppApiTests(TestCase):
         self.assertEqual(data['user']['email'], 'owner@example.com')
         self.assertTrue(data['user']['is_site_owner'])
         self.assertIn('csrftoken', c.cookies)
-        dashboard = [i for s in data['sidebar'] for i in s['items'] if i['label'] == 'Dashboard'][0]
+        from apps.api.app.navigation import ANGULAR_ROUTES
+        items = [i for s in data['sidebar'] for i in s['items']]
+        dashboard = [i for i in items if i['label'] == 'Dashboard'][0]
         self.assertEqual(dashboard['route'], '/dashboard')        # ported: an Angular route
-        others = [i for s in data['sidebar'] for i in s['items'] if i['label'] != 'Dashboard']
-        self.assertTrue(others and all(i['href'] and not i['route'] for i in others))   # not ported: Django pages
+        routed = {i['route'] for i in items if i['route']}
+        self.assertTrue(routed <= {r for r in ANGULAR_ROUTES.values() if '{' not in r})
+        self.assertTrue(all(i['href'] for i in items if not i['route']))   # not ported: Django pages
         for key in ('notifications_unread', 'announcements', 'dataops_open', 'help_open'):
             self.assertIn(key, data['counts'])
 
@@ -76,3 +79,55 @@ class AppApiTests(TestCase):
         custom = c.get('/api/app/dashboard/', {'start_date': '2026-03-01', 'end_date': '2026-03-31'}).json()
         self.assertTrue(custom['is_custom_range'])
         self.assertEqual((custom['start_date'], custom['end_date']), ('2026-03-01', '2026-03-31'))
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppReportsApiTests(TestCase):
+    """A viewer sees only the report groups their property subscribes to, and never gets a token for another."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.powerbi.embedded.models import PowerBIReport, PropertyReportGroupSubscription, ReportGroup
+        from apps.properties.core.models import Organization, Property
+        from apps.usermanagement.users.models import User, UserPropertyAccess
+        org = Organization.objects.create(name='Rep Org', slug='rep-org', code='REPORG')
+        mine = Property.objects.create(organization=org, code='M1', name='Mine', resort='MINE1')
+        other = Property.objects.create(organization=org, code='O1', name='Other', resort='OTHR1')
+        cls.viewer = User.objects.create_user(email='viewer@example.com', username='viewer', password='x')
+        cls.viewer.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        UserPropertyAccess.objects.create(user=cls.viewer, property=mine)
+        cls.g_mine = ReportGroup.objects.create(name='Revenue', slug='revenue', icon='fa-chart-line', color='sky')
+        cls.g_other = ReportGroup.objects.create(name='Secret', slug='secret')
+        PropertyReportGroupSubscription.objects.create(property=mine, report_group=cls.g_mine)
+        PropertyReportGroupSubscription.objects.create(property=other, report_group=cls.g_other)
+        common = dict(powerbi_report_id='r', workspace_id='w', embed_url='https://app.powerbi.com/x')
+        PowerBIReport.objects.create(report_group=cls.g_mine, name='Daily revenue', slug='daily-revenue', **common)
+        PowerBIReport.objects.create(report_group=cls.g_other, name='Hidden numbers', slug='hidden-numbers', **common)
+
+    def setUp(self):
+        self.c = Client()
+        self.c.force_login(self.viewer)
+
+    def test_groups_follow_subscriptions(self):
+        data = self.c.get('/api/app/reports/').json()
+        self.assertEqual([g['slug'] for g in data['groups']], ['revenue'])
+        self.assertEqual(data['groups'][0]['reports'], 1)
+        hits = self.c.get('/api/app/reports/', {'q': 'daily'}).json()
+        self.assertEqual([r['slug'] for r in hits['reports']], ['daily-revenue'])
+        self.assertEqual(self.c.get('/api/app/reports/', {'q': 'hidden'}).json()['reports'], [])
+
+    def test_group_and_embed_access(self):
+        self.assertEqual(self.c.get('/api/app/reports/groups/revenue/').json()['reports'][0]['slug'], 'daily-revenue')
+        self.assertEqual(self.c.get('/api/app/reports/groups/secret/').status_code, 404)
+        self.assertEqual(self.c.get('/api/app/reports/reports/hidden-numbers/embed/').status_code, 404)
+        r = self.c.get('/api/app/reports/reports/daily-revenue/embed/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['Cache-Control'], 'no-store')
+        self.assertIsNone(r.json()['embed'])          # Power BI isn't configured in tests: a message instead
+        self.assertIn('not configured', r.json()['error'])
+
+    def test_menu_links_become_routes(self):
+        menu = self.c.get('/api/app/bootstrap/').json()['report_menu']
+        self.assertEqual(menu[0]['route'], '/reports/groups/revenue')
+        self.assertEqual(menu[0]['items'][0]['route'], '/reports/reports/daily-revenue')

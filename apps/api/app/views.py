@@ -6,6 +6,9 @@ frontends show the same figures and apply the same access rules.
     GET  /api/app/scope/options/    scope picker choices (?q= searches long lists)
     POST /api/app/scope/            {"value": "property:12" | "cluster:3" | "portfolio:4" | "all"}: switch the working scope
     GET  /api/app/dashboard/        the Dashboard (?period=MTD|... or ?start_date=&end_date=, ?property=<id>)
+    GET  /api/app/reports/                       report groups of the scope (?q= also searches reports)
+    GET  /api/app/reports/groups/<slug>/         one group and its reports
+    GET  /api/app/reports/reports/<slug>/embed/  one report and its Power BI embed token (audited)
 """
 
 from __future__ import annotations
@@ -53,8 +56,13 @@ def _scope_data(request) -> dict:
 
 
 def _report_menu(request) -> list:
+    """The cached Reports menu, each group and report with its Angular route (or Django href)."""
     from apps.powerbi.embedded.context_processors import report_menu
-    return report_menu(request)['report_menu']
+    out = []
+    for g in report_menu(request)['report_menu']:
+        out.append({**g, **navigation.link_for_url(g['url']),
+                    'items': [{**r, **navigation.link_for_url(r['url'])} for r in g['items']]})
+    return out
 
 
 def _counts(user) -> dict:
@@ -218,7 +226,7 @@ class DashboardView(AppAPIView):
             }
         apps = []
         for a in ctx['apps']:
-            target = navigation.link(a['url_name']) if a.get('url_name') else {'route': None, 'href': a['href']}
+            target = navigation.link_for_url(a['href'])
             apps.append({'key': a['key'], 'label': a['label'], 'text': a['text'], 'icon': a['icon'], 'tone': a['tone'],
                          'kind': a['kind'], 'route': target['route'], 'href': target['href'] or a['href']})
         perf = ctx['perf']
@@ -252,3 +260,72 @@ class DashboardView(AppAPIView):
                 'dataops_requests': reverse('dataops:requests'),
             },
         })
+
+
+# ---------------------------------------------------------------------------------------------- reports (Power BI)
+def _group_json(g) -> dict:
+    return {'slug': g.slug, 'name': g.name, 'description': getattr(g, 'description', '') or '',
+            'category': g.category or '', 'icon': g.icon or '', 'color': (g.color or 'sky').strip(),
+            'reports': getattr(g, 'visible_reports', None)}
+
+
+def _report_json(r) -> dict:
+    return {'slug': r.slug, 'name': r.name, 'description': r.description or '', 'thumbnail_url': r.thumbnail_url or None,
+            'group': {'slug': r.report_group.slug, 'name': r.report_group.name, 'color': (r.report_group.color or 'sky').strip()}}
+
+
+class ReportsAPIView(AppAPIView):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        from apps.core.common.access import can_view_reports
+        from rest_framework.exceptions import PermissionDenied
+        if not can_view_reports(request.user):
+            raise PermissionDenied('You do not have permission to view reports.')
+
+
+class ReportGroupsView(ReportsAPIView):
+    """Like powerbi:group-list: the scope's groups; a search matches a group by its name or one of its reports."""
+
+    def get(self, request):
+        from django.db.models import Q
+        from apps.powerbi.embedded.selectors import get_accessible_report_groups, get_accessible_reports, scope_property_ids
+        ids = scope_property_ids(request)
+        groups = get_accessible_report_groups(request.user, property_ids=ids)
+        q = (request.GET.get('q') or '').strip()
+        hits = []
+        if q:
+            hits = list(get_accessible_reports(request.user, property_ids=ids).filter(
+                Q(name__icontains=q) | Q(description__icontains=q) | Q(report_group__name__icontains=q))[:30])
+            groups = groups.filter(Q(name__icontains=q) | Q(id__in=[r.report_group_id for r in hits]))
+        return Response({'q': q, 'groups': [_group_json(g) for g in groups], 'reports': [_report_json(r) for r in hits]})
+
+
+class ReportGroupView(ReportsAPIView):
+    def get(self, request, slug):
+        from apps.powerbi.embedded.selectors import get_accessible_report_groups, get_accessible_reports, scope_property_ids
+        ids = scope_property_ids(request)
+        group = get_accessible_report_groups(request.user, property_ids=ids).filter(slug=slug).first()
+        if group is None:
+            return Response({'detail': 'Report group not found.'}, status=status.HTTP_404_NOT_FOUND)
+        reports = get_accessible_reports(request.user, group=group, property_ids=ids)
+        return Response({'group': _group_json(group), 'reports': [_report_json(r) for r in reports]})
+
+
+class ReportEmbedView(ReportsAPIView):
+    """Like powerbi:report-detail: the embed token (short-lived, for this user's row-level security) and the
+    report. Every request is written to the view audit, as on the Django page."""
+
+    def get(self, request, slug):
+        from apps.powerbi.embedded.views import accessible_report, embed_report
+        report = accessible_report(request._request, slug)
+        if report is None:
+            return Response({'detail': 'Report not found.'}, status=status.HTTP_404_NOT_FOUND)
+        config, error = embed_report(request._request, report)
+        embed = None
+        if config:
+            embed = {'type': config.type, 'token_type': config.token_type, 'access_token': config.access_token,
+                     'embed_url': config.embed_url, 'report_id': config.report_id, 'expires_at': config.expires_at}
+        response = Response({'report': _report_json(report), 'embed': embed, 'error': error,
+                             'classic_url': reverse('powerbi:report-detail', kwargs={'slug': report.slug})})
+        response['Cache-Control'] = 'no-store'   # the token must not be kept by any cache
+        return response

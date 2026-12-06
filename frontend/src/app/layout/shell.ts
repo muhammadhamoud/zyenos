@@ -1,8 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
+import { PageHeading } from '../core/page-heading';
 import { ProgressService } from '../core/progress';
 import { SessionStore } from '../core/session.store';
 import { ThemeService } from '../core/theme.service';
@@ -22,14 +23,16 @@ export class Shell {
   readonly session = inject(SessionStore);
   readonly theme = inject(ThemeService);
   readonly progress = inject(ProgressService);
+  readonly page = inject(PageHeading);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
   readonly sidebarExpanded = signal(this.savedSidebar());
   readonly mobileOpen = signal(false);
 
-  /** The page heading, from the route's data (app.routes.ts). */
-  readonly heading = toSignal(this.router.events.pipe(
+  /** The page heading: the page's own (PageHeading), else the route's data (app.routes.ts). */
+  readonly heading = computed(() => this.page.title() ?? this.routeHeading());
+  private readonly routeHeading = toSignal(this.router.events.pipe(
     filter(e => e instanceof NavigationEnd),
     startWith(null),
     map(() => {
@@ -40,6 +43,7 @@ export class Shell {
   ), { initialValue: '' });
 
   readonly subtitle = computed(() => {
+    if (this.page.subtitle()) return this.page.subtitle()!;
     const s = this.session.scope();
     if (!s?.label) return 'Monitor your platform, users, and live business metrics.';
     return s.kind === 'property' ? s.label : `${s.label} · ${s.count} propert${s.count === 1 ? 'y' : 'ies'}`;
@@ -47,6 +51,7 @@ export class Shell {
 
   constructor() {
     this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.mobileOpen.set(false));
+    this.router.events.pipe(filter(e => e instanceof NavigationStart)).subscribe(() => this.page.clear());
   }
 
   toggleSidebar() {
