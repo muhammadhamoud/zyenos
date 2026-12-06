@@ -40,8 +40,17 @@
             </button>
             <a routerLink="/dashboard" class="app-bar-mobile-only inline-flex shrink-0 items-center" [attr.aria-label]="session.site()?.name"><app-logo size="h-9 w-9" /></a>
             <div class="app-bar-title hidden min-w-0 md:block">
-              <h2 class="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white" [title]="heading()">{{ heading() }}</h2>
-              <p class="mt-1 truncate text-sm text-slate-500 dark:text-slate-400"><span class="app-bar-sub">{{ subtitle() }}</span></p>
+              @for (h of [heading()]; track h) {
+                <div class="page-heading-in">
+                  @if (h !== null) {
+                    <h2 class="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white" [title]="h">{{ h }}</h2>
+                    <p class="mt-1 truncate text-sm text-slate-500 dark:text-slate-400"><span class="app-bar-sub">{{ subtitle() }}</span></p>
+                  } @else {
+                    <h2 class="flex items-center gap-2 text-xl font-bold tracking-tight text-slate-400 sm:text-2xl dark:text-slate-500"><span class="page-heading-loading">Loading</span></h2>
+                    <p class="mt-2 h-3 w-48 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700"></p>
+                  }
+                </div>
+              }
             </div>
           </div>
           <div class="app-bar-gap">
@@ -104,10 +113,10 @@
         <nav class="sidebar-group-links" [class]="section.card ? 'space-y-1' : 'space-y-2'">
           @for (item of section.items; track item.label) {
             @if (item.route) {
-              <a [routerLink]="item.route" routerLinkActive #rla="routerLinkActive" [attr.data-tip]="item.label" [attr.aria-label]="item.label"
+              <a [routerLink]="item.route" [attr.data-tip]="item.label" [attr.aria-label]="item.label"
                  class="sidebar-link flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium transition"
-                 [class]="rla.isActive ? 'sidebar-link-active' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white'">
-                <ng-container *ngTemplateOutlet="itemBody; context: { $implicit: item, active: rla.isActive }" />
+                 [class]="isActive(item.route) ? 'sidebar-link-active' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white'">
+                <ng-container *ngTemplateOutlet="itemBody; context: { $implicit: item, active: isActive(item.route) }" />
               </a>
             } @else {
               <a [href]="item.href" [attr.data-tip]="item.label" [attr.aria-label]="item.label"

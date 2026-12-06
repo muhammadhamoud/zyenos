@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { SessionStore } from '../core/session.store';
 import { ClickOutside } from '../shared/click-outside';
 
@@ -7,7 +8,7 @@ interface MenuRow { label: string; icon: string; tone: string; link: string; sho
 /** The account menu (partials/nav_items/user.html), with the same row spacing as the Reports menu. */
 @Component({
   selector: 'app-user-menu',
-  imports: [ClickOutside],
+  imports: [ClickOutside, RouterLink],
   template: `
     @let u = session.user()!;
     <div class="group relative" (clickOutside)="open.set(false)" (escape)="open.set(false)">
@@ -22,7 +23,7 @@ interface MenuRow { label: string; icon: string; tone: string; link: string; sho
       </button>
       @if (open()) {
         <div class="app-bar-menu absolute right-0 z-50 mt-3 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-panel dark:border-slate-700 dark:bg-slate-900">
-          <a href="/app/profile">
+          <a routerLink="/profile" (click)="open.set(false)">
             <div class="rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-800">
               @if (u.name) { <p class="mb-1 truncate text-sm font-semibold text-slate-900 dark:text-white" [title]="u.name">{{ u.name }}</p> }
               <p class="flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"><i class="fas fa-shield-alt w-3.5 shrink-0 text-center"></i><span class="app-bar-user-role">{{ u.role }}</span></p>
@@ -33,10 +34,17 @@ interface MenuRow { label: string; icon: string; tone: string; link: string; sho
           <div class="app-bar-menu-list mt-2">
             @for (row of rows(); track row.label) {
               @if (row.show) {
-                <a [href]="row.link" class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white">
+                @if (inApp(row.link); as r) {
+                  <a [routerLink]="r.path" [fragment]="r.fragment" (click)="open.set(false)" class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white">
                   <span class="app-bar-menu-icon flex items-center justify-center rounded-xl" [class]="row.tone"><i class="fas" [class]="row.icon"></i></span>
                   <span>{{ row.label }}</span>
                 </a>
+                } @else {
+                  <a [href]="row.link" class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white">
+                  <span class="app-bar-menu-icon flex items-center justify-center rounded-xl" [class]="row.tone"><i class="fas" [class]="row.icon"></i></span>
+                  <span>{{ row.label }}</span>
+                </a>
+                }
               }
             }
             <div class="my-2 border-t border-slate-200 dark:border-slate-700"></div>
@@ -69,6 +77,13 @@ export class UserMenu {
       { label: 'User Management', icon: 'fa-users-cog', tone: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400', link: '/app/users', show: !!can?.manage_users },
       { label: 'Help and support', icon: 'fa-life-ring', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: '/app/help', show: true },
     ];
+  }
+
+  /** '/app/profile#preferences' -> {path: '/profile', fragment: 'preferences'}: opened inside the app (no reload). */
+  inApp(link: string | undefined): { path: string; fragment: string | undefined } | null {
+    if (!link?.startsWith('/app/')) return null;
+    const [path, fragment] = link.slice(4).split('#');
+    return { path, fragment };
   }
 
   csrf(): string { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/) || [])[1] ?? ''; }

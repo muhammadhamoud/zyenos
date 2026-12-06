@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Subject, debounceTime, distinctUntilChanged, switchMap, of } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -10,7 +11,7 @@ import { ClickOutside } from '../shared/click-outside';
  *  all properties. Switching changes only the data on the page, without reloading it. */
 @Component({
   selector: 'app-scope-picker',
-  imports: [ClickOutside],
+  imports: [ClickOutside, RouterLink],
   templateUrl: './scope-picker.html',
 })
 export class ScopePicker {

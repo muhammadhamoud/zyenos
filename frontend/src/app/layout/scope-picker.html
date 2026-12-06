@@ -66,8 +66,8 @@
             }
           </div>
           <div class="flex gap-1 border-t border-slate-100 p-1.5 dark:border-slate-800">
-            <a href="/app/portfolios" class="flex flex-1 items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><i class="fas fa-layer-group"></i> Portfolios</a>
-            <a href="/app/properties" class="flex flex-1 items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><i class="fas fa-id-card"></i> Property profiles</a>
+            <a routerLink="/portfolios" (click)="open.set(false)" class="flex flex-1 items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><i class="fas fa-layer-group"></i> Portfolios</a>
+            <a routerLink="/properties" (click)="open.set(false)" class="flex flex-1 items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"><i class="fas fa-id-card"></i> Property profiles</a>
           </div>
         </div>
       }

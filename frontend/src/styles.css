@@ -52,3 +52,11 @@
 
 /* While the first data loads: the splash in index.html. */
 .app-splash { display: flex; height: 100vh; align-items: center; justify-content: center; color: #64748b; font: 500 14px Inter, system-ui, sans-serif; }
+
+/* Page title and subtitle: a short fade and rise whenever they change, and "Loading…" while a page names itself. */
+@keyframes page-heading-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.page-heading-in { animation: page-heading-in .28s ease-out both; }
+.page-heading-in p { animation: page-heading-in .36s ease-out .06s both; }
+.page-heading-loading::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: page-heading-dots 1.2s steps(4) infinite; }
+@keyframes page-heading-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+@media (prefers-reduced-motion: reduce) { .page-heading-in, .page-heading-in p { animation: none; } }

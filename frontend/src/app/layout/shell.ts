@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { ActivatedRoute, NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { PageHeading } from '../core/page-heading';
 import { ProgressService } from '../core/progress';
@@ -16,7 +16,7 @@ import { UserMenu } from './user-menu';
  *  and the page. It stays on screen while pages change: only the page part is replaced. */
 @Component({
   selector: 'app-shell',
-  imports: [NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, Logo, ScopePicker, ReportsMenu, UserMenu],
+  imports: [NgTemplateOutlet, RouterOutlet, RouterLink, Logo, ScopePicker, ReportsMenu, UserMenu],
   templateUrl: './shell.html',
 })
 export class Shell {
@@ -30,20 +30,40 @@ export class Shell {
   readonly sidebarExpanded = signal(this.savedSidebar());
   readonly mobileOpen = signal(false);
 
-  /** The page heading: the page's own (PageHeading), else the route's data (app.routes.ts). */
-  readonly heading = computed(() => this.page.title() ?? this.routeHeading().heading);
+  /** The page heading: the page's own (PageHeading), else the route's data (app.routes.ts). A page with a URL
+   *  argument (a user, a report, a ticket…) names itself once its data is in: until then null, shown as "Loading". */
+  readonly heading = computed(() => this.page.title() ?? (this.routeHeading().dynamic ? null : this.routeHeading().heading));
   private readonly routeHeading = toSignal(this.router.events.pipe(
     filter(e => e instanceof NavigationEnd),
     startWith(null),
     map(() => {
       let r = this.route.snapshot;
       while (r.firstChild) r = r.firstChild;
-      return { heading: (r.data['heading'] as string) ?? '', subtitle: (r.data['subtitle'] as string) ?? '' };
+      return { heading: (r.data['heading'] as string) ?? '', subtitle: (r.data['subtitle'] as string) ?? '',
+               dynamic: !!r.routeConfig?.path?.includes(':'), path: r.routeConfig?.path ?? '' };
     }),
-  ), { initialValue: { heading: '', subtitle: '' } });
+  ), { initialValue: { heading: '', subtitle: '', dynamic: false, path: '' } });
+
+  /** The sidebar item to highlight: the one whose route is the longest match of the current address, so
+   *  Reload requests (/dataops/requests) lights up alone, not Data overview (/dataops) as well. */
+  private readonly url = toSignal(this.router.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.router.url), startWith(this.router.url)),
+                                  { initialValue: this.router.url });
+  readonly activeRoute = computed(() => {
+    const path = this.url().split(/[?#]/)[0];
+    let best = '';
+    for (const section of this.session.data()?.sidebar ?? []) {
+      for (const item of section.items) {
+        const r = item.route?.split('?')[0];
+        if (r && (path === r || path.startsWith(r + '/')) && r.length > best.length) best = r;
+      }
+    }
+    return best;
+  });
+  isActive(route: string | null) { return !!route && route.split('?')[0] === this.activeRoute(); }
 
   readonly subtitle = computed(() => {
     if (this.page.subtitle()) return this.page.subtitle()!;
+    if (this.routeHeading().dynamic && !this.page.title()) return '';
     if (this.routeHeading().subtitle) return this.routeHeading().subtitle;
     const s = this.session.scope();
     if (!s?.label) return 'Monitor your platform, users, and live business metrics.';
