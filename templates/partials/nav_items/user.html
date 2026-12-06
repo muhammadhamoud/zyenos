@@ -62,22 +62,22 @@
         </div>
     </a>
 
-        <div class="mt-2 space-y-1">
+        <div class="app-bar-menu-list mt-2">
             
             <a
                 href="{% url 'profiles:detail' %}"
-                class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
             >
-                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400">
+                <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400">
                     <i class="fas fa-user-cog"></i>
                 </span>
                 <span>My Profile</span>
             </a>
             <a
                 href="{% url 'profiles:detail' %}#preferences"
-                class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
             >
-                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400">
+                <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400">
                     <i class="fas fa-sliders-h"></i>
                 </span>
                 <span>Preferences</span>
@@ -86,18 +86,18 @@
 
             <a
                 href="{% url 'properties:profile-list' %}"
-                class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
             >
-                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
+                <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
                     <i class="fas fa-id-card"></i>
                 </span>
                 <span>Property profiles</span>
             </a>
             <a
                 href="{% url 'properties:portfolio-list' %}"
-                class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
             >
-                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400">
+                <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400">
                     <i class="fas fa-layer-group"></i>
                 </span>
                 <span>Portfolios</span>
@@ -106,9 +106,9 @@
             {% if can_create_properties %}
                 <a
                     href="{% url 'properties:property-create' %}"
-                    class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                    class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
                 >
-                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400">
+                    <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400">
                         <i class="fas fa-building"></i>
                     </span>
                     <span>Create Property</span>
@@ -118,9 +118,9 @@
             {% if can_manage_users %}
                 <a
                     href="{% url 'users:list' %}"
-                    class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                    class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
                 >
-                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400">
+                    <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400">
                         <i class="fas fa-users-cog"></i>
                     </span>
                     <span>User Management</span>
@@ -130,9 +130,9 @@
             {% if can_view_users %}
                 <a
                     href="{% url 'profiles:detail' %}"
-                    class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                    class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
                 >
-                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400">
+                    <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400">
                         <i class="fas fa-users"></i>
                     </span>
                     <span>Manage Users</span>
@@ -141,9 +141,9 @@
 
             <a
                 href="{% url 'help:home' %}"
-                class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                class="app-bar-menu-link flex items-center rounded-xl text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
             >
-                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400">
+                <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400">
                     <i class="fas fa-life-ring"></i>
                 </span>
                 <span>Help and support</span>
@@ -155,9 +155,9 @@
                 {% csrf_token %}
                 <button
                     type="submit"
-                    class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                    class="app-bar-menu-link flex w-full items-center rounded-xl text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
                 >
-                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
+                    <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
                         <i class="fas fa-sign-out-alt"></i>
                     </span>
                     <span>Logout</span>
