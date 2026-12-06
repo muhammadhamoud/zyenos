@@ -89,23 +89,14 @@ class HomeView(ExchangeAccessMixin, TemplateView):
 
     def post(self, request, *args, **kwargs):
         """Create a table."""
-        user = request.user
-        name = request.POST.get('name', '').strip()[:120]
-        target = Currency.objects.filter(code=request.POST.get('target', '').upper(), is_active=True).first()
-        kind = request.POST.get('kind') if request.POST.get('kind') in RateTable.Kind.values else RateTable.Kind.MONTHLY
+        p = request.POST
         try:
-            if not name or target is None:
-                raise svc.RateError('Give the table a name and a target currency.')
-            org_id, portfolio = svc.resolve_owner(user, request.POST.get('owner', ''))
+            table = svc.create_table(request.user, get_scope(request), name=p.get('name', ''), target_code=p.get('target', ''),
+                                     kind=p.get('kind'), owner=p.get('owner', ''), basis=p.get('basis', ''),
+                                     as_of=_parse_date(p.get('as_of'), dt.date.today()))
         except svc.RateError as exc:
             messages.error(request, str(exc))
             return redirect('exchange:home')
-        scope = get_scope(request)
-        table = RateTable(organization_id=org_id, portfolio=portfolio, name=name, target=target, kind=kind,
-                          basis=request.POST.get('basis', '').strip()[:160],
-                          as_of=_parse_date(request.POST.get('as_of'), dt.date.today()), created_by=user, updated_by=user)
-        table.set_sources(svc.currency_usage(scope.properties if scope else []).keys())
-        table.save()
         messages.success(request, f'Table "{table.name}" created. Enter the rates or download the Excel template.')
         return redirect('exchange:table', pk=table.pk)
 
@@ -148,41 +139,23 @@ class TableView(TableMixin, TemplateView):
             return self.refuse(table)
         year = planning_year(request.POST.get('year'))
         months = svc.months_of(table)
-        cells, problems = {}, []
-        for code in request.POST.getlist('codes'):
-            code = code.strip().upper()
-            if not svc.CODE.match(code):
-                continue
-            for m in months:
-                key = f'r-{code}-{m}'
-                if key not in request.POST:
-                    continue
-                try:
-                    cells[(code, year, m)] = svc.parse_rate(request.POST.get(key))
-                except svc.RateError as exc:
-                    problems.append(f'{code} {"" if table.is_constant else svc.MONTHS[m - 1]}: {exc}')
-        add = request.POST.get('add', '').strip().upper()
-        if problems:
-            messages.error(request, 'Nothing saved. ' + ' '.join(problems[:6]) + (' …' if len(problems) > 6 else ''))
-            return redirect(f"{reverse('exchange:table', kwargs={'pk': table.pk})}?year={year}")
-        # Drop cells that did not change, so an untouched empty cell never deletes anything it should not.
-        current = svc.grid(table, year)
-        cells = {k: v for k, v in cells.items() if current.get(k[0], {}).get(0 if table.is_constant else k[2]) != v}
+        values = {code.strip().upper(): {m: request.POST[f'r-{code.strip().upper()}-{m}'] for m in months
+                                         if f'r-{code.strip().upper()}-{m}' in request.POST}
+                  for code in request.POST.getlist('codes')}
+        back = f"{reverse('exchange:table', kwargs={'pk': table.pk})}?year={year}"
         try:
-            result = svc.save_cells(table, request.user, cells)
-            if add and Currency.objects.filter(code=add, is_active=True).exists() and add not in table.source_codes:
-                table.set_sources([*table.source_codes, add])
-                table.save(update_fields=['sources', 'updated_at'])
-                messages.success(request, f'{add} added to the table.')
+            result = svc.save_grid(table, request.user, year, values, request.POST.get('add', ''))
         except svc.RateError as exc:
             messages.error(request, str(exc))
-            return redirect(f"{reverse('exchange:table', kwargs={'pk': table.pk})}?year={year}")
+            return redirect(back)
+        if result['currency_added']:
+            messages.success(request, f"{result['currency_added']} added to the table.")
         n = result['added'] + result['changed'] + result['removed']
         if n:
             messages.success(request, f'Saved {n} rate{"s" if n != 1 else ""} ({result["added"]} new, {result["changed"]} changed, {result["removed"]} removed).')
-        elif not add:
+        elif not result['currency_added']:
             messages.info(request, 'No change to save.')
-        return redirect(f"{reverse('exchange:table', kwargs={'pk': table.pk})}?year={year}")
+        return redirect(back)
 
 
 class TableSettingsView(TableMixin, View):
@@ -200,20 +173,14 @@ class TableSettingsView(TableMixin, View):
             return redirect('exchange:home')
         if action == 'remove':
             code = request.POST.get('code', '').upper()
-            table.rates.filter(source__code=code).delete()
-            table.set_sources([c for c in table.source_codes if c != code])
-            table.save(update_fields=['sources', 'updated_at'])
+            svc.remove_currency(table, code)
             messages.success(request, f'{code} and its rates removed from the table.')
             return redirect('exchange:table', pk=table.pk)
-        table.name = request.POST.get('name', table.name).strip()[:120] or table.name
-        table.basis = request.POST.get('basis', table.basis).strip()[:160]
-        table.as_of = _parse_date(request.POST.get('as_of'), table.as_of)
-        target = Currency.objects.filter(code=request.POST.get('target', '').upper(), is_active=True).first()
-        if target and target != table.target:
-            table.target = target
-            messages.warning(request, f'Target changed to {target.code}: check that every rate is now in {target.code}.')
-        table.updated_by = request.user
-        table.save()
+        warning = svc.update_details(table, request.user, name=request.POST.get('name', table.name),
+                                     basis=request.POST.get('basis', table.basis),
+                                     as_of=_parse_date(request.POST.get('as_of'), table.as_of), target_code=request.POST.get('target', ''))
+        if warning:
+            messages.warning(request, warning)
         messages.success(request, 'Table details saved.')
         return redirect('exchange:table', pk=table.pk)
 
@@ -277,14 +244,8 @@ class ImportView(TableMixin, View):
         if not upload:
             messages.error(request, 'Choose the Excel file to import.')
             return redirect('exchange:table', pk=table.pk)
-        if upload.size > 10 * 1024 * 1024:
-            messages.error(request, 'The file is larger than 10 MB: use the template from this page.')
-            return redirect('exchange:table', pk=table.pk)
         try:
-            cells, problems = svc.read_workbook(table, upload)
-            if problems:
-                raise svc.RateError('Nothing imported. ' + ' '.join(problems[:8]) + (f' … and {len(problems) - 8} more.' if len(problems) > 8 else ''))
-            result = svc.save_cells(table, request.user, cells)
+            result = svc.import_workbook(table, request.user, upload)
         except svc.RateError as exc:
             messages.error(request, str(exc))
             return redirect('exchange:table', pk=table.pk)

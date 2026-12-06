@@ -12,7 +12,7 @@ import { SessionStore } from '../../core/session.store';
         @if (attention()) { <b class="dm-count dm-count-bad" [title]="attention() + ' properties with file problems'"><i class="fas fa-exclamation-triangle"></i> {{ attention() }}</b> }</a>
       <a routerLink="/dataops/requests" [class.is-on]="tab() === 'requests'"><i class="fas fa-sync-alt text-xs"></i> Reload requests
         @if (session.data()?.counts?.dataops_open) { <b class="dm-count">{{ session.data()!.counts.dataops_open }}</b> }</a>
-      <a [href]="session.links()['exchange'] ?? '/planning/exchange-rates/'" [class.is-on]="tab() === 'exchange'"><i class="fas fa-coins text-xs"></i> Exchange rates</a>
+      <a routerLink="/exchange" [class.is-on]="tab() === 'exchange'"><i class="fas fa-coins text-xs"></i> Exchange rates</a>
     </nav>`,
 })
 export class DataOpsTabs {

@@ -1,0 +1,143 @@
+<app-dataops-tabs tab="exchange" />
+@if (missing()) { <div class="dm-note mt-4"><i class="fas fa-info-circle"></i> This table doesn't exist or isn't in your scope.</div> }
+@if (notice()) { <div class="dm-note mt-4"><i class="fas fa-check-circle text-emerald-500"></i> {{ notice() }}</div> }
+@if (error()) { <div class="dm-note mt-4"><i class="fas fa-exclamation-triangle text-amber-500"></i> {{ error() }}</div> }
+@if (data(); as d) {
+  @let t = d.table;
+  <div class="fx-intro card mt-4 p-4">
+    <div class="min-w-0">
+      <p class="fx-eyebrow"><i class="fas" [class]="t.owner.kind === 'portfolio' ? 'fa-layer-group' : 'fa-building'"></i> {{ t.owner.name }}@if (t.owner.kind !== 'portfolio') {, all properties}</p>
+      <h2 class="fx-title">{{ t.name }}
+        @if (t.is_sample) { <span class="badge badge-warning align-middle">Sample</span> }
+        @if (!d.editable) { <span class="badge align-middle"><i class="fas fa-lock"></i> View only</span> }
+      </h2>
+      <p class="fx-sub">Into <b>{{ t.target.code }}</b> ({{ t.target.name }}) · {{ t.kind_label }} · as of <b>{{ t.as_of | date: 'dd MMM y' }}</b>@if (t.basis) { · {{ t.basis }}}</p>
+      <p class="fx-sub">Each value is how many {{ t.target.code }} one unit of the row's currency is worth, e.g. EUR 1.0850 = 1 EUR is 1.0850 {{ t.target.code }}.@if (t.is_constant) { A constant table has one rate per currency, used for every month and year.}</p>
+    </div>
+    <div class="fx-intro-actions" (clickOutside)="closePanel()" (escape)="closePanel()">
+      <button type="button" class="btn btn-secondary btn-sm" [class.is-active]="panel() === 'excel'" (click)="togglePanel('excel')"><i class="fas fa-file-excel"></i> Import/Export</button>
+      <button type="button" class="btn btn-secondary btn-sm" [class.is-active]="panel() === 'copy'" (click)="togglePanel('copy')"><i class="fas fa-clone"></i> New version / constant</button>
+      @if (d.editable) { <button type="button" class="btn btn-ghost btn-sm" [class.is-active]="panel() === 'settings'" (click)="togglePanel('settings')"><i class="fas fa-cog"></i> Details</button> }
+
+      @if (panel() === 'excel') {
+        <div class="fx-panel">
+          <form #tpl class="fx-panel-block" (submit)="$event.preventDefault()">
+            <p class="fx-h4">Download the template</p>
+            @if (t.is_constant) { <p class="fx-sub">One "Rate" column per currency, filled with the current rates.</p> }
+            @else {
+              <p class="fx-sub">One column per month of the years you tick, filled with the current rates.</p>
+              <div class="fx-years">@for (y of d.years; track y) { <label class="choice-chip"><input type="checkbox" name="years" [value]="y" [checked]="y >= d.year - 1 && y <= d.year + 1"><span>{{ y }}</span></label> }</div>
+            }
+            <a class="btn btn-secondary btn-sm mt-2" [href]="templateUrl(tpl)" (mousedown)="$any($event.target).href = templateUrl(tpl)"><i class="fas fa-download"></i> Download .xlsx</a>
+          </form>
+          @if (d.editable) {
+            <form #imp class="fx-panel-block" (submit)="importFile(imp, $event)">
+              <p class="fx-h4">Import</p>
+              <p class="fx-sub">Empty cells keep the current rate; 0 removes it. Nothing is saved if any row has a problem.</p>
+              <input type="file" name="file" accept=".xlsx" required class="fx-file">
+              <button class="btn btn-primary btn-sm mt-2" type="submit" [disabled]="busy()"><i class="fas fa-upload"></i> Import</button>
+            </form>
+          }
+        </div>
+      }
+      @if (panel() === 'copy') {
+        <form #cp class="fx-panel" (submit)="copy(cp, $event)">
+          <div class="fx-panel-block">
+            <div class="db-seg db-seg-sm">
+              <button type="button" [class.is-active]="copyMode() === 'version'" (click)="copyMode.set('version')">New version</button>
+              @if (!t.is_constant) { <button type="button" [class.is-active]="copyMode() === 'freeze'" (click)="copyMode.set('freeze')">Constant from a month</button> }
+            </div>
+            @if (copyMode() === 'version') { <p class="fx-sub mt-2">A copy of every rate with a new as-of date; this table stays as it is.</p> }
+            @else { <p class="fx-sub mt-2">A constant table keeping the rates of one month for every period, e.g. "Constant USD" at last December's rates, so results compare without the currency effect.</p> }
+            <label class="fx-label">Name<input class="field mt-1 w-full" name="name" maxlength="120" [value]="t.name + ' (' + monthLabel(d.today) + ')'"></label>
+            @if (copyMode() === 'freeze') { <label class="fx-label">Month to keep<input class="field mt-1 w-full" type="month" name="period" [value]="(d.year - 1) + '-12'"></label> }
+            <label class="fx-label">As of<input class="field mt-1 w-full" type="date" name="as_of" [value]="d.today"></label>
+            @if (d.owners.length) {
+              <label class="fx-label">For
+                <select class="field mt-1 w-full" name="owner">
+                  @if (d.editable) { <option value="">Same as this table</option> }
+                  @for (o of d.owners; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+                </select>
+              </label>
+            }
+            <button class="btn btn-primary btn-sm mt-3" type="submit" [disabled]="busy()"><i class="fas fa-clone"></i> Create</button>
+          </div>
+        </form>
+      }
+      @if (panel() === 'settings' && d.editable) {
+        <form #st class="fx-panel" (submit)="saveDetails(st, $event)">
+          <div class="fx-panel-block">
+            <label class="fx-label">Name<input class="field mt-1 w-full" name="name" maxlength="120" [value]="t.name"></label>
+            <label class="fx-label">Into
+              <select class="field mt-1 w-full" name="target">@for (c of d.currencies; track c.code) { <option [value]="c.code" [selected]="c.code === t.target.code">{{ c.name }} {{ c.symbol }}</option> }</select>
+            </label>
+            <label class="fx-label">As of<input class="field mt-1 w-full" type="date" name="as_of" [value]="t.as_of"></label>
+            <label class="fx-label">Source of the rates<input class="field mt-1 w-full" name="basis" maxlength="160" [value]="t.basis"></label>
+            <div class="mt-3 flex items-center justify-between gap-2">
+              <button class="btn btn-ghost btn-sm fx-danger" type="button" (click)="deleteTable()"><i class="fas fa-trash"></i> Delete table</button>
+              <button class="btn btn-primary btn-sm" type="submit" [disabled]="busy()"><i class="fas fa-check"></i> Save</button>
+            </div>
+          </div>
+        </form>
+      }
+    </div>
+  </div>
+  @if (d.missing.length && d.editable) {
+    <div class="dm-note mt-4"><i class="fas fa-info-circle"></i> Properties in your working scope use {{ d.missing.join(', ') }}, which {{ d.missing.length === 1 ? 'is' : 'are' }} not in this table yet: add {{ d.missing.length === 1 ? 'it' : 'them' }} with <em>Add a currency</em> below.</div>
+  }
+  <form #grid class="card mt-4" (submit)="saveGrid(grid, $event)">
+    <div class="toolbar fx-toolbar">
+      @if (!t.is_constant) {
+        <div class="db-seg" role="tablist" aria-label="Year">
+          @for (y of d.years; track y) { <a href="" (click)="$event.preventDefault(); setYear(y)" [class.is-active]="y === d.year">{{ y }}</a> }
+        </div>
+      } @else { <span class="fx-sub">One rate per currency, for every period.</span> }
+      @if (d.editable) {
+        <div class="fx-toolbar-right">
+          @if (d.add_choices.length) {
+            <select name="add" class="field fx-add" aria-label="Add a currency">
+              <option value="">Add a currency…</option>
+              @for (c of d.add_choices; track c.code) { <option [value]="c.code">{{ c.name }}</option> }
+            </select>
+          }
+          <button class="btn btn-primary btn-sm" type="submit" [disabled]="busy()"><i class="fas fa-save"></i> Save</button>
+        </div>
+      }
+    </div>
+    <div class="table-wrap">
+      <table class="data-table fx-grid">
+        <thead><tr><th class="fx-sticky">Currency</th>@for (label of d.month_labels; track label) { <th class="text-right">{{ label }}</th> }@if (d.editable) { <th></th> }</tr></thead>
+        <tbody>
+          @for (r of d.rows; track r.code) {
+            <tr>
+              <td class="fx-sticky">
+                <div class="fx-cur"><span class="fx-code">{{ r.code }}</span><span class="fx-dim">{{ r.symbol }}</span></div>
+                <p class="fx-cell-sub">{{ r.name }}@if (r.usage) { · {{ r.usage.count }} propert{{ r.usage.count === 1 ? 'y' : 'ies' }}@if (r.usage.countries.length) { ({{ r.usage.countries.slice(0, 3).join(', ') }}@if (r.usage.countries.length > 3) { +{{ r.usage.countries.length - 3 }}})} }</p>
+              </td>
+              @for (m of d.months; track m; let i = $index) {
+                <td class="fx-cell">
+                  @if (d.editable) {
+                    <input class="fx-input" [name]="'r-' + r.code + '-' + m" [value]="r.values[i] ?? ''" inputmode="decimal" autocomplete="off" placeholder="—" [attr.aria-label]="r.code + ' ' + d.month_labels[i]">
+                  } @else {
+                    <span class="tabular-nums">@if (r.values[i] !== null) { {{ r.values[i] }} } @else { <span class="fx-dim">—</span> }</span>
+                  }
+                </td>
+              }
+              @if (d.editable) {
+                <td class="text-right"><button type="button" class="btn btn-ghost btn-sm btn-icon" [title]="'Remove ' + r.code + ' and its rates (all years)'" (click)="removeCurrency(r.code)"><i class="fas fa-times"></i></button></td>
+              }
+            </tr>
+          } @empty {
+            <tr><td colspan="14" class="py-8 text-center fx-dim">No currency in this table yet.@if (d.editable) { Add one above, or import the Excel template.}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (d.editable && d.rows.length) {
+      <div class="fx-foot">
+        <span class="fx-sub">Tip: paste a value, then Tab to the next month. An emptied cell removes that rate.</span>
+        <button class="btn btn-primary btn-sm" type="submit" [disabled]="busy()"><i class="fas fa-save"></i> Save @if (!t.is_constant) { {{ d.year }} }</button>
+      </div>
+    }
+  </form>
+}

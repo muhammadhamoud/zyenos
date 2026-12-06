@@ -313,3 +313,70 @@ class AppDataOpsApiTests(TestCase):
         bad = owner.post(url, {'file': SimpleUploadedFile('notes.txt', b'hello')})  # not the property's ROI file
         self.assertEqual(bad.status_code, 400)
         self.assertTrue(bad.json()['detail'])
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppExchangeApiTests(TestCase):
+    """Exchange rates: create a table, save the grid (bad values refused, nothing saved), details, copy, view-only
+    tables for users who don't manage them; and the Django page's grid save, which now uses the same service."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property
+        from apps.usermanagement.users.models import User, UserPropertyAccess
+        cls.org = Organization.objects.create(name='FX API Org', slug='fx-api-org', code='FXAPI')
+        prop = Property.objects.create(organization=cls.org, code='FX1', name='FX Hotel', resort='FXH1')
+        cls.site = User.objects.create_superuser(email='fxsite@example.com', username='fxsite', password='x')
+        cls.viewer = User.objects.create_user(email='fxviewer@example.com', username='fxviewer', password='x')
+        cls.viewer.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        UserPropertyAccess.objects.create(user=cls.viewer, property=prop)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def make_table(self, c):
+        r = c.post('/api/app/exchange/', {'name': 'Budget → USD', 'target': 'USD', 'kind': 'monthly',
+                                          'owner': f'org:{self.org.pk}', 'as_of': '2026-12-01'}, content_type='application/json')
+        self.assertEqual(r.status_code, 201, r.content)
+        return r.json()['id']
+
+    def test_grid_flow(self):
+        c = self.login(self.site)
+        tid = self.make_table(c)
+        bad = c.post(f'/api/app/exchange/{tid}/grid/', {'year': 2026, 'values': {'EUR': {'1': 'abc'}}, 'add': ''}, content_type='application/json')
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn('Nothing saved', bad.json()['detail'])
+        c.post(f'/api/app/exchange/{tid}/grid/', {'year': 2026, 'values': {}, 'add': 'EUR'}, content_type='application/json')
+        ok = c.post(f'/api/app/exchange/{tid}/grid/', {'year': 2026, 'values': {'EUR': {'1': '1.0850', '2': '1.09'}}}, content_type='application/json').json()
+        self.assertEqual((ok['added'], ok['changed'], ok['removed']), (2, 0, 0))
+        table = c.get(f'/api/app/exchange/{tid}/', {'year': 2026}).json()
+        eur = [r for r in table['rows'] if r['code'] == 'EUR'][0]
+        self.assertEqual(eur['values'][:3], ['1.085', '1.09', None])
+        again = c.post(f'/api/app/exchange/{tid}/grid/', {'year': 2026, 'values': {'EUR': {'1': '1.085', '2': '1.09', '3': ''}}}, content_type='application/json').json()
+        self.assertEqual((again['added'], again['changed'], again['removed']), (0, 0, 0))   # nothing changed
+        self.assertEqual(c.post(f'/api/app/exchange/{tid}/details/', {'name': 'Renamed'}, content_type='application/json').status_code, 200)
+        copy = c.post(f'/api/app/exchange/{tid}/copy/', {'name': 'Constant USD', 'mode': 'freeze', 'period': '2026-02'}, content_type='application/json')
+        self.assertEqual(copy.status_code, 201)
+        frozen = c.get(f"/api/app/exchange/{copy.json()['id']}/").json()
+        self.assertTrue(frozen['table']['is_constant'])
+        self.assertEqual([r['values'] for r in frozen['rows'] if r['code'] == 'EUR'], [['1.09']])
+
+    def test_viewer_cannot_change(self):
+        tid = self.make_table(self.login(self.site))
+        v = self.login(self.viewer)
+        self.assertFalse(v.get(f'/api/app/exchange/{tid}/').json()['editable'])
+        self.assertEqual(v.post(f'/api/app/exchange/{tid}/grid/', {'year': 2026, 'values': {}}, content_type='application/json').status_code, 403)
+        self.assertEqual(v.post(f'/api/app/exchange/{tid}/delete/', {}, content_type='application/json').status_code, 403)
+        self.assertEqual(v.post('/api/app/exchange/currencies/', {'code': 'ZZZ', 'name': 'Test'}, content_type='application/json').status_code, 403)
+
+    def test_django_page_still_saves(self):
+        c = self.login(self.site)
+        tid = self.make_table(c)
+        c.post(f'/api/app/exchange/{tid}/grid/', {'year': 2026, 'values': {}, 'add': 'GBP'}, content_type='application/json')
+        r = c.post(f'/planning/exchange-rates/{tid}/', {'year': '2026', 'codes': ['GBP'], 'r-GBP-1': '1.27', 'r-GBP-2': ''})
+        self.assertEqual(r.status_code, 302)
+        gbp = [x for x in c.get(f'/api/app/exchange/{tid}/', {'year': 2026}).json()['rows'] if x['code'] == 'GBP'][0]
+        self.assertEqual(gbp['values'][0], '1.27')

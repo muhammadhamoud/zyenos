@@ -1,0 +1,75 @@
+@let d = data();
+<app-dataops-tabs tab="exchange" />
+@if (d?.starter) { <div class="dm-note mt-4"><i class="fas fa-info-circle"></i> A sample table "{{ d!.starter!.name }}" was created for {{ d!.scope_label }}: check the currencies and enter or import your rates.</div> }
+@if (error()) { <div class="dm-note mt-4"><i class="fas fa-exclamation-triangle text-amber-500"></i> {{ error() }}</div> }
+@if (d) {
+  <div class="fx-intro card mt-4 p-4">
+    <div class="min-w-0">
+      <p class="fx-eyebrow">Working on</p>
+      <h2 class="fx-title">{{ d.scope_label || 'No property' }}</h2>
+      <p class="fx-sub">Each table converts the properties' own currencies into one target currency, month by month. Every country that uses the same currency shares one row, so all euro countries convert with the EUR rate.</p>
+    </div>
+    <div class="fx-intro-actions">
+      <a routerLink="/exchange/currencies" class="btn btn-secondary btn-sm"><i class="fas fa-coins"></i> Currencies</a>
+      @if (d.owners.length) { <a href="#new-table" (click)="scrollToForm($event)" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> New table</a> }
+    </div>
+    @if (d.usage.length) {
+      <div class="fx-usage">
+        @for (u of d.usage; track u.code) {
+          <span class="fx-chip" [title]="u.countries.join(', ')"><b>{{ u.code }}</b> {{ u.count }} propert{{ u.count === 1 ? 'y' : 'ies' }}@if (u.countries.length) { · {{ u.countries.slice(0, 4).join(', ') }}@if (u.countries.length > 4) { +{{ u.countries.length - 4 }}} }</span>
+        }
+      </div>
+    }
+  </div>
+  <div class="card mt-4">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Table</th><th>For</th><th>Into</th><th>Type</th><th>As of</th><th class="text-right">Rates</th><th>Updated</th></tr></thead>
+        <tbody>
+          @for (t of d.tables; track t.id) {
+            <tr>
+              <td>
+                <a class="link font-medium" [routerLink]="['/exchange', t.id]">{{ t.name }}</a>
+                @if (t.is_latest) { <span class="badge badge-info ml-1">Latest</span> }
+                @if (t.is_sample) { <span class="badge badge-warning ml-1">Sample</span> }
+                @if (!t.editable) { <span class="fx-lock" title="You can view this table but not change it"><i class="fas fa-lock"></i></span> }
+                @if (t.basis) { <p class="fx-cell-sub">{{ t.basis }}</p> }
+              </td>
+              <td class="text-sm"><i class="fas fx-dim" [class]="t.owner.kind === 'portfolio' ? 'fa-layer-group' : 'fa-building'"></i> {{ t.owner.name }}</td>
+              <td><span class="fx-code">{{ t.target.code }}</span> <span class="fx-dim">{{ t.target.symbol }}</span></td>
+              <td class="text-sm">{{ t.kind_label }}</td>
+              <td class="text-sm whitespace-nowrap">{{ t.as_of | date: 'dd MMM y' }}</td>
+              <td class="text-right tabular-nums">{{ t.rate_count }}</td>
+              <td class="text-xs fx-dim whitespace-nowrap">{{ t.updated_at | date: 'dd MMM y HH:mm' }}@if (t.updated_by) {<br>{{ t.updated_by }}}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="py-8 text-center fx-dim">No exchange rate table for {{ d.scope_label || 'this scope' }} yet.@if (d.owners.length) { Create one below.} @else { Ask an Owner or Admin, or choose one of your portfolios in the navbar.}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+  @if (d.owners.length) {
+    <form #f id="new-table" class="card fx-form mt-4 p-4" (submit)="create(f, $event)">
+      <h3 class="fx-h3"><i class="fas fa-plus-circle"></i> New table</h3>
+      <p class="fx-sub">Lists the working scope's currencies to start with; add more in the table. For a constant table from existing rates, open that table and use <em>New version / constant</em>.</p>
+      <div class="fx-form-grid">
+        <label>Name<input class="field mt-1 w-full" name="name" required maxlength="120" placeholder="e.g. Europe → USD, budget rates 2027"></label>
+        <label>Into (target currency)
+          <select class="field mt-1 w-full" name="target" required>
+            @for (c of d.currencies; track c.code) { <option [value]="c.code" [selected]="c.code === 'USD'">{{ c.name }} {{ c.symbol }}</option> }
+          </select>
+        </label>
+        <label>Type<select class="field mt-1 w-full" name="kind">@for (k of d.kinds; track k.value) { <option [value]="k.value">{{ k.label }}</option> }</select></label>
+        <label>For
+          <select class="field mt-1 w-full" name="owner" required>
+            @for (o of d.owners; track o.value) { <option [value]="o.value" [selected]="o.value === d.default_owner">{{ o.label }}</option> }
+          </select>
+        </label>
+        <label>As of<input class="field mt-1 w-full" type="date" name="as_of" [value]="d.today"></label>
+        <label>Source of the rates (optional)<input class="field mt-1 w-full" name="basis" maxlength="160" placeholder="e.g. Month-end rates, central bank"></label>
+      </div>
+      <div class="mt-4 flex justify-end"><button class="btn btn-primary" type="submit" [disabled]="busy()"><i class="fas fa-check"></i> Create table</button></div>
+    </form>
+  }
+}

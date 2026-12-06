@@ -383,3 +383,89 @@ def read_workbook(table: RateTable, upload) -> tuple[dict, list[str]]:
             except RateError as exc:
                 problems.append(f'Row {n} ({code}), {header[i]}: {exc}')
     return cells, problems
+
+
+# ---------------------------------------------------------------------------------------------- page actions
+# The actions of the exchange rate pages, shared by the Django views and the Angular app's API (apps/api/app).
+
+def create_table(user, scope, *, name: str, target_code: str, kind: str, owner: str, basis: str = '', as_of=None) -> RateTable:
+    """A new table for one of the user's portfolios or organizations, listing the scope's currencies."""
+    import datetime as dt
+    name = (name or '').strip()[:120]
+    target = Currency.objects.filter(code=(target_code or '').upper(), is_active=True).first()
+    if not name or target is None:
+        raise RateError('Give the table a name and a target currency.')
+    org_id, portfolio = resolve_owner(user, owner or '')
+    table = RateTable(organization_id=org_id, portfolio=portfolio, name=name, target=target,
+                      kind=kind if kind in RateTable.Kind.values else RateTable.Kind.MONTHLY,
+                      basis=(basis or '').strip()[:160], as_of=as_of or dt.date.today(), created_by=user, updated_by=user)
+    table.set_sources(currency_usage(scope.properties if scope else []).keys())
+    table.save()
+    return table
+
+
+def save_grid(table: RateTable, user, year: int, values: dict[str, dict[int, str]], add: str = '') -> dict:
+    """Save the grid of one year: values[CODE][month] = the text typed (empty = remove that rate). Only cells that
+    changed are written, so an untouched empty cell never deletes anything. `add`: a currency to add to the table.
+    Returns {'added', 'changed', 'removed', 'currency_added'}; raises RateError (nothing saved) on a bad value."""
+    months = months_of(table)
+    cells, problems = {}, []
+    for code, row in values.items():
+        code = (code or '').strip().upper()
+        if not CODE.match(code):
+            continue
+        for m in months:
+            if m not in row:
+                continue
+            try:
+                cells[(code, year, m)] = parse_rate(row[m])
+            except RateError as exc:
+                problems.append(f'{code} {"" if table.is_constant else MONTHS[m - 1]}: {exc}')
+    if problems:
+        raise RateError('Nothing saved. ' + ' '.join(problems[:6]) + (' …' if len(problems) > 6 else ''))
+    current = grid(table, year)
+    cells = {k: v for k, v in cells.items() if current.get(k[0], {}).get(0 if table.is_constant else k[2]) != v}
+    result = save_cells(table, user, cells)
+    add = (add or '').strip().upper()
+    result['currency_added'] = ''
+    if add and Currency.objects.filter(code=add, is_active=True).exists() and add not in table.source_codes:
+        table.set_sources([*table.source_codes, add])
+        table.save(update_fields=['sources', 'updated_at'])
+        result['currency_added'] = add
+    return result
+
+
+def update_details(table: RateTable, user, *, name=None, basis=None, as_of=None, target_code: str = '') -> str:
+    """Rename, change the source text, as-of date or target. Returns a warning when the target changed."""
+    if name is not None:
+        table.name = name.strip()[:120] or table.name
+    if basis is not None:
+        table.basis = basis.strip()[:160]
+    if as_of:
+        table.as_of = as_of
+    warning = ''
+    target = Currency.objects.filter(code=(target_code or '').upper(), is_active=True).first()
+    if target and target != table.target:
+        table.target = target
+        warning = f'Target changed to {target.code}: check that every rate is now in {target.code}.'
+    table.updated_by = user
+    table.save()
+    return warning
+
+
+def remove_currency(table: RateTable, code: str) -> None:
+    """Take a source currency and all its rates (every year) out of the table."""
+    code = (code or '').upper()
+    table.rates.filter(source__code=code).delete()
+    table.set_sources([c for c in table.source_codes if c != code])
+    table.save(update_fields=['sources', 'updated_at'])
+
+
+def import_workbook(table: RateTable, user, upload) -> dict:
+    """An Excel template back, all or nothing. Raises RateError with the problems (nothing saved)."""
+    if upload.size > 10 * 1024 * 1024:
+        raise RateError('The file is larger than 10 MB: use the template from this page.')
+    cells, problems = read_workbook(table, upload)
+    if problems:
+        raise RateError('Nothing imported. ' + ' '.join(problems[:8]) + (f' … and {len(problems) - 8} more.' if len(problems) > 8 else ''))
+    return save_cells(table, user, cells)

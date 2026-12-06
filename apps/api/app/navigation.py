@@ -26,6 +26,9 @@ ANGULAR_ROUTES = {
     'dataops:dashboard': '/dataops',
     'dataops:day': '/dataops/days/{pk}/{date}',
     'dataops:requests': '/dataops/requests',
+    'exchange:home': '/exchange',
+    'exchange:table': '/exchange/{pk}',
+    'exchange:currencies': '/exchange/currencies',
 }
 
 

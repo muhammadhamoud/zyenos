@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import dataops, help as help_api, inbox, views
+from apps.api.app import dataops, exchange, help as help_api, inbox, views
 
 app_name = 'api-app'
 
@@ -34,4 +34,13 @@ urlpatterns = [
     path('dataops/day/<int:pk>/<str:date>/upload/', dataops.DataOpsUploadView.as_view(), name='dataops-upload'),
     path('dataops/day/<int:pk>/<str:date>/request/', dataops.DataOpsRequestView.as_view(), name='dataops-request'),
     path('dataops/day/<int:pk>/<str:date>/resolve/', dataops.DataOpsResolveView.as_view(), name='dataops-resolve'),
+    path('exchange/', exchange.ExchangeHomeView.as_view(), name='exchange'),
+    path('exchange/currencies/', exchange.ExchangeCurrenciesView.as_view(), name='exchange-currencies'),
+    path('exchange/<int:pk>/', exchange.ExchangeTableView.as_view(), name='exchange-table'),
+    path('exchange/<int:pk>/grid/', exchange.ExchangeGridView.as_view(), name='exchange-grid'),
+    path('exchange/<int:pk>/details/', exchange.ExchangeDetailsView.as_view(), name='exchange-details'),
+    path('exchange/<int:pk>/remove/', exchange.ExchangeRemoveView.as_view(), name='exchange-remove'),
+    path('exchange/<int:pk>/delete/', exchange.ExchangeDeleteView.as_view(), name='exchange-delete'),
+    path('exchange/<int:pk>/copy/', exchange.ExchangeCopyView.as_view(), name='exchange-copy'),
+    path('exchange/<int:pk>/import/', exchange.ExchangeImportView.as_view(), name='exchange-import'),
 ]
