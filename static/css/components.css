@@ -1272,6 +1272,13 @@ ul.xl-result-list { list-style: disc; }
    on the coloured bar. */
 .souq-logo { --souq-logo-color: var(--theme-primary); }
 .dark .souq-logo, .app-bar .souq-logo { --souq-logo-color: #ffffff; }
+/* The brand tile: the logo as the app icon shows it (frontend/public/icons: white mark on the navbar gradient, rounded
+   square), used next to the site name on the sign-in pages. Only for the built-in mark: an uploaded logo keeps a plain tile. */
+.brand-tile { display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; color: #ffffff;
+  border-radius: 22%; background: linear-gradient(135deg, var(--navbar-from), var(--navbar-to));
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--navbar-from) 65%, transparent); }
+.dark .brand-tile { background: linear-gradient(135deg, var(--navbar-from-dark), var(--navbar-to-dark)); }
+.brand-tile .souq-logo { --souq-logo-color: #ffffff; }
 /* The selected sidebar item (partials/sidebar_menu.html): the theme colour into a lighter step of it. */
 .sidebar-link-active { background: linear-gradient(90deg, var(--theme-primary) 0%, var(--theme-primary) 35%, var(--theme-primary-light) 100%);
     color: #fff; box-shadow: 0 8px 20px -10px var(--theme-primary); }

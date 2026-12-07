@@ -7,9 +7,13 @@ the middle, the notices and copyright in the footer. All of it from Django admin
 <div class="flex min-h-screen flex-col bg-gradient-to-br from-slate-100 via-white to-blue-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
   <header class="px-4 pt-6 sm:px-6"><div class="mx-auto flex max-w-6xl items-center justify-between gap-4">
     <a href="{% url 'login' %}" class="flex min-w-0 items-center gap-3" aria-label="{{ APP_NAME }}">
+      {% if SITE.logo_url %}
       <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[1.1rem] border border-slate-200/80 bg-white text-slate-900 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.35)] dark:border-slate-700/80 dark:bg-slate-900 dark:text-white">
-        {% if SITE.logo_url %}{% include 'partials/site_logo.html' with img_class='h-10 w-10 rounded-lg' %}{% else %}{% include 'partials/site_logo.html' with img_class='h-12 w-12' %}{% endif %}
+        {% include 'partials/site_logo.html' with img_class='h-10 w-10 rounded-lg' %}
       </span>
+      {% else %}{# the built-in mark as the app icon shows it (white on the theme's navbar gradient) #}
+      <span class="brand-tile h-12 w-12">{% include 'partials/site_logo.html' with img_class='h-8 w-8' %}</span>
+      {% endif %}
       <span class="min-w-0">
         <span class="block truncate text-lg font-semibold text-slate-900 dark:text-white">{{ APP_NAME }}</span>
         {% if APP_SLOGAN %}<span class="block truncate text-xs font-medium tracking-[0.08em] text-slate-500 dark:text-slate-400">{{ APP_SLOGAN }}</span>{% endif %}

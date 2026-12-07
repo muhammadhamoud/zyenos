@@ -13,9 +13,14 @@ import { AccountApi } from './account.api';
       @if (api.state(); as st) {
         <header class="px-4 pt-6 sm:px-6"><div class="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <a routerLink="/login" class="flex min-w-0 items-center gap-3" [attr.aria-label]="st.site.name">
-            <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[1.1rem] border border-slate-200/80 bg-white text-slate-900 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.35)] dark:border-slate-700/80 dark:bg-slate-900 dark:text-white">
-              <app-logo [from]="st.site" [size]="st.site.logo_url ? 'h-10 w-10 rounded-lg' : 'h-12 w-12'" />
-            </span>
+            @if (st.site.logo_url) {
+              <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[1.1rem] border border-slate-200/80 bg-white text-slate-900 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.35)] dark:border-slate-700/80 dark:bg-slate-900 dark:text-white">
+                <app-logo [from]="st.site" size="h-10 w-10 rounded-lg" />
+              </span>
+            } @else {
+              <!-- the built-in mark as the app icon shows it (white on the theme's navbar gradient) -->
+              <span class="brand-tile h-12 w-12"><app-logo [from]="st.site" size="h-8 w-8" /></span>
+            }
             <span class="min-w-0">
               <span class="block truncate text-lg font-semibold text-slate-900 dark:text-white">{{ st.site.name }}</span>
               @if (st.site.slogan) { <span class="block truncate text-xs font-medium tracking-[0.08em] text-slate-500 dark:text-slate-400">{{ st.site.slogan }}</span> }
