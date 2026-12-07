@@ -51,6 +51,10 @@
             </div>
           </div>
           <div class="app-bar-gap">
+            <button type="button" class="app-bar-icon" (click)="refresh()" [disabled]="refreshing()" [attr.aria-busy]="refreshing()"
+                    aria-label="Refresh" title="Refresh: load the properties, counts and this page's data again">
+              <i class="fas fa-sync-alt text-base" [class.fa-spin]="refreshing()" aria-hidden="true"></i>
+            </button>
             <app-scope-picker />
             @if (session.can()?.view_reports) { <app-reports-menu /> }
             @if (session.can()?.view_dataops) {
@@ -77,10 +81,6 @@
             @if (session.can()?.view_mappings) {
               <a routerLink="/mappings" class="app-bar-icon app-bar-desktop-only" aria-label="Settings" title="Settings"><i class="fas fa-cog text-base"></i></a>
             }
-            <button type="button" class="app-bar-icon" (click)="refresh()" [disabled]="refreshing()" [attr.aria-busy]="refreshing()"
-                    aria-label="Refresh" title="Refresh: load the properties, counts and this page's data again">
-              <i class="fas fa-sync-alt text-base" [class.fa-spin]="refreshing()" aria-hidden="true"></i>
-            </button>
             <app-user-menu />
           </div>
         </div>
