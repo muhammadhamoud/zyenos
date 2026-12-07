@@ -147,7 +147,7 @@ class PropertyCreateView(AppAPIView):
         from apps.properties.core.forms import can_manage_organization, standard_mapping_label
         form = ctx['form']
         org = form['organization'].value()
-        orgs = form.fields['organization'].queryset.select_related('mapping_template__organization') if 'organization' in form.fields else []
+        orgs = form.fields['organization'].queryset.select_related('mapping_template', 'standard_organization') if 'organization' in form.fields else []
         # per organization: what *Organization standard* copies, and where to change it
         standards = {str(o.pk): {'label': standard_mapping_label(o),
                                  'edit': link('properties:organization-update', pk=o.pk) if can_manage_organization(request.user, o) else None}

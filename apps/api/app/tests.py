@@ -1072,8 +1072,8 @@ class AppPropertyAdminApiTests(TestCase):
         self.assertEqual(detail['links']['edit']['route'], f'/organizations/{self.org.pk}/edit')
 
     def test_organization_standard_mapping(self):
-        """A new organization picks its standard mapping (USALI Standard by default); new properties copy it, also
-        when it is a property of another organization."""
+        """A new organization picks the organization whose mappings its new properties copy (USALI Standard by
+        default, or a sister organization); the property behind it is found per mapping type."""
         from apps.properties.core.models import Organization, Property
         from apps.settings.mappings.services.registry import MAPPING_DOMAIN_REGISTRY
         from apps.settings.mappings.services.standardize import _org_peers, hierarchy_domains
@@ -1083,26 +1083,41 @@ class AppPropertyAdminApiTests(TestCase):
         usali_org.save()
         s = self.login(self.site)
         form = s.get('/api/app/entity/organization/new/').json()['form']
-        field = {f['name']: f for f in form['fields']}['mapping_template']
-        self.assertEqual((field['label'], str(field['value'])), ('Standard mapping', str(usali.pk)))   # the default
-        self.assertIn('(recommended)', str(field))
+        fields = {f['name']: f for f in form['fields']}
+        self.assertNotIn('mapping_template', fields)                       # organizations, not properties
+        field = fields['standard_organization']
+        self.assertEqual((field['label'], str(field['value'])), ('Standard mapping', str(usali_org.pk)))   # the default
+        self.assertIn('USALI Standard (recommended)', str(field))
+        self.assertIn('Far Org', str(field))
+        self.assertNotIn('standard_organization', {f['name'] for f in s.get(f'/api/app/entity/organization/{usali_org.pk}/').json()['form']['fields']})
         r = s.post('/api/app/entity/organization/new/', {'name': 'Std Co', 'business_type': 'hotel_group', 'is_active': True,
-                   'mapping_template': usali.pk}, content_type='application/json')
+                   'standard_organization': usali_org.pk}, content_type='application/json')
         self.assertEqual(r.status_code, 200, r.content)
         org = Organization.objects.get(name='Std Co')
-        self.assertEqual(org.mapping_template, usali)
+        self.assertEqual(org.standard_organization, usali_org)
         new = s.get('/api/app/properties/new/?manual=1').json()
         self.assertEqual([m['key'] for m in new['mapping_sources']], ['peers', 'property', 'none'])
         self.assertEqual(new['org_standards'][str(org.pk)]['label'], 'USALI Standard')
         self.assertIn('not chosen yet', new['org_standards'][str(self.other.pk)]['label'])
-        # the hierarchy comes from the standard although it belongs to another organization
+        # the hierarchy comes from the standard organization's property, although it is another organization's
         c = MAPPING_DOMAIN_REGISTRY['room-types']
-        g = c['group_model'].objects.create(property=usali, code='GR', name='Guest Rooms')
-        cat = c['category_model'].objects.create(property=usali, code='STD', name='Standard', group=g)
-        c['mapping_model'].objects.create(property=usali, code='KING', name='King', category=cat)
+
+        def hierarchy(prop):
+            g = c['group_model'].objects.create(property=prop, code='GR', name='Guest Rooms')
+            cat = c['category_model'].objects.create(property=prop, code='STD', name='Standard', group=g)
+            c['mapping_model'].objects.create(property=prop, code='KING', name='King', category=cat)
+        hierarchy(usali)
         domain = next(d for d in hierarchy_domains() if d.mapping_model is c['mapping_model'])
         first = Property.objects.create(organization=org, code='SC1', name='Std Hotel', resort='SC1')
         self.assertEqual(_org_peers(domain, first), [usali])
+        # a sister organization: its mapped property supplies the hierarchy, before the organization's own properties
+        sister = Property.objects.create(organization=self.other, code='FR1', name='Far Hotel', resort='FR1')
+        hierarchy(sister)
+        hierarchy(first)
+        org.standard_organization = self.other
+        org.save()
+        second = Property.objects.create(organization=org, code='SC2', name='Std Hotel Two', resort='SC2')
+        self.assertEqual(_org_peers(domain, Property.objects.get(pk=second.pk)), [sister, first])
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])

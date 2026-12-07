@@ -27,11 +27,19 @@ class Organization(NamedSlugModel):
     contact_email = models.EmailField('Contact e-mail', blank=True)
     contact_phone = models.CharField('Contact phone', max_length=40, blank=True)
     address = models.TextField(blank=True)
-    # The organization's standard mapping: the property whose hierarchy (groups, categories, standard codes) its new
-    # properties copy. Usually the USALI Standard master property (another organization), or one of its own properties.
+    # The organization's standard mapping (organization form): the organization whose groups, categories and standard
+    # codes its new properties copy. USALI Standard (its master property) or a sister organization (its standard
+    # mapping property, else its best-mapped property per mapping type). See settings/mappings/services/standardize.py.
+    standard_organization = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='+', verbose_name='Standard mapping',
+        help_text='The organization whose mappings new properties copy: USALI Standard, or a sister organization.',
+    )
+    # Optional: one of its own properties as the standard (Settings > Mappings > Standard mappings, "Make it the
+    # organization's standard"). It comes before standard_organization. The USALI Standard organization keeps its
+    # master property here.
     mapping_template = models.ForeignKey(
-        'Property', on_delete=models.SET_NULL, null=True, blank=True, related_name='+', verbose_name='Standard mapping',
-        help_text='What new properties of this organization copy: groups, categories and standard codes for every mapping type.',
+        'Property', on_delete=models.SET_NULL, null=True, blank=True, related_name='+', verbose_name='Standard mapping property',
+        help_text='One of its own properties whose groups, categories and standard codes new properties copy.',
     )
 
     class Meta:

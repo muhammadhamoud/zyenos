@@ -4,8 +4,9 @@ Give a property the organization's standard mappings, so a new property does not
 For each mapping domain:
 
 1. **Hierarchy.** If the property has no standard codes yet, the groups, categories and standard
-   codes are copied from the template: an explicit one, else the organization's *standard mapping*
-   (`Organization.mapping_template`: USALI Standard or any property, also of another organization),
+   codes are copied from the template: an explicit one, else the organization's own *standard mapping
+   property* (`Organization.mapping_template`), else its *standard organization* (`Organization.standard_organization`:
+   USALI Standard's master property, or a sister organization's standard property, else its best-mapped property),
    else the best-mapped property of the organization
    (most mapped source codes in that domain). When no
    property of the organization has a hierarchy, the *Standard* organization's master property
@@ -110,12 +111,35 @@ def _ranked_peers(domain, target, template=None):
     return ranked
 
 
+def _standard_org_properties(org):
+    """The properties an organization's standard organization offers, its own standard first: USALI Standard gives
+    its master property; a sister organization its standard mapping property, then all its other properties."""
+    from apps.settings.mappings.services.standard_org import standard_codes, standard_property
+
+    std = getattr(org, 'standard_organization', None)
+    if std is None or std.pk == org.pk:
+        return []
+    if std.code == standard_codes()[0]:
+        master = standard_property()
+        return [master] if master else []
+    props = list(std.properties.all())
+    props.sort(key=lambda p: p.pk != std.mapping_template_id)
+    return props
+
+
 def _org_peers(domain, target, template=None):
-    peers = list(_peers(target))
-    for extra in (template, getattr(target.organization, 'mapping_template', None)):
-        # the organization's standard may be a property of another organization (USALI Standard, a sister brand)
-        if extra is not None and extra.pk != target.pk and extra.pk not in {p.pk for p in peers}:
-            peers.append(extra)
+    """Candidates in order: the explicit template, the organization's own standard property, the properties of its
+    standard organization (USALI Standard or a sister organization), then its own properties; within each tier the
+    best-mapped first."""
+    org = target.organization
+    own = list(_peers(target))
+    standard = [p for p in _standard_org_properties(org) if p.pk != target.pk]
+    preferred = [p.pk for p in (template, getattr(org, 'mapping_template', None)) if p is not None]
+    peers, seen = [], set()
+    for p in [x for x in (template, getattr(org, 'mapping_template', None)) if x is not None] + standard + own:
+        if p.pk != target.pk and p.pk not in seen:
+            seen.add(p.pk)
+            peers.append(p)
     if not peers:
         return []
     standard_counts = dict(
@@ -127,10 +151,11 @@ def _org_peers(domain, target, template=None):
             domain.detail_model.objects.filter(property__in=peers, mapping__isnull=False)
             .values_list('property').annotate(n=Count('id'))
         )
-    preferred = [p.pk for p in (template, getattr(target.organization, 'mapping_template', None)) if p is not None]
+    standard_ids = {p.pk for p in standard}
     ranked = [p for p in peers if standard_counts.get(p.pk)]
     ranked.sort(key=lambda p: (
         preferred.index(p.pk) if p.pk in preferred else len(preferred),
+        0 if p.pk in standard_ids else 1,
         -mapped_counts.get(p.pk, 0), -standard_counts.get(p.pk, 0), p.pk,
     ))
     return ranked

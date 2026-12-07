@@ -55,8 +55,8 @@ OPERA_PREFILL = {'name': 'name', 'city': 'city', 'total_rooms': 'total_rooms'}
 # (The service also knows 'standard', USALI Standard whatever the organization uses: an organization now picks
 # USALI Standard as its standard mapping instead, so the pages no longer offer it.)
 MAPPING_SOURCES = [
-    ('peers', 'Organization standard', "What the organization uses as its standard mapping (USALI Standard or one of "
-                                       "the properties, set on the organization). Codes are mapped like its other properties map them."),
+    ('peers', 'Organization standard', "The mappings of the organization chosen as its standard (USALI Standard or a "
+                                       "sister organization, set on the organization). Codes are mapped like its other properties map them."),
     ('property', 'Copy from a property', "One property's groups, categories and standard codes, "
                                           'and its codes mapped the same way.'),
     ('none', 'Start empty', 'Only the codes from the PMS; build the mappings later in Settings > Mappings.'),
@@ -65,13 +65,16 @@ MAPPING_SOURCES = [
 
 def standard_mapping_label(organization) -> str:
     """What an organization's new properties copy, in words (the Mappings section of a new property)."""
+    tmpl, std = getattr(organization, 'mapping_template', None), getattr(organization, 'standard_organization', None)
+    if tmpl is not None:
+        return f'{tmpl.name} ({tmpl.resort or tmpl.code})'
+    if std is not None:
+        return std.name
     from apps.settings.mappings.services.standard_org import standard_property
-    tmpl, usali = getattr(organization, 'mapping_template', None), standard_property()
-    if tmpl is None:
-        return 'not chosen yet: its best-mapped property' + (f', else {usali.name}' if usali else '')
-    if usali is not None and tmpl.pk == usali.pk:
-        return tmpl.name
-    return f'{tmpl.name} ({tmpl.resort or tmpl.code})' + ('' if tmpl.organization_id == organization.pk else f' · {tmpl.organization.name}')
+    usali = standard_property()
+    return 'not chosen yet: its best-mapped property' + (f', else {usali.name}' if usali else '')
+
+
 DETAIL_ROWS = [
     ('organization',), ('cluster',), ('name',), ('code',), ('resort',),
     ('property_type',), ('city',), ('country',), ('currency',), ('timezone',), ('total_rooms',), ('is_active',),
@@ -591,12 +594,12 @@ class PropertyReportsForm(StyledFormMixin, forms.Form):
 
 
 class OrganizationForm(StyledFormMixin, forms.ModelForm):
-    """An organization: its ID (code), names, owner, signatory and contacts, and its standard mapping (what its new
-    properties copy: USALI Standard, the default for a new organization, or one of the properties)."""
+    """An organization: its ID (code), names, owner, signatory and contacts, and its standard mapping (the organization
+    its new properties copy: USALI Standard, the default for a new organization, or a sister organization)."""
 
     class Meta:
         model = Organization
-        fields = ['code', 'name', 'legal_name', 'business_type', 'mapping_template', 'registration_number', 'tax_number',
+        fields = ['code', 'name', 'legal_name', 'business_type', 'standard_organization', 'registration_number', 'tax_number',
                   'owner_name', 'signatory_name', 'signatory_title', 'signatory_email', 'signatory_phone',
                   'contact_email', 'contact_phone', 'headquarters_city', 'headquarters_country', 'address',
                   'description', 'is_active']
@@ -605,28 +608,31 @@ class OrganizationForm(StyledFormMixin, forms.ModelForm):
         widgets = {'address': forms.Textarea(attrs={'rows': 2}), 'description': forms.Textarea(attrs={'rows': 2})}
 
     def __init__(self, *args, user=None, **kwargs):
-        from apps.settings.mappings.services.standard_org import standard_property
+        from apps.settings.mappings.services.standard_org import standard_codes
 
         super().__init__(*args, **kwargs)
         self.fields['code'].required = False
-        # USALI Standard first, then the organization's own properties, then the others the user can see
-        usali = standard_property()
-        org_pk = self.instance.pk or 0
-        wanted = Q(pk=getattr(usali, 'pk', 0)) | Q(organization_id=org_pk) | Q(pk=self.instance.mapping_template_id or 0)
+        # Standard mapping = an organization: USALI Standard first, then the organizations the user manages
+        usali = Organization.objects.filter(code=standard_codes()[0]).first()
+        field = self.fields['standard_organization']
+        if usali is not None and self.instance.pk == usali.pk:
+            del self.fields['standard_organization']   # USALI Standard is the standard itself
+            return
+        wanted = Q(pk=getattr(usali, 'pk', 0)) | Q(pk=self.instance.standard_organization_id or 0)
         if user is not None:
-            wanted |= Q(pk__in=get_accessible_properties(user).values('pk'))
-        props = Property.objects.filter(wanted).select_related('organization')
-        ordered = sorted(props, key=lambda p: (p.pk != getattr(usali, 'pk', None), p.organization_id != org_pk,
-                                               p.organization.name.lower(), p.name.lower()))
-        field = self.fields['mapping_template']
-        field.queryset = props
+            wanted |= Q(pk__in=organizations_for(user).values('pk'))
+        orgs = Organization.objects.filter(wanted).exclude(pk=self.instance.pk or 0)
+        ordered = sorted(orgs, key=lambda o: (o.pk != getattr(usali, 'pk', None), o.name.lower()))
+        field.queryset = orgs
         field.empty_label = 'Automatic: its best-mapped property'
         field.choices = [('', field.empty_label)] + [
-            (p.pk, f'{p.name} (recommended)' if usali and p.pk == usali.pk else
-             f'{p.name} ({p.resort or p.code})' + ('' if p.organization_id == org_pk else f' · {p.organization.name}'))
-            for p in ordered]
+            (o.pk, f'{o.name} (recommended)' if usali and o.pk == usali.pk else o.name) for o in ordered]
+        if self.instance.mapping_template_id:   # an own property set on Settings > Mappings comes first
+            t = self.instance.mapping_template
+            field.help_text = (f'New properties copy {t.name} ({t.resort or t.code}), chosen on Settings > Mappings > '
+                               'Standard mappings; this organization is used where that property has no mappings.')
         if not self.instance.pk and usali is not None:
-            self.initial.setdefault('mapping_template', usali.pk)
+            self.initial.setdefault('standard_organization', usali.pk)
 
     def clean(self):
         cleaned = super().clean()
