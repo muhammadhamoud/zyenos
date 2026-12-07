@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -26,6 +27,8 @@ export class Shell {
   readonly page = inject(PageHeading);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private http = inject(HttpClient);
+  private lastPath = '';
 
   readonly sidebarExpanded = signal(this.savedSidebar());
   readonly mobileOpen = signal(false);
@@ -93,6 +96,13 @@ export class Shell {
     this.router.events.pipe(filter(e => e instanceof NavigationStart)).subscribe(() => { this.navigating.set(true); this.page.clear(); });
     this.router.events.pipe(filter(e => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError))
       .subscribe(() => this.navigating.set(false));
+    // Usage report (apps/usage): each page opened, once per path (a filter or tab in the query string isn't a new page).
+    this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe(e => {
+      const path = e.urlAfterRedirects.split(/[?#]/)[0];
+      if (path === this.lastPath) return;
+      this.lastPath = path;
+      this.http.post('/api/app/usage/view/', { path }).subscribe({ error: () => {} });
+    });
   }
 
   toggleSidebar() {

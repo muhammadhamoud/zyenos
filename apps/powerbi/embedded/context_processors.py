@@ -28,8 +28,22 @@ def report_menu(request):
         request._report_menu = menu
 
     return {
-        "report_menu": menu,
+        "report_menu": [*menu, ai_insights_group()] if menu else [],
         "can_view_reports_menu": bool(menu),
+    }
+
+
+def ai_insights_group():
+    """The AI Insights group, last in the Reports menu of everyone who has reports (an Angular page, apps/insights)."""
+    return {
+        "title": "AI Insights",
+        "slug": "ai-insights",
+        "icon": "fa-magic",
+        "color": "violet",
+        "url": "/app/insights",
+        "items": [
+            {"title": "AI Insights", "slug": "ai-insights-overview", "icon": "fa-lightbulb", "url": "/app/insights"},
+        ],
     }
 
 

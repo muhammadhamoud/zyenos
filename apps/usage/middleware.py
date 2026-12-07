@@ -1,7 +1,8 @@
 """Record the pages signed-in users open (apps.usage.models.PageView).
 
 Only full pages count: GET, status 200, HTML, no file download, not a background (fetch / XHR / frame) request,
-and not static files, media, the API or the admin. USAGE_TRACKING=False switches it off. Never breaks the page.
+and not static files, media, the API, the admin or the Angular app (/app/: its pages are recorded by
+POST /api/app/usage/view/ as the router opens them, apps.usage.services.record_app_view). USAGE_TRACKING=False switches it off. Never breaks the page.
 """
 import logging
 import time
@@ -9,7 +10,7 @@ import time
 from django.conf import settings
 
 log = logging.getLogger(__name__)
-SKIP_PREFIXES = ('/static/', '/media/', '/api/', '/admin/', '/__reload__/', '/favicon')
+SKIP_PREFIXES = ('/static/', '/media/', '/api/', '/admin/', '/app/', '/__reload__/', '/favicon')
 
 
 class PageViewMiddleware:

@@ -115,6 +115,8 @@ def link_for_url(href: str | None) -> dict:
     if not href:
         return {'route': None, 'href': None}
     path, _, query = href.partition('?')
+    if path.startswith('/app/'):   # already a page of the Angular app (e.g. the AI Insights menu group)
+        return {'route': href[4:], 'href': None}
     try:
         match = resolve(path)
     except Resolver404:

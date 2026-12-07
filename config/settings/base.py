@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     'apps.api.apps.ApiConfig',
     'apps.jobs.apps.JobsConfig',            # background jobs (code syncs, standard mappings): apps/jobs/runner.py
     'apps.demos.apps.DemosConfig',          # demo data and load tests (commands refuse unless DEMOS_ALLOWED)
+    'apps.usage.apps.UsageConfig',          # usage report: page views and sign-ins (/app/usage)
 ]
 
 MIDDLEWARE = [
@@ -92,6 +93,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'apps.api.middleware.RequestIDMiddleware',
+    'apps.usage.middleware.PageViewMiddleware',   # records the Django pages signed-in users open (usage report)
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -290,6 +292,9 @@ LOGIN_URL = 'login'
 # The Angular app is the front end (apps/api/app/middleware.py): Django pages it has redirect to /app/...; the Django
 # templates stay as the backup (ANGULAR_FRONTEND=False for everyone, ?classic=1 for one session).
 ANGULAR_FRONTEND = os.getenv('ANGULAR_FRONTEND', 'True').lower() in ('1', 'true', 'yes')
+# Usage report (apps/usage): page views and sign-ins, kept USAGE_RETENTION_DAYS (manage.py prune_usage).
+USAGE_TRACKING = env_bool('USAGE_TRACKING', True)
+USAGE_RETENTION_DAYS = int(os.getenv('USAGE_RETENTION_DAYS', '400'))
 LOGIN_REDIRECT_URL = '/app/' if ANGULAR_FRONTEND else 'analytics:metrics'   # the Dashboard page
 LOGOUT_REDIRECT_URL = 'login'
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')

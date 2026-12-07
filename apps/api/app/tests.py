@@ -136,6 +136,14 @@ class AppReportsApiTests(TestCase):
         menu = self.c.get('/api/app/bootstrap/').json()['report_menu']
         self.assertEqual(menu[0]['route'], '/reports/groups/revenue')
         self.assertEqual(menu[0]['items'][0]['route'], '/reports/reports/daily-revenue')
+        self.assertEqual(menu[-1]['slug'], 'ai-insights')                     # AI Insights: last, for anyone with reports
+        self.assertEqual(menu[-1]['items'][0]['route'], '/insights')
+
+    def test_no_reports_no_ai_insights(self):
+        from apps.usermanagement.users.models import User
+        c = Client()
+        c.force_login(User.objects.create_user(email='none@example.com', username='none', password='x'))
+        self.assertEqual(c.get('/api/app/bootstrap/').json()['report_menu'], [])
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
@@ -1424,3 +1432,56 @@ class InstallableAppTests(TestCase):
             self.assertEqual(r['Cache-Control'], 'no-cache', path)
         for path in ('main-OMHYWGQK.js', 'chunk-BRfHxb-H.js'):
             self.assertIn('immutable', c.get('/app/' + path)['Cache-Control'], path)
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppUsageApiTests(TestCase):
+    """Usage report: Owners / Admins only, limited to the users they manage; the app records the pages it opens."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property
+        from apps.usermanagement.users.models import User, UserPropertyAccess
+        org = Organization.objects.create(name='UG Org', slug='ug-org', code='UGORG')
+        mine = Property.objects.create(organization=org, code='UG1', name='Mine', resort='UGH1')
+        theirs = Property.objects.create(organization=org, code='UG2', name='Theirs', resort='UGH2')
+        cls.site = User.objects.create_superuser(email='site@example.com', username='site', password='x')
+        cls.admin = User.objects.create_user(email='admin@example.com', username='admin', password='x')
+        cls.staff = User.objects.create_user(email='staff@example.com', username='staff', password='x')
+        cls.outside = User.objects.create_user(email='outside@example.com', username='outside', password='x')
+        cls.admin.groups.add(Group.objects.get_or_create(name='Admin')[0])
+        cls.staff.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        cls.outside.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        for u, p in ((cls.admin, mine), (cls.staff, mine), (cls.outside, theirs)):
+            UserPropertyAccess.objects.create(user=u, property=p)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def test_access_and_scope(self):
+        self.assertEqual(self.login(self.staff).get('/api/app/usage/').status_code, 403)
+        self.assertFalse(self.login(self.staff).get('/api/app/bootstrap/').json()['can']['view_usage'])
+        c = self.login(self.admin)
+        self.assertTrue(c.get('/api/app/bootstrap/').json()['can']['view_usage'])
+        d = c.get('/api/app/usage/').json()
+        self.assertEqual(sorted(p['email'] for p in d['people']), ['admin@example.com', 'staff@example.com'])
+        self.assertEqual(c.get(f'/api/app/usage/?user={self.outside.pk}').status_code, 403)
+        site = self.login(self.site).get('/api/app/usage/?days=7').json()
+        self.assertEqual(len(site['people']), 4)
+        self.assertEqual(len(site['series']), 7)
+
+    def test_app_page_views_and_sign_ins(self):
+        from apps.usage.models import PageView, SignIn
+        c = self.login(self.staff)
+        self.assertEqual(c.post('/api/app/usage/view/', {'path': '/reports/groups/x?tab=1'}, content_type='application/json').status_code, 204)
+        pv = PageView.objects.get(user=self.staff)
+        self.assertEqual((pv.path, pv.view_name), ('/app/reports/groups/x', 'app:reports'))
+        Client().post('/api/app/auth/login/', {'username': 'staff', 'password': 'wrong'}, content_type='application/json')
+        self.assertTrue(SignIn.objects.filter(user=self.staff, success=False).exists())
+        d = self.login(self.admin).get(f'/api/app/usage/?user={self.staff.pk}').json()
+        self.assertEqual(d['totals']['views'], 1)
+        self.assertEqual(d['areas'][0]['area'], 'Reports')
+        self.assertEqual(d['totals']['failed'], 1)

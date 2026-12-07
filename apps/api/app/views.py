@@ -134,6 +134,7 @@ class BootstrapView(AppAPIView):
                 'view_mappings': access.can_view_mappings(user),
                 'view_reports': access.can_view_reports(user),
                 'view_dataops': access.can_view_dataops(user),
+                'view_usage': access.can_manage_users(user),   # usage report (apps/usage/services.can_view)
                 'create_properties': _can_create_properties(user),
             },
             'sidebar': navigation.sidebar(user),

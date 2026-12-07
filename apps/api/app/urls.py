@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import auth, dataops, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, planning, profile, properties, property_admin, property_import, property_pages, users, views
+from apps.api.app import auth, dataops, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, planning, profile, properties, property_admin, property_import, property_pages, usage, users, views
 
 app_name = 'api-app'
 
@@ -10,6 +10,8 @@ urlpatterns = [
     path('auth/logout/', auth.LogoutView.as_view(), name='auth-logout'),
     path('auth/password-reset/', auth.PasswordResetView.as_view(), name='auth-password-reset'),
     path('auth/reset/<str:uidb64>/<str:token>/', auth.PasswordSetView.as_view(), name='auth-password-set'),
+    path('usage/', usage.UsageReportView.as_view(), name='usage'),
+    path('usage/view/', usage.UsageViewRecordView.as_view(), name='usage-view'),
     path('bootstrap/', views.BootstrapView.as_view(), name='bootstrap'),
     path('scope/', views.ScopeView.as_view(), name='scope'),
     path('scope/options/', views.ScopeOptionsView.as_view(), name='scope-options'),

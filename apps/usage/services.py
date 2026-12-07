@@ -31,6 +31,27 @@ AREAS = {
 }
 
 
+# Angular pages (/app/<segment>/...): recorded with view_name "app:<segment>"; their area, by that first segment.
+APP_AREAS = {
+    'dashboard': 'Dashboard', 'reports': 'Reports', 'insights': 'AI insights',
+    'planning': 'Budget & forecast', 'dataops': 'Data management', 'exchange': 'Data management',
+    'mappings': 'Mappings & settings', 'help': 'Help center', 'announcements': 'Announcements',
+    'notifications': 'Notifications', 'users': 'Administration', 'properties': 'Administration',
+    'portfolios': 'Administration', 'organizations': 'Administration', 'clusters': 'Administration',
+    'attributes': 'Administration', 'profile': 'My profile', 'usage': 'Usage report',
+}
+
+
+def record_app_view(user, path: str):
+    """One page of the Angular app the user opened (path as the router shows it, e.g. /reports/groups/x)."""
+    from django.conf import settings
+    if not getattr(settings, 'USAGE_TRACKING', True) or not user.is_authenticated:
+        return None
+    path = '/' + (path or '').split('?')[0].split('#')[0].strip().strip('/')
+    segment = path.strip('/').split('/')[0] or 'dashboard'
+    return PageView.objects.create(user=user, path=('/app' + path)[:300], view_name=f'app:{segment}'[:120])
+
+
 def can_view(user) -> bool:
     return can_manage_users(user)
 
@@ -48,7 +69,9 @@ def users_in_scope(actor):
 
 
 def area_of(view_name: str) -> str:
-    ns = (view_name or '').split(':')[0]
+    ns, _, name = (view_name or '').partition(':')
+    if ns == 'app':
+        return APP_AREAS.get(name, name.capitalize() or 'Other')
     return AREAS.get(ns, ns.replace('_', ' ').capitalize() or 'Other')
 
 
