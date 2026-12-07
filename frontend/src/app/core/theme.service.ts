@@ -10,6 +10,8 @@ export class ThemeService {
   private api = inject(ApiService);
   private session = inject(SessionStore);
   readonly mode = signal<ThemeMode>('system');
+  /** True while the dark look is on (charts read it to pick their colours). */
+  readonly dark = signal(document.documentElement.classList.contains('dark'));
   private media = matchMedia('(prefers-color-scheme: dark)');
 
   init(mode: ThemeMode): void {
@@ -31,5 +33,6 @@ export class ThemeService {
     localStorage.setItem('theme', mode);
     const dark = mode === 'dark' || (mode === 'system' && this.media.matches);
     document.documentElement.classList.toggle('dark', dark);
+    this.dark.set(dark);
   }
 }

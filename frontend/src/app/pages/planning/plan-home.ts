@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { DecimalPipe, DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { PageHeading } from '../../core/page-heading';
@@ -7,16 +7,17 @@ import { GoLink } from '../../shared/go-link';
 import { askConfirm } from '../../shared/confirm';
 import { Outcome, PlanHome, PlanKind, PlanningApi, Version, downloadTemplate, follow, outcomeOf } from './planning.api';
 import { FilePick } from '../../shared/file-pick';
+import { PlanChart } from './plan-chart';
 import { Snackbar } from '../../shared/snackbar';
 
 
 /** The Budget / Forecast page (templates/planning/budget/home.html, + planning/forecast/system_section.html): scope and
  *  year, the five setup steps (versions, monthly targets, segments, daily phasing, import), the Dashboard chart and,
- *  for the forecast, the system forecast of the scope's properties. The chart is static/js/plan_chart.js, the same
- *  script as the Django page, run on the same markup. */
+ *  for the forecast, the system forecast of the scope's properties. The chart is the Angular PlanChart (Chart.js);
+ *  the classic Django page still uses static/js/plan_chart.js, with the same figures and rules. */
 @Component({
   selector: 'app-plan-home',
-  imports: [FilePick, RouterLink, GoLink, DecimalPipe, DatePipe],
+  imports: [FilePick, RouterLink, GoLink, DecimalPipe, DatePipe, PlanChart],
   template: `
     @let d = data();
     @if (d) {
@@ -293,65 +294,8 @@ import { Snackbar } from '../../shared/snackbar';
           <h2>Dashboard</h2>
           <p>{{ d.plan.label }} {{ d.year }} against actual and last year@if (d.budget_count) { · active {{ d.plan.noun }} of {{ d.budget_count }} of {{ d.scope_count }} propert{{ d.scope_count === 1 ? 'y' : 'ies' }}}</p>
         </div>
-        @if (d.chart) {
-          @for (k of [chartKey()]; track k) {
-          <div class="pc" [attr.data-label]="d.plan.label" [attr.data-noun]="d.plan.noun" [attr.data-days-url]="d.days_url">
-            <div class="pc-cards" role="tablist" aria-label="Measure">
-              @for (m of cards; track m[0]) {
-                <button type="button" class="pc-card" [attr.data-metric]="m[0]" role="tab"><span>{{ m[1] }}</span><strong data-v="budget">–</strong><em data-v="actual"></em><em data-v="ly"></em></button>
-              }
-            </div>
-            <div class="db-panel pc-panel">
-              <div class="pc-head">
-                <div><h3 class="pc-title"></h3><p class="pc-sub"></p></div>
-                <div class="pc-controls">
-                  <nav class="db-seg db-seg-sm pc-view" aria-label="Chart by">
-                    <button type="button" data-view="month" class="is-active">By month</button>
-                    <button type="button" data-view="day">By day</button>
-                  </nav>
-                  <span class="pc-month-nav" hidden>
-                    <button type="button" class="btn btn-ghost btn-sm" data-step="-1" aria-label="Previous month"><i class="fas fa-chevron-left"></i></button>
-                    <strong class="pc-month-label"></strong>
-                    <button type="button" class="btn btn-ghost btn-sm" data-step="1" aria-label="Next month"><i class="fas fa-chevron-right"></i></button>
-                  </span>
-                </div>
-                <div class="pc-legend">
-                  <span><i class="pc-sw pc-sw-budget"></i>{{ d.plan.label }}</span>
-                  <span><i class="pc-sw pc-sw-actual"></i>Actual</span>
-                  <span><i class="pc-sw pc-sw-otb"></i>On the books</span>
-                  <span><i class="pc-sw pc-sw-ly"></i>Last year</span>
-                  <button type="button" class="pl-link pc-toggle-table"><i class="fas fa-table"></i> <span>Show numbers</span></button>
-                </div>
-              </div>
-              <p class="pc-warn" hidden></p>
-              <div class="pc-chart" aria-label="Month by month chart"></div>
-              <div class="pc-month-table pl-table-wrap" hidden></div>
-            </div>
-            <div class="db-panel pc-props pl-table-wrap">
-              <div class="pc-props-head">
-                <p><strong>Properties</strong> <span class="db-muted">· click to filter the chart, click again to remove; several can be picked</span></p>
-                <button type="button" class="pl-link pc-clear" hidden><i class="fas fa-times"></i> Show all</button>
-              </div>
-              <table class="pl-table pc-table">
-                <thead><tr><th></th><th>Property</th><th>Version in force</th><th>Cur.</th><th class="pc-mh">{{ d.plan.label }}</th><th class="pc-mh">Actual + OTB</th><th>vs {{ d.plan.noun }}</th><th class="pc-mh">Last year</th><th>vs last year</th><th></th></tr></thead>
-                <tbody>
-                  @for (r of chartRows(); track r.id) {
-                    <tr [attr.data-id]="r.id" tabindex="0" [title]="'Filter the chart to ' + r.resort">
-                      <td><span class="pc-check" aria-hidden="true"></span></td>
-                      <td><strong>{{ r.resort }}</strong> <span class="db-muted">{{ r.name }}</span></td>
-                      <td class="db-small">@if (r.version) { {{ r.version }} } @else { <span class="db-muted">none active</span> }</td>
-                      <td>{{ r.currency }}</td>
-                      <td data-c="budget">–</td><td data-c="actual">–</td><td data-c="vb">–</td><td data-c="ly">–</td><td data-c="vly">–</td>
-                      <td>@if (d.chart_open['' + r.id]; as o) { <a [appGo]="o" class="pl-link" [title]="'Open this property\\'s ' + d.plan.noun" (click)="$event.stopPropagation()">Open <i class="fas fa-chevron-right"></i></a> }</td>
-                    </tr>
-                  }
-                </tbody>
-                <tfoot><tr class="pl-grand"><td></td><td class="pc-foot-label">Total</td><td></td><td class="pc-foot-cur"></td><td data-c="budget"></td><td data-c="actual"></td><td data-c="vb"></td><td data-c="ly"></td><td data-c="vly"></td><td></td></tr></tfoot>
-              </table>
-              @if (d.no_budget.length) { <p class="db-small db-muted">No active {{ d.year }} {{ d.plan.noun }} ({{ d.no_budget.length }}): {{ d.no_budget.slice(0, 30).join(', ') }}@if (d.no_budget.length > 30) { and {{ d.no_budget.length - 30 }} more}.</p> }
-            </div>
-          </div>
-          }
+        @if (d.chart; as chart) {
+          <app-plan-chart [data]="chart" [label]="d.plan.label" [noun]="d.plan.noun" [daysUrl]="d.days_url" [open]="d.chart_open" [noBudget]="d.no_budget" />
         } @else {
           <div class="pl-chart"><i class="fas fa-chart-area"></i><span>Month by month: {{ d.plan.noun }} against actual and last year. Fills in once a {{ d.year }} version is approved and active, or once the property's reservations are loaded.</span></div>
         }
@@ -418,7 +362,6 @@ export class PlanHomePage {
   private router = inject(Router);
   private heading = inject(PageHeading);
   private session = inject(SessionStore);
-  private host = inject(ElementRef<HTMLElement>);
   readonly kind = input<PlanKind>('budget');
   readonly year = input<string>();
   readonly data = signal<PlanHome | null>(null);
@@ -428,9 +371,6 @@ export class PlanHomePage {
   readonly busy = signal(false);
   private snack = inject(Snackbar);
   readonly drafts = signal<Version[]>([]);
-  readonly chartRows = signal<{ id: number; resort: string; name: string; version: string | null; currency: string }[]>([]);
-  readonly chartKey = signal(0);
-  readonly cards = [['revenue', 'Room revenue'], ['occupancy', 'Occupancy'], ['adr', 'ADR'], ['revpar', 'RevPAR'], ['nights', 'Room nights']];
   nv = { scope: 'organization', organization: '', cluster: '', property: '', name: '', year: '', percent: '0', description: '' };
   private poll?: ReturnType<typeof setTimeout>;
 
@@ -448,31 +388,13 @@ export class PlanHomePage {
     this.api.home(kind, year ? { year } : {}).subscribe(d => {
       this.data.set(d);
       this.drafts.set(d.versions.filter(v => d.draft_ids.includes(v.id)));
-      this.chartRows.set(((d.chart as { properties?: [] } | null)?.properties ?? []));
       const n = d.new;
       this.nv = { scope: n.default_property ? 'property' : 'organization', organization: String(n.organizations[0]?.id ?? ''),
                   cluster: String(n.clusters[0]?.id ?? ''), property: String(n.default_property ?? n.properties[0]?.id ?? ''),
                   name: '', year: String(d.year), percent: '0', description: '' };
       this.heading.set(d.plan.label, d.plan.is_forecast ? 'The system forecast and the forecast your team owns.' : 'The yearly targets each property commits to.');
-      this.chartKey.update(k => k + 1);
-      if (d.chart) setTimeout(() => this.runChart(d.chart));
       if (d.system?.running) this.poll = setTimeout(() => this.load(), 8000);
     });
-  }
-
-  /** The chart: the same script as the Django page, on fresh markup (a new chartKey re-creates it) and fresh data. */
-  private runChart(chart: unknown) {
-    const root: HTMLElement = this.host.nativeElement;
-    root.querySelectorAll('#plan-chart-data, script[data-plan-chart]').forEach(el => el.remove());
-    const data = document.createElement('script');
-    data.type = 'application/json';
-    data.id = 'plan-chart-data';
-    data.textContent = JSON.stringify(chart);
-    root.appendChild(data);
-    const s = document.createElement('script');
-    s.src = '/static/js/plan_chart.js';
-    s.dataset['planChart'] = '1';
-    root.appendChild(s);
   }
 
   open(k: string) { this.step.set(k); history.replaceState(history.state, '', location.pathname + location.search + '#step-' + k); }

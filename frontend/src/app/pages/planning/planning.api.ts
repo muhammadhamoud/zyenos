@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Link } from '../../core/models';
+import type { ChartData } from './plan-chart';
 
 /** Budget and Forecast (apps/api/app/planning.py). Budget and the user forecast are the same pages with another kind. */
 export type PlanKind = 'budget' | 'forecast';
@@ -28,7 +29,7 @@ export interface PlanHome {
   new: { organizations: Choice[]; clusters: Choice[]; properties: Choice[]; default_property: number | null;
          copy_sources: { value: string; name: string }[]; budget_sources: { value: string; name: string }[] };
   segments: { resort: string; name: string; segments: number }[]; extra_labels: string[];
-  chart: unknown | null; chart_open: Record<string, Link>; no_budget: string[]; days_url: string; links: MappingLinks;
+  chart: ChartData | null; chart_open: Record<string, Link>; no_budget: string[]; days_url: string; links: MappingLinks;
   system?: { rows: SystemRow[]; without: number; running: boolean; can_run: boolean; open: Link };
 }
 export interface VersionRow {
