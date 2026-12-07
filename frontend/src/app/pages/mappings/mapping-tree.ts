@@ -37,8 +37,9 @@ import { MappingFormApi, MappingTree, TreeNode } from './mappings.api';
         @else if (!d.tree.length) { <div class="tree-empty">No hierarchy found for this property.</div> }
         @else {
           <p class="mb-4 text-sm text-slate-500 dark:text-slate-400">{{ d.can_manage ? 'You can open items to manage them.' : 'Read-only view. You can browse the hierarchy but cannot manage it.' }}</p>
-          <div class="overflow-x-auto pb-2">
-            <div class="flex min-w-max items-start gap-5">
+          <!-- Flipped twice (tree-scroll / tree-unflip) so the horizontal scroll bar sits above the tree. -->
+          <div class="tree-scroll overflow-x-auto pb-2">
+            <div class="tree-unflip flex min-w-max items-start gap-5">
               @for (g of d.tree; track g.id) { <ng-container [ngTemplateOutlet]="node" [ngTemplateOutletContext]="{ $implicit: g, depth: 0 }" /> }
             </div>
           </div>
@@ -74,7 +75,8 @@ import { MappingFormApi, MappingTree, TreeNode } from './mappings.api';
         </div>
       }
     </ng-template>`,
-  styles: [`.tree-empty { border: 1px dashed rgb(203 213 225); border-radius: .75rem; padding: 2rem 1rem; font-size: .875rem; color: rgb(100 116 139); }
+  styles: [`.tree-scroll, .tree-unflip { transform: rotateX(180deg); }
+            .tree-empty { border: 1px dashed rgb(203 213 225); border-radius: .75rem; padding: 2rem 1rem; font-size: .875rem; color: rgb(100 116 139); }
             .tree-card { position: relative; border-radius: .75rem; border: 1px solid rgb(226 232 240); background: white; padding: .75rem 1rem; text-align: center; font-size: .875rem; width: 14rem; }
             .tree-d0 { width: 18rem; background: rgb(248 250 252); border-color: rgb(203 213 225); font-size: 1rem; }
             .tree-d1 { width: 16rem; background: rgb(239 246 255); border-color: rgb(191 219 254); }
