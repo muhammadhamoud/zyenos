@@ -1528,15 +1528,16 @@ class AppReportAdminApiTests(TestCase):
         c = self.login(self.site)
         g = c.post('/api/app/report-admin/groups/', {'name': 'Topline', 'color': 'sky', 'icon': '', 'sort_order': 1, 'is_active': True},
                    content_type='application/json').json()['id']
-        bad = c.post('/api/app/report-admin/reports/', {'report_group': g, 'name': 'Daily'}, content_type='application/json')
-        self.assertIn('powerbi_report_id', bad.json()['errors'])
+        draft = c.post('/api/app/report-admin/reports/', {'report_group': g, 'name': 'Draft', 'is_active': True}, content_type='application/json')
+        self.assertEqual(draft.status_code, 200, draft.content)               # Power BI ids may come later
+        self.assertEqual(PowerBIReport.objects.get(slug='draft').embed_url, '')
         r = c.post('/api/app/report-admin/reports/', {'report_group': g, 'name': 'Daily pickup', 'powerbi_report_id': 'rid',
                    'workspace_id': 'wid', 'allowed_roles': 'Admin', 'sort_order': 1, 'is_active': True}, content_type='application/json')
         self.assertEqual(r.status_code, 200, r.content)
         rep = PowerBIReport.objects.get(slug='daily-pickup')
         self.assertEqual(rep.embed_url, 'https://app.powerbi.com/reportEmbed?reportId=rid&groupId=wid')
         data = c.get('/api/app/report-admin/').json()
-        self.assertEqual([x['name'] for x in data['groups'][0]['reports']], ['Daily pickup'])
+        self.assertEqual(sorted(x['name'] for x in data['groups'][0]['reports']), ['Daily pickup', 'Draft'])
         self.assertEqual(data['groups'][0]['icon'], 'fa-folder')
         self.assertEqual(c.delete(f'/api/app/report-admin/groups/{g}/').status_code, 200)
         self.assertFalse(PowerBIReport.objects.exists())
@@ -1563,3 +1564,24 @@ class AppReportAdminApiTests(TestCase):
                    content_type='application/json').json()
         self.assertEqual(r['removed'], 2)
         self.assertFalse(Sub.objects.filter(report_group=g, is_active=True).exists())
+
+    def test_seed_report_catalog(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from apps.powerbi.embedded.data.report_catalog import GROUPS
+        from apps.powerbi.embedded.models import PowerBIReport, ReportGroup
+        call_command('seed_report_catalog', stdout=StringIO())                 # dry run writes nothing
+        self.assertFalse(ReportGroup.objects.exists())
+        call_command('seed_report_catalog', '--commit', stdout=StringIO())
+        self.assertEqual(ReportGroup.objects.count(), len(GROUPS))
+        self.assertEqual(PowerBIReport.objects.count(), sum(len(g['reports']) for g in GROUPS))
+        r = PowerBIReport.objects.get(slug='booking-pickup')
+        PowerBIReport.objects.filter(pk=r.pk).update(powerbi_report_id='rid', workspace_id='wid', embed_url='https://x', description='old')
+        out = StringIO()
+        call_command('seed_report_catalog', '--commit', stdout=out)
+        r.refresh_from_db()
+        self.assertEqual((r.powerbi_report_id, r.workspace_id, r.embed_url), ('rid', 'wid', 'https://x'))   # ids kept
+        self.assertNotEqual(r.description, 'old')                                                            # text refreshed
+        self.assertIn('reports 0 new, 1 updated', out.getvalue())
+        embed = self.login(self.site).get('/api/app/reports/reports/cutoff-watch/embed/')
+        self.assertIn(embed.status_code, (200, 404))

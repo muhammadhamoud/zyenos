@@ -105,6 +105,8 @@ class PowerBIEmbedService:
 
     @classmethod
     def build_embed_config(cls, report: PowerBIReport, *, user=None, property_obj=None) -> EmbedConfig:
+        if not (report.powerbi_report_id and report.workspace_id):   # in the catalog, Power BI setup still to come
+            raise PowerBIServiceError('This report is being prepared and will be available soon.')
         try:
             aad_token = cls.acquire_aad_token()
             token_payload = cls.generate_embed_token(report, aad_token, user=user)

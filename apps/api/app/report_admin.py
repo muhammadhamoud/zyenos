@@ -48,6 +48,10 @@ class GroupForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['slug'].required = False   # built from the name when left empty
+        self.fields['sort_order'].required = False
+
+    def clean_sort_order(self):
+        return self.cleaned_data.get('sort_order') or 0
 
     def clean_slug(self):
         slug = slugify(self.cleaned_data.get('slug') or self.cleaned_data.get('name') or '')
@@ -73,6 +77,12 @@ class ReportForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['slug'].required = False   # built from the name when left empty
+        self.fields['sort_order'].required = False
+        self.fields['powerbi_report_id'].required = False   # the catalog comes first, the Power BI setup later
+        self.fields['workspace_id'].required = False
+
+    def clean_sort_order(self):
+        return self.cleaned_data.get('sort_order') or 0
 
     def clean_slug(self):
         slug = slugify(self.cleaned_data.get('slug') or self.cleaned_data.get('name') or '')

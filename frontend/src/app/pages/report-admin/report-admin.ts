@@ -67,9 +67,9 @@ const BASE = '/api/app/report-admin';
               @for (e of errors()['name'] ?? []; track e) { <span class="help-error">{{ e }}</span> }</label>
             <label class="fx-label">Slug (address)<input class="field mt-1 w-full" maxlength="160" placeholder="from the name" [value]="dr.value.slug" (input)="set('slug', $any($event.target).value)">
               @for (e of errors()['slug'] ?? []; track e) { <span class="help-error">{{ e }}</span> }</label>
-            <label class="fx-label">Power BI report id<input class="field mt-1 w-full font-mono text-xs" required placeholder="00000000-0000-0000-0000-000000000000" [value]="dr.value.powerbi_report_id" (input)="set('powerbi_report_id', $any($event.target).value)">
+            <label class="fx-label">Power BI report id<input class="field mt-1 w-full font-mono text-xs" placeholder="00000000-0000-0000-0000-000000000000" [value]="dr.value.powerbi_report_id" (input)="set('powerbi_report_id', $any($event.target).value)">
               @for (e of errors()['powerbi_report_id'] ?? []; track e) { <span class="help-error">{{ e }}</span> }</label>
-            <label class="fx-label">Workspace id<input class="field mt-1 w-full font-mono text-xs" required [value]="dr.value.workspace_id" (input)="set('workspace_id', $any($event.target).value)">
+            <label class="fx-label">Workspace id<input class="field mt-1 w-full font-mono text-xs" [value]="dr.value.workspace_id" (input)="set('workspace_id', $any($event.target).value)">
               @for (e of errors()['workspace_id'] ?? []; track e) { <span class="help-error">{{ e }}</span> }</label>
             <label class="fx-label">Dataset id (optional)<input class="field mt-1 w-full font-mono text-xs" [value]="dr.value.dataset_id" (input)="set('dataset_id', $any($event.target).value)"></label>
             <label class="fx-label md:col-span-2">Embed URL (optional: built from the two ids)<input class="field mt-1 w-full text-xs" [value]="dr.value.embed_url" (input)="set('embed_url', $any($event.target).value)">
@@ -117,7 +117,7 @@ const BASE = '/api/app/report-admin';
                 @for (r of g.reports; track r.id) {
                   <tr [class.opacity-60]="!r.is_active">
                     <td><span class="font-medium">{{ r.name }}</span> @if (!r.is_active) { <span class="badge badge-warning">Inactive</span> }<br><span class="text-xs text-slate-500">{{ r.slug }}</span></td>
-                    <td class="font-mono text-xs text-slate-500">{{ r.powerbi_report_id }}<br>{{ r.workspace_id }}</td>
+                    <td class="font-mono text-xs text-slate-500">@if (r.powerbi_report_id && r.workspace_id) { {{ r.powerbi_report_id }}<br>{{ r.workspace_id }} } @else { <span class="badge badge-info font-sans">Power BI to connect</span> }</td>
                     <td class="text-sm">{{ r.allowed_roles || 'Everyone' }}</td>
                     <td class="text-right">{{ r.sort_order }}</td>
                     <td class="whitespace-nowrap text-right">
