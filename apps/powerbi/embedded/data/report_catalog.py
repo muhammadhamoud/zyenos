@@ -151,6 +151,18 @@ GROUPS = [
         ],
     },
     {
+        'slug': 'quality', 'name': 'Quality & Reputation', 'icon': 'fa-award', 'color': 'violet',
+        'description': 'What guests say and what inspectors find, side by side with the numbers, so quality becomes a revenue lever.',
+        'reports': [
+            ('online-reputation', 'Online Reputation',
+             'Review scores, ratings and guest sentiment across the review sites, per hotel and over time, set against your rate and demand. Know what your reputation is worth.'),
+            ('quality-audit', 'Quality Audit',
+             'Every quality inspection scored by department and area, with recurring issues and the trend between visits. Fix what guests notice before they write about it.'),
+            ('brand-standard-audit', 'Brand Standard Audit',
+             'Compliance with each brand standard, hotel by hotel, with open findings and how fast they close. Protect the brand promise across the portfolio.'),
+        ],
+    },
+    {
         'slug': 'geo-source-market-mix', 'name': 'Source Markets', 'icon': 'fa-globe', 'color': 'sky',
         'description': 'Know where your guests come from today and where the next ones will.',
         'reports': [
