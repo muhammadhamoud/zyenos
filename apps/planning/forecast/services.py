@@ -52,18 +52,18 @@ def calculate(props, *, user=None, progress=None, backtest=True) -> dict:
         return {'runs': [], 'skipped': skipped, 'info': {}}
     for p in props:
         ensure_calendars(p, user)
-    wanted = {p.resort.upper(): p for p in props}
+    # The engine works per resort (the hotel data); several properties may share a resort, and each one
+    # gets the forecast saved under its own segment mapping.
     train_by = {p.resort.upper(): p for p in training_properties()}
-    train_by.update(wanted)
+    train_by.update({p.resort.upper(): p for p in props})
     results, info = engine.run(list(train_by.values()), progress=progress, do_backtest=backtest)
-    seg_map = fdata.segment_map(props)
     runs = []
-    for resort, p in wanted.items():
-        res = results.get(resort)
+    for p in props:
+        res = results.get(p.resort.upper())
         if res is None:
-            skipped.append(resort)
+            skipped.append(p.resort.upper())
             continue
-        runs.append(_save(p, res, seg_map, user, base_currency(p)))
+        runs.append(_save(p, res, fdata.segment_map([p]), user, base_currency(p)))
     if runs:  # copy the new latest runs into dashboard.system_forecast (hotel data database)
         from apps.planning.forecast import publish
         publish.publish([r.property_id for r in runs])

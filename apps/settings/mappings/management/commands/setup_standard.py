@@ -13,7 +13,6 @@ Running it again only adds what is missing; nothing is overwritten or deleted.
 """
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db.models import Q
 
 from apps.properties.core.models import Property
 from apps.settings.mappings.services.standard_org import setup_standard, standard_codes
@@ -32,7 +31,7 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         sources = []
         for ref in opts['sources']:
-            prop = Property.objects.filter(Q(resort__iexact=ref) | Q(code__iexact=ref)).first()
+            prop = Property.by_ref(ref)
             if prop is None:
                 raise CommandError(f'No property {ref}.')
             sources.append(prop)

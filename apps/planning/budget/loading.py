@@ -2,6 +2,8 @@
 Budget template (download) and budget upload (all rows or none).
 
 Template columns: resort_code, date, segment_code, segment_name, currency, room_nights, revenue.
+- resort_code: the property's resort code, or its property code. Several properties may share a resort:
+  the template then writes their property codes, and a shared resort code in an upload is refused.
 - date: the 1st of the month for a budget by month (2027-01-01, 2027-02-01, ...), every day for a
   budget by day. A property's rows in a file are by month when every date is the 1st, else by day.
 - segment_code: a segment of the property's segmentation (see the Segments sheet), or one of
@@ -23,6 +25,7 @@ from __future__ import annotations
 import calendar
 import csv
 import io
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -64,6 +67,13 @@ def template_rows(props, year: int, granularity: str) -> int:
     return 1 + per_period * len(periods(year, granularity))
 
 
+def file_refs(props) -> dict[int, str]:
+    """{property id: what the resort_code column says}: the resort code, or the property code when another of
+    these properties has the same resort."""
+    counts = Counter((p.resort or '').upper() for p in props)
+    return {p.pk: (p.resort if p.resort and counts[p.resort.upper()] == 1 else p.code) for p in props}
+
+
 def build_template(props, year: int, granularity: str, rooms: dict | None = None, progress=None) -> bytes:
     """rooms: {resort: rooms} to pre-fill CAPACITY (rooms x days of the period). progress(i, n): called after
     each property's rows (the background job reports it)."""
@@ -80,6 +90,7 @@ def build_template(props, year: int, granularity: str, rooms: dict | None = None
         cell.fill, cell.font = head_fill, head_font
     days = periods(year, granularity)
     seg_rows = []
+    refs = file_refs(props)
     at_hand = segments_at_hand_many(props)
     for i, p in enumerate(props, 1):
         rows = [(s.code, s.name) for s in at_hand[p.pk]]
@@ -89,9 +100,9 @@ def build_template(props, year: int, granularity: str, rooms: dict | None = None
         code_cur = cur.base_currency(p)
         for d in days:
             per = calendar.monthrange(d.year, d.month)[1] if granularity == G.MONTH else 1
-            ws.append([p.resort, d, CAPACITY_CODE, 'Rooms available (room nights)', code_cur, n_rooms * per if n_rooms else None, None])
+            ws.append([refs[p.pk], d, CAPACITY_CODE, 'Rooms available (room nights)', code_cur, n_rooms * per if n_rooms else None, None])
             for code, name in rows:
-                ws.append([p.resort, d, code, name, code_cur, None, None])
+                ws.append([refs[p.pk], d, code, name, code_cur, None, None])
         if progress:
             progress(i, len(props))
     for row in ws.iter_rows(min_row=2, min_col=2, max_col=2):
@@ -118,11 +129,11 @@ def build_template(props, year: int, granularity: str, rooms: dict | None = None
         cell.fill, cell.font = head_fill, head_font
     for p, _ in seg_rows:
         for s in at_hand[p.pk]:
-            seg.append([p.resort, s.code, s.name, getattr(s.category, 'name', ''),
+            seg.append([refs[p.pk], s.code, s.name, getattr(s.category, 'name', ''),
                         getattr(getattr(s.category, 'group', None), 'name', ''), 'yes', 'room revenue, 0 or more'])
         for code, t in EXTRA_CODES.items():
-            seg.append([p.resort, code, EXTRA_LABELS[t], 'Extra line', 'Total revenue', 'leave empty', 'amount, + or -'])
-        seg.append([p.resort, CAPACITY_CODE, 'Rooms available', 'Capacity', 'Occupancy and RevPAR', 'room nights available', 'leave empty'])
+            seg.append([refs[p.pk], code, EXTRA_LABELS[t], 'Extra line', 'Total revenue', 'leave empty', 'amount, + or -'])
+        seg.append([refs[p.pk], CAPACITY_CODE, 'Rooms available', 'Capacity', 'Occupancy and RevPAR', 'room nights available', 'leave empty'])
     for col, width in zip('ABCDEFG', (12, 18, 34, 24, 20, 12, 24)):
         seg.column_dimensions[col].width = width
     seg.freeze_panes = 'A2'
@@ -241,10 +252,17 @@ def load_file(version, upload_file, user) -> Result:
         res.error(None, str(exc) if isinstance(exc, ValueError) else f'The file could not be read ({exc.__class__.__name__}).')
         return res
 
-    props = {p.resort.upper(): p for p in get_accessible_properties(user).filter(pk__in=version.covered_properties().values('pk'))
-             .exclude(resort__isnull=True).exclude(resort='')}
+    covered = list(get_accessible_properties(user).filter(pk__in=version.covered_properties().values('pk'))
+                   .exclude(resort__isnull=True).exclude(resort=''))
+    # resort_code may hold the property code, or the resort code when one property of the version has it
+    by_resort = defaultdict(list)
+    for p in covered:
+        by_resort[p.resort.upper()].append(p)
+    props = {r: ps[0] for r, ps in by_resort.items() if len(ps) == 1}
+    shared = {r for r, ps in by_resort.items() if len(ps) > 1}
+    props.update({p.code.upper(): p for p in covered})
     used = {r.get('resort_code') and str(r['resort_code']).strip().upper() for _, r in rows}
-    seg_idx = segment_index([props[c] for c in used if c in props])
+    seg_idx = segment_index(list({props[c].pk: props[c] for c in used if c in props}.values()))
 
     parsed, seen = [], {}
     for n, r in rows:
@@ -255,7 +273,11 @@ def load_file(version, upload_file, user) -> Result:
         resort = str(r.get('resort_code') or '').strip().upper()
         prop = props.get(resort)
         if not prop:
-            res.error(n, f'Resort code "{resort or "(empty)"}" is not one of your properties in this version ({version.scope_label}).')
+            if resort in shared:
+                res.error(n, f'Resort code "{resort}" is used by several properties in this version '
+                             f'({", ".join(sorted(p.code for p in by_resort[resort]))}): write the property code instead.')
+            else:
+                res.error(n, f'Resort code "{resort or "(empty)"}" is not one of your properties in this version ({version.scope_label}).')
             continue
         day = _date(r.get('date'))
         if not day:

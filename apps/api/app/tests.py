@@ -1120,7 +1120,13 @@ class AppPropertyPagesApiTests(TestCase):
         new = Property.objects.get(code='HAND1')
         self.assertEqual(r.json()['next']['route'], f'/properties/{new.pk}?step=3')
         dup = s.post('/api/app/properties/new/?manual=1', {**values, 'name': 'Other'}, content_type='application/json')
-        self.assertEqual(dup.status_code, 400)                        # code and resort already used
+        self.assertEqual(dup.status_code, 400)                        # the code is already used
+        self.assertIn('Code HAND1 is already used', str(dup.content))
+        self.assertNotIn('already a property', str(dup.content))     # the resort may be shared
+        same_resort = s.post('/api/app/properties/new/?manual=1', {**values, 'name': 'Hand Two', 'code': 'HAND2'},
+                             content_type='application/json')
+        self.assertEqual(same_resort.status_code, 200, same_resort.content)
+        self.assertEqual(Property.objects.filter(resort='HND1').count(), 2)
         g = s.get('/api/app/properties/setup/').json()
         self.assertIn('properties', [x['name'] for x in g['gen']['fields']])
         wb = s.post('/api/app/properties/setup/', {**self.values(g['gen']), 'action': 'generate', 'properties': [str(self.p1.pk)]},
@@ -1328,18 +1334,39 @@ class AppPropertyImportApiTests(TestCase):
         col = {c.value: i + 1 for i, c in enumerate(ws[1])}
         ws.cell(2, col['Resort code *'], 'GOOD1'); ws.cell(2, col['Name'], 'Good'); ws.cell(2, col['Country'], 'AE')
         ws.cell(2, col['Currency'], 'AED'); ws.cell(2, col['Rooms'], 10)
-        ws.cell(3, col['Resort code *'], 'OTHH9')                                   # another organization's resort
+        ws.cell(3, col['Resort code *'], 'OTHH9'); ws.cell(3, col['Code'], 'oth9')  # another organization's property (by code)
         ws.cell(4, col['Resort code *'], 'BAD4'); ws.cell(4, col['Brand Z'], 'Hilton'); ws.cell(4, col['Name'], 'Bad')
         r = self.upload(s, wb, 'load')
         self.assertEqual(r.status_code, 400)
         errors = ' | '.join(r.json()['report']['errors'])
-        self.assertIn('Row 3: OTHH9 belongs to OTHORG', errors)
+        self.assertIn('Row 3: oth9 belongs to OTHORG', errors)
         self.assertIn('Row 4: BAD4 Brand Z: choose one of Tryp, Ciel', errors)
         self.assertIn('Row 4: Country is required.', errors)
         self.assertFalse(Property.objects.filter(resort='GOOD1').exists())
         ws.cell(1, 1).value = 'Wrong'
         self.assertIn('the Resort code column is missing', self.upload(s, wb, 'check').json()['report']['errors'][-1])
         self.assertIn('not an Excel', self.upload(s, b'nonsense', 'check').json()['failure'])
+
+    def test_a_resort_may_be_shared_but_not_a_code(self):
+        from apps.properties.core.models import Property
+        s = self.login(self.site)
+        wb = self.template(s, self.org, existing=0)
+        ws = wb['Properties']
+        col = {c.value: i + 1 for i, c in enumerate(ws[1])}
+        for row, code in ((2, 'SHR-A'), (3, 'SHR-B')):                              # same resort, two codes
+            ws.cell(row, col['Resort code *'], 'SHR1'); ws.cell(row, col['Code'], code); ws.cell(row, col['Name'], f'Shared {code}')
+            ws.cell(row, col['Country'], 'AE'); ws.cell(row, col['Currency'], 'AED'); ws.cell(row, col['Rooms'], 5)
+        r = self.upload(s, wb, 'load')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(sorted(Property.objects.filter(resort='SHR1').values_list('code', flat=True)), ['SHR-A', 'SHR-B'])
+        wb = self.template(s, self.org, existing=0)                                  # a code is still unique
+        ws = wb['Properties']
+        ws.cell(2, col['Resort code *'], 'SHR2'); ws.cell(2, col['Code'], 'OTH9'); ws.cell(2, col['Name'], 'Clash')
+        ws.cell(2, col['Country'], 'AE'); ws.cell(2, col['Currency'], 'AED'); ws.cell(2, col['Rooms'], 5)
+        errors = ' | '.join(self.upload(s, wb, 'check').json()['report']['errors'])
+        self.assertIn('OTH9 belongs to OTHORG', errors)
+        self.assertEqual(Property.by_ref('SHR1'), None)                              # shared resort: the code is needed
+        self.assertEqual(Property.by_ref('shr-a').code, 'SHR-A')
 
     def test_csv_with_the_template_headers(self):
         from apps.properties.core.models import Property

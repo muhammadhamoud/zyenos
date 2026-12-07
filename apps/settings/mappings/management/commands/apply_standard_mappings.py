@@ -36,7 +36,7 @@ class Command(BaseCommand):
             raise CommandError('No matching property.')
         template_obj = None
         if template:
-            template_obj = Property.objects.filter(Q(resort__iexact=template) | Q(code__iexact=template)).first()
+            template_obj = Property.by_ref(template)
             if not template_obj:
                 raise CommandError(f'No property {template}.')
         for prop in properties.order_by('code'):

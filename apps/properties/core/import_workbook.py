@@ -9,8 +9,9 @@ own attribute columns.
     build_template(organization, include_existing=True, user=None) -> bytes of the .xlsx
     load_import_file(file, user, organization=None, check_only=False, set_up_mappings=True) -> Report
 
-A row matches a property by its resort code (case-insensitive): a property of the organization is updated, an
-unknown resort code is created, a resort of another organization is refused. An empty cell keeps what is stored
+A row matches a property by its code (case-insensitive): a property of the organization is updated, an unknown
+code (or an empty one) creates a property, a code of another organization is refused. Several properties may share
+a resort code; code + resort are unique. An empty cell keeps what is stored
 (nothing is ever cleared or deleted). For a new property, empty cells take the PMS values (config.property_def)
 when the loader already knows the resort: name, city, country, currency, time zone; the code defaults to the
 resort code and the time zone to the country's. New properties are onboarded like any new property: the
@@ -26,6 +27,7 @@ import io
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models.functions import Upper
 from django.utils import timezone
 
 from apps.core.common.reference import (COUNTRY_TIMEZONES, DEFAULT_TIMEZONE, countries, currency_choices,
@@ -44,9 +46,9 @@ MAX_ROWS = 10_000
 T = PropertyAttribute.DataType
 
 COLUMNS = [
-    Col('resort', 'Resort code', 'req', 'PMS RESORT code (as in the extract file names). An existing resort code updates that property; a new one creates it.', 13),
+    Col('resort', 'Resort code', 'req', 'PMS RESORT code (as in the extract file names). Several properties may share one. Fixed once the property exists.', 13),
     Col('name', 'Name', 'cond', 'Property name. Required for a new property unless the PMS already sends the resort.', 30),
-    Col('code', 'Code', 'opt', 'Unique short code. Empty for a new property: the resort code.', 12),
+    Col('code', 'Code', 'opt', 'Unique code: it says which property the row is. An existing code updates that property; a new one creates it. Empty for a new property: the resort code.', 12),
     Col('cluster', 'Cluster', 'opt', 'Cluster name in the organization; created if it does not exist.', 18),
     Col('property_type', 'Type', 'opt', 'hotel, resort, apartment, restaurant or cluster. Empty for a new property: hotel.', 12, 'types'),
     Col('city', 'City', 'opt', '', 14),
@@ -88,7 +90,7 @@ def build_template(organization, *, include_existing=True, user=None) -> bytes:
 
     attributes = organization_attributes(organization)
     attr_cols = _attribute_headers(attributes)
-    props = list(Property.objects.filter(organization=organization).select_related('cluster').order_by('resort')) \
+    props = list(Property.objects.filter(organization=organization).select_related('cluster').order_by('code')) \
         if include_existing else []
     values = {}
     for pid, aid, value in PropertyAttributeValue.objects.filter(property__in=props, attribute__in=attributes) \
@@ -204,8 +206,8 @@ def _write_readme(ws, org, attr_cols, n_existing):
         ('2. Load the file on New property > Import from Excel. Check first: it shows what loading would do without saving.', ''),
         ('', ''),
         ('Rules', 'head'),
-        ('A row is matched by its resort code. A new resort code creates a property in this organization; '
-         "a resort code of another organization is refused.", ''),
+        ('A row is matched by its Code. A new or empty Code creates a property in this organization; '
+         "a Code of another organization is refused. Several properties may share a resort code.", ''),
         ('An empty cell keeps the stored value. Nothing is cleared or deleted.', ''),
         ('All or nothing: one error and nothing is saved. The check lists every problem with its row.', ''),
         ('New property: Name, Country, Currency and Time zone are taken from the PMS when the loader already '
@@ -337,14 +339,12 @@ def load_import_file(file, user, *, organization=None, check_only=False, set_up_
         return report
 
     # details: fill new properties' empty cells, then the setup workbook's checks
-    resorts = {d.get('resort', '').strip().upper() for _, d, _ in rows} - {''}
-    existing = {p.resort.upper(): p for p in Property.objects.filter(resort__in=[*resorts, *[r.lower() for r in resorts]])
-                .select_related('organization')}
-    for r in resorts - set(existing):
-        p = Property.objects.filter(resort__iexact=r).select_related('organization').first()
-        if p:
-            existing[r] = p
-    opera = _opera_defs(resorts - set(existing)) if resorts - set(existing) else {}
+    codes = {d.get('code', '').strip().upper() for _, d, _ in rows} - {''}
+    existing = {p.code.upper(): p for p in Property.objects.annotate(code_upper=Upper('code'))
+                .filter(code_upper__in=codes).select_related('organization')} if codes else {}
+    new_resorts = {d.get('resort', '').strip().upper() for _, d, _ in rows
+                   if d.get('code', '').strip().upper() not in existing} - {''}
+    opera = _opera_defs(new_resorts) if new_resorts else {}
     zones = {z for z, _ in timezone_choices()}
     checked_rows, refs = [], {}
     new_n = 0
@@ -353,9 +353,10 @@ def load_import_file(file, user, *, organization=None, check_only=False, set_up_
         if not resort:
             err(n, 'Resort code is required.')
             continue
-        inst = existing.get(resort)
+        code = d.get('code', '').strip()
+        inst = existing.get(code.upper())
         if inst is not None and inst.organization_id != organization.pk:
-            err(n, f'{resort} belongs to {inst.organization.code}, not {organization.code}.')
+            err(n, f'{code} belongs to {inst.organization.code}, not {organization.code}.')
             continue
         row = {**d, 'resort': resort, 'organization': organization.code}
         if inst is None:
@@ -373,7 +374,7 @@ def load_import_file(file, user, *, organization=None, check_only=False, set_up_
             row['code'] = row['code'] or resort
             row['is_active'] = row.get('is_active') or 'Y'
         else:
-            row['ref'] = inst.resort.upper()
+            row['ref'] = inst.code
         refs[row['ref']] = (n, resort, attrs)
         checked_rows.append((n, row))
 
@@ -428,7 +429,7 @@ def load_import_file(file, user, *, organization=None, check_only=False, set_up_
             else:
                 report.unchanged += 1
                 verb = 'unchanged'
-            report.lines.append(f'{prop.resort} {prop.name}: {verb}' + (f' ({"; ".join(parts)})' if parts else ''))
+            report.lines.append(f'{prop.code} {prop.name}: {verb}' + (f' ({"; ".join(parts)})' if parts else ''))
         if check_only:
             transaction.set_rollback(True)
         else:

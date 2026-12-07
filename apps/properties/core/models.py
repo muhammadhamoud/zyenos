@@ -90,9 +90,11 @@ class Property(TimeStampedModel, ActivatableModel):
     )
     name = models.CharField(max_length=120)
     slug = models.SlugField(max_length=140, unique=True, blank=True)
+    # The portal's own key: unique, chosen by the user. Files and workbooks name a property by its code.
     code = models.CharField(max_length=40, unique=True)
-    # Opera RESORT code: the key used by every opera.* table (config, reservation, ...).
-    resort = models.CharField(max_length=40, unique=True)
+    # Opera RESORT code: the key used by every opera.* table (config, reservation, ...). Several properties may
+    # share one resort (they read the same hotel data); code + resort together are unique.
+    resort = models.CharField(max_length=40, db_index=True)
     property_type = models.CharField(max_length=40, choices=PropertyType.choices, default=PropertyType.HOTEL)
     city = models.CharField(max_length=80, blank=True)
     country = models.CharField(max_length=80, blank=True)
@@ -103,6 +105,7 @@ class Property(TimeStampedModel, ActivatableModel):
     class Meta:
         db_table = 'properties'
         ordering = ['organization__name', 'name']
+        constraints = [models.UniqueConstraint(fields=['code', 'resort'], name='properties_code_resort_unique')]
         permissions = [
             ('view_dashboard', 'Can view business dashboards'),
             ('view_reports', 'Can view embedded reports'),
@@ -119,6 +122,20 @@ class Property(TimeStampedModel, ActivatableModel):
 
     def __str__(self):
         return self.name
+
+    @classmethod
+    def by_ref(cls, ref, queryset=None):
+        """The property a user names by its code, or by its resort when only one property has that resort.
+        None when nothing matches or the resort is shared (then the code is needed)."""
+        ref = (ref or '').strip()
+        if not ref:
+            return None
+        qs = cls.objects.all() if queryset is None else queryset
+        found = qs.filter(code__iexact=ref).first()
+        if found is None:
+            same = list(qs.filter(resort__iexact=ref)[:2])
+            found = same[0] if len(same) == 1 else None
+        return found
 
 
 class Portfolio(TimeStampedModel):

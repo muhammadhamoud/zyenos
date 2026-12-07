@@ -11,7 +11,8 @@ source codes (market, room, package, channel, ... codes) mapped onto it.
 Sheets (in this order):
 - *Read me*: the guide (steps, colours, every sheet and column explained, example, rules, common errors).
 - *Properties*: one row per property. `Ref` is the key every other sheet uses: an existing
-  property's resort code, or NEW-01, NEW-02 ... for properties to create.
+  property's code (unique; several properties may share a resort), or NEW-01, NEW-02 ... for
+  properties to create.
 - *Attributes*: Ref, attribute key, value (the organization's attribute columns).
 - per mapping domain *<Domain>* (standards): Ref, group, category, standard code, one row per
   standard code (a row with no code is a group or category on its own).
@@ -37,6 +38,7 @@ from dataclasses import dataclass, field
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models.functions import Upper
 from django.utils import timezone
 
 from apps.core.common.reference import countries, currency_choices, normalize_country, timezone_choices
@@ -83,8 +85,8 @@ class SheetSpec:
         return [c.key for c in self.cols].index(key)
 
 
-REF = Col('ref', 'Ref', 'req', 'The property: its resort code, or NEW-01 ... for a property to create (see Properties).', 11, 'refs')
-REF_MAPPINGS = Col('ref', 'Property code', 'req', 'The property: its resort code (drop-down). Only properties you may change are accepted.', 14, 'refs')
+REF = Col('ref', 'Ref', 'req', 'The property: its code, or NEW-01 ... for a property to create (see Properties).', 11, 'refs')
+REF_MAPPINGS = Col('ref', 'Property code', 'req', 'The property: its code (drop-down). Only properties you may change are accepted.', 14, 'refs')
 PROPERTY_NAME = Col('property_name', 'Property', 'key', 'The property name, for reading only.', 28)
 
 PROPERTY_COLS = [
@@ -311,7 +313,7 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
     from openpyxl.workbook.protection import WorkbookProtection
     from openpyxl.worksheet.datavalidation import DataValidation
 
-    properties = sorted(properties, key=lambda p: (p.resort or p.code))
+    properties = sorted(properties, key=lambda p: p.code.upper())
     if domain_keys is None:
         domain_keys = [k for k, _, on in domain_choices() if on]
     setup = mode != 'mappings'
@@ -319,7 +321,7 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
         new_count, organization = 0, None      # the mappings file only holds existing properties
     specs = sheet_specs(domain_keys, setup=setup)
     new_refs = [f'{NEW_PREFIX}{i:02d}' for i in range(1, new_count + 1)]
-    refs = [p.resort for p in properties] + new_refs
+    refs = [p.code for p in properties] + new_refs
 
     orgs = {p.organization_id: p.organization for p in properties}
     if organization is not None:
@@ -340,7 +342,7 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
     data = {s.title: [] for s in specs}
     for p in properties if setup else []:
         data['Properties'].append(({
-            'ref': p.resort, 'resort': p.resort, 'name': p.name, 'code': p.code, 'organization': p.organization.code,
+            'ref': p.code, 'resort': p.resort, 'name': p.name, 'code': p.code, 'organization': p.organization.code,
             'cluster': p.cluster.name if p.cluster_id else '', 'property_type': p.property_type, 'city': p.city or '',
             'country': p.country or '', 'currency': p.currency, 'timezone': p.timezone, 'total_rooms': p.total_rooms,
             'is_active': 'Y' if p.is_active else 'N'}, {'ref', 'resort', 'organization'}))
@@ -356,7 +358,7 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
     for p in properties if setup else []:
         for a in attributes:
             if a.organization_id == p.organization_id:
-                data['Attributes'].append(({'ref': p.resort, 'attribute': a.key, 'label': a.label,
+                data['Attributes'].append(({'ref': p.code, 'attribute': a.key, 'label': a.label,
                                             'value': values[p.pk].get(a.id, '')}, {'ref', 'attribute', 'label'}))
     if organization is not None:
         for ref in new_refs:
@@ -373,18 +375,18 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
                 rows = standard_rows(d, p)
                 locked = lambda r: {'ref'} | ({'code'} if r.get('code') else {'category_code'} if r.get('category_code') else {'group_code'})
                 if rows:
-                    data[s.title] += [({'ref': p.resort, 'property_name': p.name, **r}, locked(r)) for r in rows]
+                    data[s.title] += [({'ref': p.code, 'property_name': p.name, **r}, locked(r)) for r in rows]
                 else:   # nothing yet: start from the standard rows (new, so editable)
-                    data[s.title] += [({'ref': p.resort, 'property_name': p.name, **r}, {'ref'}) for r in sample_for(p.organization).get(d.key, [])]
+                    data[s.title] += [({'ref': p.code, 'property_name': p.name, **r}, {'ref'}) for r in sample_for(p.organization).get(d.key, [])]
             if organization is not None:
                 for ref in new_refs:
                     data[s.title] += [({'ref': ref, **r}, {'ref'}) for r in sample_for(organization).get(d.key, [])]
         elif s.kind == 'codes':
             for p in properties:
-                data[s.title] += [({'ref': p.resort, 'property_name': p.name, **r}, {'ref', 'code'}) for r in code_rows(d, p, code_filter)]
+                data[s.title] += [({'ref': p.code, 'property_name': p.name, **r}, {'ref', 'code'}) for r in code_rows(d, p, code_filter)]
         elif s.kind == 'rates':
             for p in properties:
-                data[s.title] += [({'ref': p.resort, 'property_name': p.name, **r}, {'ref', 'code'}) for r in rate_rows(d, p, code_filter)]
+                data[s.title] += [({'ref': p.code, 'property_name': p.name, **r}, {'ref', 'code'}) for r in rate_rows(d, p, code_filter)]
 
     too_big = [(t, len(r)) for t, r in data.items() if len(r) + EXTRA_ROWS['codes'] + 1 > EXCEL_MAX_ROWS]
     if too_big:
@@ -530,7 +532,7 @@ SHEET_GUIDE = {
 
 # Longer explanations than the header notes, per (sheet kind, column key).
 COLUMN_GUIDE = {
-    ('properties', 'ref'): 'The key that ties every sheet together. Existing properties: their resort code (locked). '
+    ('properties', 'ref'): 'The key that ties every sheet together. Existing properties: their code as it was when the file was made (locked). '
                            'New properties: NEW-01, NEW-02 … To add one more, type the next NEW-nn in an empty row. A NEW row left empty is ignored.',
     ('properties', 'resort'): 'The RESORT code the PMS uses, the one in the extract file names (ROI_DAILY_<RESORT>_…). '
                               'It links the property to its PMS data, so it cannot change once the property exists.',
@@ -585,8 +587,6 @@ COMMON_PROBLEMS = [
      "A codes sheet maps to a standard code the property does not have. Add it on the domain's standards sheet first, or pick one from the drop-down."),
     ('category … is "…" in group … on row …', 'A category code sits under two different groups (or two names) for the same property. Use one group and one name.'),
     ('standard code … also on row …', 'The same standard code is twice for one property. Keep one row.'),
-    ('resort … is already a property; use its own row',
-     'A NEW row names a resort that exists, usually because this file was loaded before. Generate a fresh template.'),
     ('This is not a property setup template', 'Only files downloaded from Load from Excel can be loaded. Copy your data into a freshly generated template.'),
 ]
 
@@ -659,7 +659,7 @@ def _write_readme(ws, specs, n_existing, n_new, fills, mode='setup', code_filter
                                 'Rename them, or add rows for new groups, categories and standard codes.'),
         ('2. Codes sheets', 'One per mapping type: the source codes, each mapped to a standard code (drop-down). '
                             'Change the standard code to re-map a code, or add a row with a new code of your own.'),
-        ('3. Ref', 'Every row starts with the property (its resort code, drop-down). Only properties you may change are accepted.'),
+        ('3. Ref', 'Every row starts with the property (its code, drop-down). Only properties you may change are accepted.'),
         ('4. Import', 'Settings > Mappings > Import from Excel. Tick Only check to see what would change without saving. '
                       'The whole file is checked first: any problem and nothing is saved.'),
     ]
@@ -864,10 +864,10 @@ def _mapping_properties(rows, report, plan, allowed_ids):
         for n, r in items:
             if r['ref'] and r['ref'] not in first:
                 first[r['ref']] = (title, n)
-    by_resort = {p.resort.upper(): p for p in Property.objects.filter(resort__in=[*first, *[x.lower() for x in first]])
-                 .select_related('organization')} if first else {}
+    by_code = {p.code.upper(): p for p in Property.objects.annotate(code_upper=Upper('code'))
+               .filter(code_upper__in=[x.upper() for x in first]).select_related('organization')} if first else {}
     for ref, (title, n) in first.items():
-        prop = by_resort.get(ref) or Property.objects.filter(resort__iexact=ref).select_related('organization').first()
+        prop = by_code.get(ref.upper())
         if prop is None:
             report.error(title, n, f'{ref} is not a property.')
             plan.unused.add(ref)
@@ -885,7 +885,7 @@ def _check_properties(rows, report, plan):
     currency_codes = {code for code, _ in currency_choices()}
     zones = {z for z, _ in timezone_choices()}
     orgs = {o.code.upper(): o for o in Organization.objects.all()}
-    seen_resort, seen_code = {}, {}
+    seen_code = {}
     for n, r in rows:
         ref = r['ref']
         if not ref:
@@ -894,7 +894,7 @@ def _check_properties(rows, report, plan):
         if ref in plan.props:
             report.error(title, n, f'Ref {ref} is used twice.')
             continue
-        inst = Property.objects.filter(resort__iexact=ref).select_related('organization', 'cluster').first()
+        inst = Property.objects.filter(code__iexact=ref).select_related('organization', 'cluster').first()
         if inst is None and not any(r.get(k) for k in ('resort', 'name', 'code')):
             plan.unused.add(ref)    # an untouched NEW row
             continue
@@ -906,13 +906,7 @@ def _check_properties(rows, report, plan):
         else:
             if not resort:
                 report.error(title, n, f'{ref}: Resort code is required for a new property.')
-            elif Property.objects.filter(resort__iexact=resort).exists():
-                report.error(title, n, f'resort {resort} is already a property; use its own row (Ref {resort}).')
-            v['resort'] = resort
-        if resort:
-            if resort in seen_resort:
-                report.error(title, n, f'resort {resort} also on row {seen_resort[resort]}.')
-            seen_resort[resort] = n
+            v['resort'] = resort   # may be shared with other properties: the code tells them apart
         for key, label, max_len in (('name', 'Name', 140), ('code', 'Code', 40)):
             val = (r.get(key) or '').strip()
             if not val:
@@ -1416,4 +1410,4 @@ def _load_one(ref, p, plan, domains, user, report, *, setup, fill_gaps):
     else:
         report.unchanged += 1
         verb = 'unchanged'
-    report.lines.append(f'{prop.resort} {prop.name}: {verb}' + (f' ({"; ".join(parts)})' if parts else ''))
+    report.lines.append(f'{prop.code} {prop.name}: {verb}' + (f' ({"; ".join(parts)})' if parts else ''))

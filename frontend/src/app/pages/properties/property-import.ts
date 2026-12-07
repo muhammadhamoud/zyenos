@@ -61,7 +61,7 @@ import { ImportPage, ImportResult, PropertyAdminApi } from './admin.api';
         <form class="card" #up (submit)="$event.preventDefault()">
           <div class="card-body">
             <h2 class="font-semibold"><span class="setup-step">2</span> Load the filled template</h2>
-            <p class="mt-1 text-sm text-slate-500">A row matches a property by its resort code: properties of the organization are updated, new resort codes are created. For a new property, empty cells take the PMS values when the loader already knows the resort. An empty cell keeps what is stored, nothing is deleted, and any problem means nothing is saved. <em>Check</em> shows what loading would do. A .csv with the template's headers works too (choose its organization above).</p>
+            <p class="mt-1 text-sm text-slate-500">A row matches a property by its code: properties of the organization are updated, a new or empty code creates a property. Several properties may share a resort code. For a new property, empty cells take the PMS values when the loader already knows the resort. An empty cell keeps what is stored, nothing is deleted, and any problem means nothing is saved. <em>Check</em> shows what loading would do. A .csv with the template's headers works too (choose its organization above).</p>
             <div class="mt-4 max-w-xl">
               <input type="file" name="file" accept=".xlsx,.csv" class="field w-full" aria-label="Filled template (.xlsx or .csv)">
             </div>

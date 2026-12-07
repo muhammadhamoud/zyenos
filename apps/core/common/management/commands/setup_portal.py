@@ -199,7 +199,7 @@ class Command(BaseCommand):
             return OK, f'{master.resort}: standards in {coverage(master)} of {total} domains', ''
         sources = []
         for ref in self.o['standard_from']:
-            p = Property.objects.filter(resort__iexact=ref).first()
+            p = Property.by_ref(ref)
             if p is None:
                 raise CommandError(f'--standard-from: no property {ref}.')
             sources.append(p)

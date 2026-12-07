@@ -15,7 +15,6 @@ A user sees a report when a property in their working scope subscribes to its gr
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import Q
 from django.utils.text import slugify
 
 from apps.powerbi.embedded.models import PowerBIReport, PropertyReportGroupSubscription, ReportGroup
@@ -54,7 +53,7 @@ class Command(BaseCommand):
         if o['subscribe_all']:
             props = list(Property.objects.filter(is_active=True))
         for ref in o['subscribe']:
-            p = Property.objects.filter(Q(resort__iexact=ref) | Q(code__iexact=ref)).first()
+            p = Property.by_ref(ref)
             if p is None:
                 raise CommandError(f'No property {ref}.')
             props.append(p)

@@ -190,14 +190,10 @@ class PropertyForm(StyledFormMixin, forms.ModelForm):
                 'domain_keys': self.cleaned_data.get('mapping_domains') or None}
 
     def clean_resort(self):
+        # Several properties may share a resort (the code tells them apart; code + resort are unique).
         resort = (self.cleaned_data.get('resort') or '').strip().upper()
         if not resort:
             return resort
-        others = Property.objects.filter(resort__iexact=resort)
-        if self.instance.pk:
-            others = others.exclude(pk=self.instance.pk)
-        if others.exists():
-            raise ValidationError(f'Resort {resort} is already a property.')
         if self.manual and not self.instance.pk:
             from apps.properties.core.attributes import opera_resorts_to_set_up
             if any((r.get('resort') or '').upper() == resort for r in opera_resorts_to_set_up()):
