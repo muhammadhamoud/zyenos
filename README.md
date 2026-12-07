@@ -100,28 +100,11 @@ npm run build:css
 
 Then set `TAILWIND_USE_CDN=False` in `.env`, or use `config.settings.prod`, which already forces the CDN off.
 
-## Demo users
+## Demo data
 
-After `seed_all_demo`, the following demo users are created with password `DemoPass123!`:
+All demo data lives in one app, [apps/demos](apps/demos/README.md): `demo_seed` (organizations `ZDEMO-…`, properties `ZD0001…`, users `role.nnnnn@demo.invalid`, mappings and figures cloned from the real properties), `demo_benchmark` (page timings), `demo_status` and `demo_purge --yes`. They refuse to run unless `DEMOS_ALLOWED=True`, and are meant only for a copy of the database.
 
-- `admin@zyenos.local`
-- `manager@zyenos.local`
-- `operator@zyenos.local`
-- `merchant@zyenos.local` (Owner role)
-- `viewer@zyenos.local`
-
-## Demo seed commands
-
-```bash
-python manage.py seed_roles
-python manage.py seed_properties
-python manage.py seed_demo_users
-python manage.py seed_notifications_demo
-python manage.py seed_powerbi_demo
-python manage.py seed_dataops_demo
-python manage.py seed_mapping_defaults
-python manage.py seed_all_demo
-```
+Reference data that a new portal needs is not demo data and stays with its app: `seed_roles`, `seed_job_titles`, `seed_mapping_defaults`, the currencies (migration `exchange.0002`) and the help center content (migration `helpcenter.0002`). `setup_portal` runs what is needed.
 
 ## Importing real properties from CSV
 
@@ -893,6 +876,7 @@ Its comments list the server memory settings to raise. The defaults are 128 MB `
 | 2026-12-07 | **Alerts are snackbars in the bottom-right corner** (they no longer push the page down). Angular: `shared/snackbar.ts` (`Snackbar.show(text, level)` plus success/info/warning/error, with the host in the app root). Snackbars close by themselves (6 s, warnings 8 s, errors 10 s), pause while the pointer is on them, close with ×, show at most 4, and merge repeats. Every page's inline notice, error and flash box became one: saves, syncs, bulk mapping, the mappings import start, Copy and Standard mappings, users and welcome e-mails, profile and password, properties, organizations, attributes, exchange rates, Data overview reload requests, help tickets, budget and forecast actions, a clean budget file load, and the budget editor's errors. A notice handed over by navigation (`state: { notice, level }`) is shown once by the host and then removed from the history, so Back doesn't show it again. Still on the page, because they are content to read or fix, not alerts: "not available to you" notes, form field errors, the mappings import result with its problems, and a failed budget file load with its rows to fix. Django pages: `partials/toasts.html` and `toasts.js` render messages as the same snackbars, stacked above the background-job cards (`.corner-stack` in `base.html`), signed-out pages included. Checked in headless Edge: a mappings import shows the info snackbar at the bottom right with the page unchanged; the Django overview has the fixed corner stack. 72 tests pass. |
 | 2026-12-07 | **Page title transitions.** The header no longer blanks to "Loading…" between pages. While the next page loads (its code or the data that names it), the previous title stays, dimmed, with a light sweep across it. The new title then fades and rises in from a soft blur, and the subtitle follows 80 ms later, animating only when it changes. A shimmering skeleton shows only on the very first load. It also fixes a blink where a page's own title (e.g. a report group) fell back to the route's title for a moment while leaving (`Shell.navigating`, `shownHeading`, `pending`; CSS in `frontend/src/styles.css`, off with reduced motion). Checked in headless Edge: going from Users to a user keeps "Users" dimmed (`is-pending`), then shows the user's name. |
 | 2026-12-07 | **Dashboard opens on TM (this month)** instead of MTD (`MetricsView.default_period`, also used by the Angular API). Checked: `/app/dashboard` shows TM selected. |
+| 2026-12-07 | **Clean-up: demo seeds.** All demo data now comes from `apps/demos` only. Removed the older demo seed commands, which invented data and which nothing used except each other: `seed_all_demo`, `seed_properties`, `seed_demo_users` (fixed password `DemoPass123!`), `seed_notifications_demo`, `seed_powerbi`, `seed_powerbi_demo`, `seed_dataops_demo`, the unused wrapper `seed_booking_source_defaults`, and the now empty `apps/notifications/inbox/management` package. Reference data stays where it is (`seed_roles`, `seed_job_titles`, `seed_mapping_defaults`, currencies, help content). The README's *Demo users* and *Demo seed commands* sections became *Demo data*; `docs/SETUP_GUIDE.md` and `docs/DEPLOYMENT.md` were updated. `check` is clean and 72 tests pass. |
 
 ## Deployment notes
 

@@ -479,7 +479,6 @@ Rate codes are synced after segmentations and origins, which they link to. Codes
 | `forecast_system [--resort X] [--changed] [--no-backtest]` | System forecast (machine learning + pickup) for the properties with reservations; `run_load.bat` runs it with `--changed` | Yes |
 | `seed_roles`, `seed_job_titles` | Role groups, job titles (adds what is missing) | Yes |
 | `createsuperuser` | A site owner | Yes |
-| `seed_all_demo` | Demo organizations, users and data. Only on a test database. | Yes |
 | `demo_seed --properties N`, `demo_benchmark`, `demo_purge --yes`, `demo_status` | Demo data at scale and page timings (section 16). Only with `DEMOS_ALLOWED=True` on a copy. | Yes (`demo_purge` needs `--yes`) |
 | `check`, `test`, `python scripts/smoke.py` | Configuration check, unit tests, every main page | No |
 

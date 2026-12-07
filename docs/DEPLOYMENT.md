@@ -43,7 +43,7 @@ Run these from `dajngo/bi` on your own machine.
 | The GitHub repository is **private** | GitHub → repository → *Settings* → *General* → *Danger zone* shows "Make public" when it is private |
 | `.env` is not tracked | `git ls-files .env` prints nothing |
 | No database, logs or uploads are tracked | `git status --short --untracked-files=all` lists no `.sqlite3`, `media/`, `logs/`, `.xml` or `.xlsx` files |
-| No real passwords in the code | Passwords come from `.env` only. `seed_demo_users.py` holds a demo-only password for demo users on a test database |
+| No real passwords in the code | Passwords come from `.env` only (demo users: `DEMOS_PASSWORD`, or a random one printed by `demo_seed`) |
 | Git knows who you are | `git config user.name "Your Name"` and `git config user.email you@company.com` (once per machine) |
 
 **Migrations were rebuilt.** The old migration files of several apps (`kpi`, `metrics`, `security`, `files`, `ingestion`, …) are deleted and replaced by new `0001_initial` files. This works for a new database and for a copy of the current database (section 5B), which already records the new migrations. Do not run the new code against an old database that still has the old migration history. Copy the current database instead.
