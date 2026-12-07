@@ -15,6 +15,9 @@ export class SessionStore {
   readonly reportMenu = signal<ReportMenuGroup[]>([]);
   /** Bumped on every scope change: pages that depend on the scope reload their data. */
   readonly scopeVersion = signal(0);
+  /** Bumped after a property, portfolio, cluster or organization is saved or deleted (scope-refresh.interceptor):
+   *  the scope picker fetches its choices again. */
+  readonly scopeOptionsVersion = signal(0);
 
   readonly user = computed(() => this.data()?.user);
   readonly site = computed(() => this.data()?.site);
@@ -47,6 +50,17 @@ export class SessionStore {
     } catch {
       return false;
     }
+  }
+
+  scopeOptionsChanged(): void { this.scopeOptionsVersion.update(v => v + 1); }
+
+  /** The working scope as the server now has it (e.g. after its portfolio was deleted): scope, Reports menu and
+   *  the pages' data follow, without reloading the app. */
+  async refreshScope(): Promise<void> {
+    const data = await firstValueFrom(this.api.bootstrap());
+    this.scope.set(data.scope);
+    this.reportMenu.set(data.report_menu);
+    this.scopeVersion.update(v => v + 1);
   }
 
   /** New header counts from an API answer (after reading a notification, dismissing an announcement, …). */

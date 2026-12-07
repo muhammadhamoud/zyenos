@@ -1,5 +1,5 @@
 import { RouterLink } from '@angular/router';
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Subject, debounceTime, distinctUntilChanged, switchMap, of } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiService } from '../core/api.service';
@@ -34,7 +34,12 @@ export class ScopePicker {
       switchMap(q => this.api.scopeOptions(q)),
       takeUntilDestroyed(),
     ).subscribe(o => this.options.set(o));
-    this.api.scopeOptions().subscribe(o => this.options.set(o));   // the first choices, ready before a click
+    // The first choices, ready before a click; again (with the current search) after a property, portfolio, cluster
+    // or organization was saved or deleted, so a new one is there at once.
+    effect(() => {
+      this.session.scopeOptionsVersion();
+      untracked(() => this.api.scopeOptions(this.q().trim() || undefined).subscribe(o => this.options.set(o)));
+    });
   }
 
   toggle() {

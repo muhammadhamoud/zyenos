@@ -88,7 +88,7 @@ export class PortfoliosPage {
     if (!await askConfirm({ title: 'Delete portfolio', message: `Delete the portfolio "${p.name}"? Its properties are not affected.`, ok: 'Delete', tone: 'danger' })) return;
     this.api.deletePortfolio(p.id).subscribe(() => {
       this.data.update(d => d && { ...d, items: d.items.filter(x => x.id !== p.id) });
-      if (this.session.scope()?.value === `portfolio:${p.id}`) location.reload();   // it was the working scope
+      if (this.session.scope()?.value === `portfolio:${p.id}`) this.session.refreshScope();   // it was the working scope
     });
   }
 }
