@@ -208,11 +208,19 @@ def _opera_rows(where: str = '', params=()) -> list[dict]:
     if not opera_data_available():
         return []
     with opera_cursor() as cur:
-        cur.execute('select to_regclass(%s) is not null', [f'{schema}.property_def'])
-        if not cur.fetchone()[0]:
+        cur.execute('select to_regclass(%s) is not null, to_regclass(%s) is not null',
+                    [f'{schema}.property_def', f'{schema}.extract_runs'])
+        has_defs, has_runs = cur.fetchone()
+        if not has_defs:
             return []
+        # total_rooms: the sellable room count of the latest daily file (<KWARGS> NUMBER_ROOMS, config.extract_runs)
+        rooms = ""
+        if has_runs:
+            rooms = (" || jsonb_build_object('total_rooms', (select er.total_rooms "
+                     f'from "{schema}".extract_runs er where upper(er.resort) = upper(pd.resort) '
+                     "order by er.business_date desc limit 1))")
         cur.execute(
-            "select to_jsonb(pd) - 'row_id' - 'row_hash' - 'source_file' "
+            f"select (to_jsonb(pd) - 'row_id' - 'row_hash' - 'source_file'){rooms} "
             f'from "{schema}".property_def pd {where} order by pd.resort',
             list(params),
         )

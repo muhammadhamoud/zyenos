@@ -1157,6 +1157,17 @@ class AppPropertyPagesApiTests(TestCase):
         add = a.post(url, {'add_attribute': {'label': 'Brand Y', 'data_type': 'text'}}, content_type='application/json').json()
         self.assertTrue(add['edit'].startswith('attr_'))
 
+    def test_new_property_from_opera_takes_total_rooms(self):
+        """Step 2 from a PMS resort: name and city from property_def, total rooms from the latest daily file (KWARGS)."""
+        from unittest import mock
+        row = {'resort': 'KWG1', 'name': 'Kwargs Hotel', 'city': 'Dubai', 'country_code': 'AE', 'currency_code': 'AED',
+               'timezone_region': 'Asia/Dubai', 'total_rooms': 491}
+        with mock.patch('apps.properties.core.views.opera_resorts_to_set_up', return_value=[row]):
+            f = self.login(self.site).get('/api/app/properties/new/?resort=KWG1').json()
+        values = self.values(f['form'])
+        self.assertEqual((values['name'], str(values['total_rooms'])), ('Kwargs Hotel', '491'))   # still editable
+        self.assertFalse({x['name']: x for x in f['form']['fields']}['total_rooms']['disabled'])
+
     def test_new_property_and_setup(self):
         a = self.login(self.admin)
         self.assertEqual(a.get('/api/app/properties/new/').status_code, 403)

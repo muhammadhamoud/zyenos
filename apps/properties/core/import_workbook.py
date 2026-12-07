@@ -367,6 +367,8 @@ def load_import_file(file, user, *, organization=None, check_only=False, set_up_
             for key, opera_key in (('name', 'name'), ('city', 'city'), ('country', 'country_code'), ('currency', 'currency_code')):
                 if not row.get(key) and od.get(opera_key):
                     row[key] = str(od[opera_key]).strip()
+            if not row.get('total_rooms') and od.get('total_rooms'):   # the latest daily file's room count
+                row['total_rooms'] = str(od['total_rooms'])
             if not row.get('timezone'):
                 zone = str(od.get('timezone_region') or '').strip()
                 country = normalize_country(row.get('country', '')).upper()

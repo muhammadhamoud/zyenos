@@ -48,8 +48,9 @@ def can_manage_organization(user, organization) -> bool:
 
 # Property field -> Opera config.property_def column. Filled from Opera and locked when Opera has a value.
 OPERA_LOCKED = {'resort': 'resort', 'country': 'country_code', 'currency': 'currency_code', 'timezone': 'timezone_region'}
-# Prefilled from Opera on creation, still editable (the portal name can be shorter than Opera's).
-OPERA_PREFILL = {'name': 'name', 'city': 'city'}
+# Prefilled from Opera on creation, still editable (the portal name can be shorter than Opera's). total_rooms is the
+# sellable room count of the latest daily file (<KWARGS> NUMBER_ROOMS, config.extract_runs), not a property_def column.
+OPERA_PREFILL = {'name': 'name', 'city': 'city', 'total_rooms': 'total_rooms'}
 # Where a new property's mappings (groups, categories, standard codes per domain) come from.
 # (The service also knows 'standard', USALI Standard whatever the organization uses: an organization now picks
 # USALI Standard as its standard mapping instead, so the pages no longer offer it.)
