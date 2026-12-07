@@ -3,19 +3,26 @@ Serve the built Angular app (frontend/, `npm run build`) at /app/.
 
 The build lives in frontend/dist/zyenos-app/browser and is committed (the server runs no npm). Files with a hash in
 their name are cached for a year; everything else under /app/ (a deep link such as /app/dashboard) gets index.html,
-so Angular's router takes over. Signed-out visitors go to the Django login first and come back.
+so Angular's router takes over.
+
+Signed-out visitors may open the build's files and the account pages (PUBLIC: sign in, password reset, signed out);
+any other page sends them to /app/login?next=<that page> and back after signing in. A signed-in visitor opening
+/app/login goes straight on to `next`.
 """
 
 import mimetypes
+import re
 from pathlib import Path
+from urllib.parse import urlencode
 
 from django.conf import settings
-from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect
 from django.views.decorators.http import require_GET
 
 DIST = Path(getattr(settings, 'FRONTEND_DIST', settings.BASE_DIR / 'frontend' / 'dist' / 'zyenos-app' / 'browser'))
 YEAR = 60 * 60 * 24 * 365
+# The Angular routes that open without a session (app.routes.ts, the `public` group).
+PUBLIC = re.compile(r'^(login|signed-out|password-reset(/sent)?|reset/complete|reset/[^/]+/[^/]+)/?$')
 
 
 @require_GET
@@ -30,11 +37,17 @@ def asset(request, path):
     return response
 
 
-@login_required
 @require_GET
 def index(request, path=''):
     if path and (DIST / path).is_file():
         return asset(request, path)
+    public = bool(PUBLIC.match(path))
+    if not request.user.is_authenticated and not public:
+        target = request.get_full_path()
+        return HttpResponseRedirect('/app/login' + ('?' + urlencode({'next': target}) if target.rstrip('/') != '/app' else ''))
+    if request.user.is_authenticated and path.rstrip('/') == 'login':
+        from apps.api.app.auth import safe_next
+        return HttpResponseRedirect(safe_next(request, request.GET.get('next')))
     index_file = DIST / 'index.html'
     if not index_file.is_file():
         return HttpResponse('The Angular app is not built yet: run `npm run build` in frontend/.', status=503,

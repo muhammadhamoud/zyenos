@@ -7,6 +7,9 @@ import { ThemeService } from './core/theme.service';
 import { authInterceptor } from './core/auth.interceptor';
 import { progressInterceptor } from './core/progress';
 
+/** The sign-in and account pages (app.routes.ts, first group): no session, so no bootstrap. */
+export const PUBLIC_PATHS = /^\/app\/(login|signed-out|password-reset(\/sent)?|reset\/complete|reset\/[^/]+\/[^/]+)\/?$/;
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
@@ -17,8 +20,9 @@ export const appConfig: ApplicationConfig = {
       withXsrfConfiguration({ cookieName: 'csrftoken', headerName: 'X-CSRFToken' }),
       withInterceptors([progressInterceptor, authInterceptor]),
     ),
-    // Load the user, menus and scope once, before the first page shows.
+    // Load the user, menus and scope once, before the first page shows (not on the sign-in pages: no session yet).
     provideAppInitializer(async () => {
+      if (PUBLIC_PATHS.test(location.pathname)) return;
       const session = inject(SessionStore);
       const theme = inject(ThemeService);   // inject() only works before the first await
       await session.load();

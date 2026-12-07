@@ -5,6 +5,20 @@ import { Shell } from './layout/shell';
  *  When a section is ported, add its route here and its Django URL name to ANGULAR_ROUTES in
  *  apps/api/app/navigation.py, so the menus switch to it. */
 export const routes: Routes = [
+  // Sign-in and account pages: open without a session, no shell (apps/api/app/auth.py). Keep this list the same as
+  // PUBLIC_PATHS in app.config.ts and spa.PUBLIC in apps/api/app/spa.py.
+  {
+    path: '',
+    loadComponent: () => import('./pages/account/account-layout').then(m => m.AccountLayout),
+    children: [
+      { path: 'login', title: 'Sign in', loadComponent: () => import('./pages/account/account-pages').then(m => m.LoginPage) },
+      { path: 'password-reset', title: 'Reset your password', loadComponent: () => import('./pages/account/account-pages').then(m => m.PasswordResetPage) },
+      { path: 'password-reset/sent', title: 'Check your e-mail', loadComponent: () => import('./pages/account/account-pages').then(m => m.ResetSentPage) },
+      { path: 'reset/complete', title: 'Password saved', loadComponent: () => import('./pages/account/account-pages').then(m => m.ResetCompletePage) },
+      { path: 'reset/:uid/:token', title: 'Choose a new password', loadComponent: () => import('./pages/account/account-pages').then(m => m.PasswordSetPage) },
+      { path: 'signed-out', title: 'Signed out', loadComponent: () => import('./pages/account/account-pages').then(m => m.SignedOutPage) },
+    ],
+  },
   {
     path: '',
     component: Shell,

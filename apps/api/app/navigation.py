@@ -85,6 +85,13 @@ ANGULAR_ROUTES = {
     'users:create': '/users/new',
     'users:detail': '/users/{pk}',
     'users:update': '/users/{pk}/edit',
+    # Sign-in and account pages (open without a session; apps/api/app/auth.py, spa.PUBLIC). The reset e-mail's link
+    # still names the Django URL, which sends on to the Angular page.
+    'login': '/login',
+    'password_reset': '/password-reset',
+    'password_reset_done': '/password-reset/sent',
+    'password_reset_confirm': '/reset/{uidb64}/{token}',
+    'password_reset_complete': '/reset/complete',
 }
 
 

@@ -61,9 +61,17 @@ export class SessionStore {
     if (d) this.data.set({ ...d, user });
   }
 
-  /** Signed out (or the session ended): Django's login page, then back here. */
+  /** Signed out (or the session ended): the sign-in page, then back here. */
   toLogin(): void {
-    const next = location.pathname + location.search;
-    location.href = `/accounts/login/?next=${encodeURIComponent(next)}`;
+    const next = location.pathname + location.search + location.hash;
+    location.href = `/app/login?next=${encodeURIComponent(next)}`;
+  }
+
+  /** Sign out: end the session, then the signed-out page (a full load, so nothing of this session stays in memory). */
+  logout(): void {
+    this.api.logout().subscribe({
+      next: r => location.assign(r.next),
+      error: () => location.assign('/app/signed-out'),
+    });
   }
 }

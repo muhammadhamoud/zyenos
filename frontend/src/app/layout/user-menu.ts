@@ -48,13 +48,10 @@ interface MenuRow { label: string; icon: string; tone: string; link: string; sho
               }
             }
             <div class="my-2 border-t border-slate-200 dark:border-slate-700"></div>
-            <form method="post" [action]="links()['logout']">
-              <input type="hidden" name="csrfmiddlewaretoken" [value]="csrf()">
-              <button type="submit" class="app-bar-menu-link flex w-full items-center rounded-xl text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
-                <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"><i class="fas fa-sign-out-alt"></i></span>
-                <span>Logout</span>
-              </button>
-            </form>
+            <button type="button" (click)="session.logout()" class="app-bar-menu-link flex w-full items-center rounded-xl text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
+              <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"><i class="fas fa-sign-out-alt"></i></span>
+              <span>Logout</span>
+            </button>
           </div>
         </div>
       }
@@ -85,5 +82,4 @@ export class UserMenu {
     return { path, fragment };
   }
 
-  csrf(): string { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/) || [])[1] ?? ''; }
 }

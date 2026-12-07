@@ -24,7 +24,7 @@ class AppApiTests(TestCase):
         self.assertEqual(c.get('/api/app/bootstrap/').status_code, 403)
         r = c.get('/app/dashboard')
         self.assertEqual(r.status_code, 302)
-        self.assertIn('/accounts/login/?next=/app/dashboard', r['Location'])
+        self.assertEqual(r['Location'], '/app/login?next=%2Fapp%2Fdashboard')
 
     def test_bootstrap(self):
         c = self.client_for(self.owner)
@@ -549,6 +549,96 @@ class AngularRedirectTests(TestCase):
         self.assertEqual(self.c.get(url + '?classic=0').status_code, 302)
         with self.settings(ANGULAR_FRONTEND=False):
             self.assertEqual(self.c.get(url).status_code, 200)
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class AppAuthApiTests(TestCase):
+    """Sign in, sign out and password reset in the Angular app: open pages, CSRF, lock-out, safe `next`, one-time links."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.usermanagement.users.models import User
+        cls.user = User.objects.create_user(email='anna@example.com', username='anna', password='Old-pass-123')
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()   # lock-out counters and the login throttle
+        self.c = Client(enforce_csrf_checks=True)
+        self.state = self.c.get('/api/app/auth/').json()
+
+    def post(self, url, data):
+        import json
+        return self.c.post(url, json.dumps(data), content_type='application/json',
+                           HTTP_X_CSRFTOKEN=self.c.cookies['csrftoken'].value)
+
+    def test_open_pages(self):
+        self.assertFalse(self.state['authenticated'])
+        self.assertIn('sign_in_title', self.state['site'])
+        for path in ('/app/login', '/app/password-reset', '/app/password-reset/sent', '/app/reset/MQ/abc-123',
+                     '/app/reset/complete', '/app/signed-out'):
+            self.assertEqual(self.c.get(path).status_code, 200, path)
+        self.assertEqual(self.c.get('/app/users')['Location'], '/app/login?next=%2Fapp%2Fusers')
+        self.assertEqual(self.c.get('/app/')['Location'], '/app/login')
+        # The Django account pages send on to the Angular ones, `next` included.
+        self.assertEqual(self.c.get('/accounts/login/?next=/planning/budget/')['Location'], '/app/login?next=%2Fplanning%2Fbudget%2F')
+        self.assertEqual(self.c.get('/accounts/password-reset/')['Location'], '/app/password-reset')
+        self.assertEqual(self.c.get('/accounts/reset/MQ/abc-123/')['Location'], '/app/reset/MQ/abc-123')
+
+    def test_login(self):
+        import json
+        body = {'username': 'anna', 'password': 'Old-pass-123', 'next': '/app/planning/budget'}
+        r = self.c.post('/api/app/auth/login/', json.dumps(body), content_type='application/json')
+        self.assertEqual(r.status_code, 403)                                           # no CSRF token
+        r = self.post('/api/app/auth/login/', {**body, 'password': 'wrong'})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('__all__', r.json()['errors'])
+        self.assertEqual(self.c.get('/api/app/bootstrap/').status_code, 403)
+        r = self.post('/api/app/auth/login/', body)
+        self.assertEqual(r.json(), {'next': '/app/planning/budget'})
+        self.assertEqual(self.c.get('/api/app/bootstrap/').status_code, 200)
+        self.assertEqual(self.c.get('/app/login?next=/app/users')['Location'], '/app/users')   # signed in: straight on
+        r = self.post('/api/app/auth/logout/', {})
+        self.assertEqual(r.json()['next'], '/app/signed-out')
+        self.assertEqual(self.c.get('/api/app/bootstrap/').status_code, 403)
+
+    def test_next_stays_on_site(self):
+        for bad in ('https://evil.example/x', '//evil.example/x', 'javascript:alert(1)', ''):
+            self.assertEqual(self.c.get('/api/app/auth/', {'next': bad}).json()['next'], '/app/', bad)
+            self.c.cookies.pop('sessionid', None)
+            r = self.post('/api/app/auth/login/', {'username': 'anna', 'password': 'Old-pass-123', 'next': bad})
+            self.assertEqual(r.json()['next'], '/app/', bad)
+
+    def test_lockout(self):
+        from django.test import override_settings as o
+        with o(LOGIN_FAILURE_LIMIT=3):
+            for _ in range(3):
+                self.assertEqual(self.post('/api/app/auth/login/', {'username': 'anna', 'password': 'bad'}).status_code, 400)
+            r = self.post('/api/app/auth/login/', {'username': 'anna', 'password': 'Old-pass-123'})
+            self.assertEqual(r.status_code, 400)
+            self.assertIn('Too many', r.json()['errors']['__all__'][0])
+
+    def test_password_reset(self):
+        import re
+        from django.core import mail
+        r = self.post('/api/app/auth/password-reset/', {'email': 'nobody@example.com'})
+        self.assertEqual((r.status_code, len(mail.outbox)), (200, 0))                 # same answer, no e-mail
+        r = self.post('/api/app/auth/password-reset/', {'email': 'anna@example.com'})
+        self.assertEqual(r.json()['next'], '/app/password-reset/sent')
+        self.assertEqual(len(mail.outbox), 1)
+        uid, token = re.search(r'/accounts/reset/([^/]+)/([^/]+)/', mail.outbox[0].body).groups()
+        self.assertEqual(self.c.get(f'/accounts/reset/{uid}/{token}/')['Location'], f'/app/reset/{uid}/{token}')
+        api = f'/api/app/auth/reset/{uid}/{token}/'
+        self.assertTrue(self.c.get(api).json()['valid'])
+        self.assertFalse(self.c.get(f'/api/app/auth/reset/{uid}/wrong-token/').json()['valid'])
+        r = self.post(api, {'new_password1': 'New-pass-456!', 'new_password2': 'different'})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('new_password2', r.json()['errors'])
+        r = self.post(api, {'new_password1': 'New-pass-456!', 'new_password2': 'New-pass-456!'})
+        self.assertEqual(r.json()['next'], '/app/reset/complete')
+        self.assertFalse(self.c.get(api).json()['valid'])                                # works once
+        self.assertEqual(self.post(api, {'new_password1': 'x', 'new_password2': 'x'}).status_code, 400)
+        r = self.post('/api/app/auth/login/', {'username': 'anna@example.com', 'password': 'New-pass-456!'})
+        self.assertEqual(r.status_code, 200)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'], EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')

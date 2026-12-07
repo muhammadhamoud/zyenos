@@ -10,6 +10,7 @@ export class ApiService {
   private base = '/api/app';
 
   bootstrap() { return this.http.get<Bootstrap>(`${this.base}/bootstrap/`); }
+  logout() { return this.http.post<{ next: string }>(`${this.base}/auth/logout/`, {}); }
 
   scopeOptions(q = '') {
     return this.http.get<ScopeOptions>(`${this.base}/scope/options/`, { params: q ? { q } : {} });
