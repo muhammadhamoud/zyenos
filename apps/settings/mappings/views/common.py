@@ -1352,6 +1352,38 @@ class DomainDetailInlineNameUpdateView(BaseDomainInlineTextUpdateView):
         return super().dispatch(request, *args, **kwargs)
 
 
+class DomainDetailInlineCommissionUpdateView(BaseDomainInlineTextUpdateView):
+    """Rate codes only: the commission % typed in the list (the Angular rate code list). Empty clears it."""
+
+    model_key = 'detail_model'
+    field_name = 'commission_percent'
+
+    def dispatch(self, request, *args, **kwargs):
+        if self.kwargs.get('domain') != 'rate-codes':
+            raise Http404('Only rate codes have a commission.')
+        return super().dispatch(request, *args, **kwargs)
+
+    def apply(self, obj, raw):
+        from decimal import Decimal, InvalidOperation
+        text = str(raw if raw is not None else '').strip().rstrip('%').strip().replace(',', '.')
+        if text:
+            try:
+                value = Decimal(text)
+            except InvalidOperation:
+                return 'Commission % must be a number, e.g. 10 or 12.5.'
+            if not value.is_finite() or value < 0 or value > 100:
+                return 'Commission % must be between 0 and 100.'
+            if value != value.quantize(Decimal('0.01')):
+                return 'Commission % can have at most 2 decimals.'
+        else:
+            value = None
+        obj.commission_percent = value
+        obj.updated_by = self.request.user
+        obj.save(update_fields=['commission_percent', 'updated_by', 'updated_at'])
+        obj.refresh_from_db()
+        return None
+
+
 class BaseDomainOptionsView(MappingManageMixin, DomainViewMixin, View):
     model_key = None
     allow_missing_model = True  # mapping options fall back to the detail's FK target (rate codes)

@@ -46,11 +46,13 @@ export class MappingsApi {
   }
 }
 
-export interface ListCell { type: 'text' | 'name' | 'rel'; value?: string; field?: string; id?: number | null; display?: string; }
+export interface ListCell { type: 'text' | 'name' | 'rel' | 'percent'; value?: string; field?: string; id?: number | null; display?: string; hint?: string; }
 export interface ListRow { id: number; property_id: number; cells: ListCell[]; active: boolean; review: boolean; edit: Link | null; view: Link | null; }
 export interface MappingList {
   domain: { key: string; label: string; description: string; group_label: string; has_group: boolean; has_category: boolean; two_level: boolean;
             levels: { key: string; label: string; route: string | null }[]; create: Link & { label: string }; hierarchy: Link; calendar: Link | null; export: string };
+  /** Rate codes: the lists their mappings come from (Segmentation, Origins, Booking sources), to remap first. */
+  related: (Link & { label: string; icon: string })[];
   level: string;
   filters: { q: string; property: string; is_active: string; review_required: string; unmapped: string };
   review_filter: boolean;

@@ -44,6 +44,16 @@ const EMPTY: Filters = { q: '', property: '', is_active: '', review_required: ''
             </div>
           </div>
 
+          @if (d.related.length) {
+            <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-violet-200 bg-violet-50/60 px-3 py-2 text-sm text-slate-600 dark:border-violet-500/30 dark:bg-violet-500/5 dark:text-slate-300">
+              <i class="fas fa-info-circle text-violet-500"></i>
+              <span class="mr-1">Rate codes take their standard codes from their market segment and origin: remap those first.</span>
+              @for (l of d.related; track l.label) {
+                <a [appGo]="l" class="btn btn-secondary btn-sm"><i class="text-xs" [class]="l.icon"></i> {{ l.label }}</a>
+              }
+            </div>
+          }
+
           <form class="mt-3 flex flex-wrap items-center gap-3" (submit)="$event.preventDefault(); go(1)">
             <div class="relative min-w-[14rem] flex-1">
               <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
@@ -123,6 +133,18 @@ const EMPTY: Filters = { q: '', property: '', is_active: '', review_required: ''
                           } @else if (d.can_manage) {
                             <button type="button" class="map-cell" (click)="editing.set(key(r, c))" title="Rename">{{ c.value || '—' }} <i class="fas fa-pen text-[9px] opacity-40"></i></button>
                           } @else { {{ c.value || '—' }} }
+                        }
+                        @case ('percent') {
+                          @if (d.can_manage && editing() === key(r, c)) {
+                            <span class="inline-flex items-center gap-1">
+                              <input type="number" min="0" max="100" step="0.01" inputmode="decimal" class="field w-24" [value]="c.value" aria-label="Commission %"
+                                     (keydown.enter)="savePercent(r, c, $any($event.target).value)" (keydown.escape)="editing.set('')"
+                                     (blur)="savePercent(r, c, $any($event.target).value)" autofocus>%</span>
+                          } @else if (d.can_manage) {
+                            <button type="button" class="map-cell" (click)="editing.set(key(r, c))" title="Set the commission %">
+                              @if (c.display) { {{ c.display }} } @else { <span class="text-slate-400">{{ c.hint || 'Set %' }}</span> }
+                              <i class="fas fa-pen text-[9px] opacity-40"></i></button>
+                          } @else { {{ c.display || c.hint || '—' }} }
                         }
                         @default { {{ c.value }} }
                       }
@@ -235,6 +257,17 @@ export class MappingListPage {
     const d = this.data()!;
     this.api.saveCell(d.domain.key, d.level, r.id, 'name', value).subscribe({
       next: res => this.patch(r, c, { value: res.value }),
+      error: e => this.fail(r, c, e),
+    });
+  }
+
+  savePercent(r: ListRow, c: ListCell, value: string) {
+    if (this.editing() !== this.key(r, c)) return;   // Enter already saved it (blur follows)
+    this.editing.set('');
+    if (value.trim() === (c.value ?? '')) return;
+    const d = this.data()!;
+    this.api.saveCell(d.domain.key, d.level, r.id, 'commission_percent', value.trim()).subscribe({
+      next: res => { this.errors.update(x => { const n = { ...x }; delete n[this.key(r, c)]; return n; }); this.patch(r, c, { value: res.value, display: res.display }); },
       error: e => this.fail(r, c, e),
     });
   }

@@ -41,7 +41,36 @@ INLINE = {
     ('detail', 'mapping'): (v.DomainDetailInlineMappingUpdateView, lambda c, k: c.get('has_details')),
     ('detail', 'origin'): (v.DomainDetailInlineOriginUpdateView, lambda c, k: k == 'rate-codes'),
     ('detail', 'name'): (v.DomainDetailInlineNameUpdateView, lambda c, k: c.get('has_details')),
+    ('detail', 'commission_percent'): (v.DomainDetailInlineCommissionUpdateView, lambda c, k: k == 'rate-codes'),
 }
+
+# Rate codes take their standard codes from their market segment and origin: their list links to those lists (and
+# to booking sources), so they can be remapped first. Same property filter as the rate code list.
+RATE_CODE_SOURCES = (('segmentations', 'Segmentation', 'fas fa-layer-group'), ('origins', 'Origins', 'fas fa-route'),
+                     ('booking-sources', 'Booking sources', 'fas fa-network-wired'))
+
+
+def _commission(o):
+    """The rate code's commission cell: the % (editable in the list), else what the PMS flags."""
+    pct = o.commission_percent
+    value = f'{pct.normalize():f}' if pct is not None else ''
+    hint = 'Commissionable' if o.commissionable == 'Y' else ('Not commissionable' if o.commissionable == 'N' else '')
+    return {'type': 'percent', 'field': 'commission_percent', 'value': value,
+            'display': f'{value}%' if value else '', 'hint': hint}
+
+
+def _related(domain, request):
+    if domain != 'rate-codes':
+        return []
+    prop = request.GET.get('property', '')
+    out = []
+    for key, label, icon in RATE_CODE_SOURCES:
+        target = link('settings_mappings:detail-list', domain=key)
+        if not (target['route'] or target['href']):
+            continue
+        q = f'?property={prop}' if prop.isdigit() else ''
+        out.append({'label': label, 'icon': icon, **_with_query(target, q)})
+    return out
 
 
 def _config(domain):
@@ -123,9 +152,7 @@ def _rows(level, config, domain, objects, query):
         if level == 'detail':
             cells.append({'type': 'name', 'field': 'name', 'value': o.name or ''})
             if domain == 'rate-codes':
-                cells += [rel('mapping', o, choice_label(o.mapping)), rel('origin', o, choice_label(o.origin)),
-                          text(f"{o.commission_percent.normalize():f}%" if o.commission_percent is not None else
-                               ('Commissionable' if o.commissionable == 'Y' else ''))]
+                cells += [rel('mapping', o, choice_label(o.mapping)), rel('origin', o, choice_label(o.origin)), _commission(o)]
             else:
                 if config.get('has_category') or config.get('two_level'):
                     m = o.mapping
@@ -185,6 +212,7 @@ class MappingListView(MappingsAPIView):
         form = ctx.get('filter_form')
         return Response({
             'domain': _domain_json(domain, config, level, query),
+            'related': _related(domain, request) if level == 'detail' else [],
             'level': level,
             'filters': {k: request.GET.get(k, '') for k in ('q', 'property', 'is_active', 'review_required', 'unmapped')},
             'review_filter': level == 'detail',
@@ -220,6 +248,9 @@ class MappingCellView(MappingsAPIView):
             raise ValidationError({'value': [error]})
         if field == 'name':
             return Response({'value': obj.name or '', 'display': obj.name or '—'})
+        if field == 'commission_percent':
+            cell = _commission(obj)
+            return Response({'value': cell['value'], 'display': cell['display']})
         related = getattr(obj, field, None)
         display = choice_label(related) if field in ('mapping', 'origin') else (getattr(related, 'name', '') or '—')
         return Response({'id': getattr(related, 'pk', None), 'display': display, 'review': bool(getattr(obj, 'is_review_required', False))})

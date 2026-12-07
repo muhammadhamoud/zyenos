@@ -1005,6 +1005,24 @@ class AppMappingFormApiTests(TestCase):
         d = next(x for x in DOMAINS if x.key == 'rate-codes')
         self.assertEqual({k: rate_rows(d, self.p1)[0][k] for k in ('commission_code', 'commissionable', 'commission_percent')},
                          {'commission_code': 'CEN', 'commissionable': 'Y', 'commission_percent': '12.5'})   # the Excel sheet
+        # The list: the commission cell is edited in place, and links lead to the lists rate codes take their mappings from.
+        cell = next(x for x in listing['rows'][0]['cells'] if x.get('field') == 'commission_percent')
+        self.assertEqual((cell['type'], cell['value'], cell['display'], cell['hint']), ('percent', '12.5', '12.5%', 'Commissionable'))
+        self.assertEqual([x['label'] for x in listing['related']], ['Segmentation', 'Origins', 'Booking sources'])
+        self.assertTrue(all(f'property={self.p1.pk}' in (x['route'] or x['href']) for x in listing['related']))
+        save = f'/api/app/mappings/rate-codes/detail/{rate.pk}/commission_percent/'
+        r = c.post(save, {'value': '7.25'}, content_type='application/json')
+        self.assertEqual((r.status_code, r.json()), (200, {'value': '7.25', 'display': '7.25%'}))
+        for bad in ('101', '-1', 'abc', '1.234'):
+            self.assertEqual(c.post(save, {'value': bad}, content_type='application/json').status_code, 400, bad)
+        rate.refresh_from_db()
+        self.assertEqual(str(rate.commission_percent), '7.25')
+        self.assertEqual(c.post(save, {'value': ''}, content_type='application/json').json(), {'value': '', 'display': ''})
+        rate.refresh_from_db()
+        self.assertIsNone(rate.commission_percent)
+        self.assertEqual(self.login(self.viewer).post(save, {'value': '5'}, content_type='application/json').status_code, 403)
+        other = c.get(f'/api/app/mappings/{self.c["key"]}/detail/').json()
+        self.assertEqual(other['related'], [])
 
     def test_copy_and_standard(self):
         c = self.login(self.admin)

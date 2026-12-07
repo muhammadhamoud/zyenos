@@ -72,6 +72,7 @@ class Col:
     width: int = 16
     list_name: str = ''         # drop-down from the Lists sheet
     list_ref: str = ''          # drop-down from another sheet's column, set per workbook
+    added: bool = False         # a column added later: files made before it may lack it
 
 
 @dataclass
@@ -130,7 +131,9 @@ CODES_COLS = [
     REF,
     Col('code', 'Source code', 'req', 'The code as the PMS sends it (market code, room category, channel, ...).', 16),
     Col('name', 'Name', 'opt', '', 30),
-    Col('standard_code', 'Standard code', 'opt', 'Standard code of the same property (list from the standards sheet). Empty keeps the mapping.', 16),
+    Col('standard_name', 'Standard name', 'opt', "Choose the standard name (list: the property's rows on the standards sheet). "
+        'The standard code next to it fills in by itself. Empty keeps the mapping.', 28, added=True),
+    Col('standard_code', 'Standard code', 'key', 'Filled in from the standard name (looked up on the standards sheet, same property).', 15),
     Col('review', 'Needs review', 'opt', 'Y or N. Empty: N when a standard code is given.', 12, 'yn'),
 ]
 RATE_COLS = [
@@ -245,6 +248,7 @@ def _filtered(qs, code_filter):
 def code_rows(d, prop, code_filter=None) -> list[dict]:
     qs = _filtered(d.detail_model.objects.filter(property=prop), code_filter).select_related('mapping').order_by('code')
     return [{'code': x.code, 'name': x.name or '', 'standard_code': x.mapping.code if x.mapping_id else '',
+             'standard_name': x.mapping.name if x.mapping_id else '',
              'review': 'Y' if x.is_review_required else 'N'} for x in qs]
 
 
@@ -437,8 +441,16 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
     for s in specs:
         if s.kind == 'standards':
             n = len(data[s.title]) + EXTRA_ROWS['standards'] + 1
-            col = get_column_letter(s.index('code') + 1)
-            code_list[s.domain.key] = f'{quote_sheetname(s.title)}!${col}$2:${col}${n}'
+            sheet = quote_sheetname(s.title)
+            ref_c, code_c, name_c = (get_column_letter(s.index(k) + 1) for k in ('ref', 'code', 'name'))
+            # the codes sheet looks the standard code up by property and name, and lists the property's names
+            code_list[s.domain.key] = {
+                'ref': f'{sheet}!${ref_c}$2:${ref_c}${n}', 'code': f'{sheet}!${code_c}$2:${code_c}${n}',
+                'name': f'{sheet}!${name_c}$2:${name_c}${n}',
+                'names_of': lambda row_ref, sheet=sheet, ref_c=ref_c, name_c=name_c:
+                    f'OFFSET({sheet}!${name_c}$1,MATCH({row_ref},{sheet}!${ref_c}:${ref_c},0)-1,0,'
+                    f'COUNTIF({sheet}!${ref_c}:${ref_c},{row_ref}),1)',
+            }
         if s.kind == 'codes':
             n = len(data[s.title]) + EXTRA_ROWS['codes'] + 1
             col_c = get_column_letter(s.index('code') + 1)
@@ -460,8 +472,13 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
             ws.column_dimensions[get_column_letter(c)].width = col.width
         for r in range(2, last + 1):
             vals, lock = rows[r - 2] if r - 2 < len(rows) else ({}, set())
+            lookup = code_list.get(s.domain.key) if s.kind == 'codes' else None
             for c, col in enumerate(s.cols, start=1):
                 v = vals.get(col.key, '')
+                if lookup and col.key == 'standard_code':
+                    ref, name = f'${get_column_letter(s.index("ref") + 1)}{r}', f'${get_column_letter(s.index("standard_name") + 1)}{r}'
+                    v = (f'=IF({name}="","",IFERROR(LOOKUP(2,1/(({lookup["ref"]}={ref})*({lookup["name"]}={name})),'
+                         f'{lookup["code"]}),"(not found)"))')
                 cell = ws.cell(r, c, v if v != '' else None)
                 if col.key != 'total_rooms' and col.key != 'sort_order':
                     cell.number_format = '@'
@@ -471,8 +488,8 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
         # drop-downs
         for c, col in enumerate(s.cols, start=1):
             source = list_ranges.get(col.list_name) if col.list_name else None
-            if s.kind == 'codes' and col.key == 'standard_code':
-                source = code_list.get(s.domain.key)
+            if s.kind == 'codes' and col.key == 'standard_name' and s.domain.key in code_list:
+                source = code_list[s.domain.key]['names_of'](f'${get_column_letter(s.index("ref") + 1)}2')
             if s.kind == 'rates' and col.key == 'market_code':
                 source = code_list.get('segmentations:source')
             if s.kind == 'rates' and col.key == 'origin_code':
@@ -509,6 +526,7 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
     if pw:
         wb.security.workbookPassword = pw
     wb.active = 1   # open on Properties (mappings: the first mapping sheet)
+    wb.calculation.fullCalcOnLoad = True    # the standard code lookups show their values on opening
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -571,8 +589,11 @@ COLUMN_GUIDE = {
     ('codes', 'ref'): 'The property the code belongs to.',
     ('codes', 'code'): 'The code exactly as the PMS sends it. Existing codes are locked; type a new one in an empty row to add it before the PMS sends it.',
     ('codes', 'name'): 'The description of the code.',
-    ('codes', 'standard_code'): "The standard code (from this domain's standards sheet, same property) the code is mapped to. "
-                                'Empty keeps the current mapping; an unmapped code shows as "Unmapped" in reports.',
+    ('codes', 'standard_name'): "The standard the code is mapped to: choose its name from the drop-down, which lists the names on this "
+                                "domain's standards sheet for the same property. Empty keeps the current mapping; an unmapped code "
+                                'shows as "Unmapped" in reports. A name typed by hand must match a standard name of the property.',
+    ('codes', 'standard_code'): 'Locked: looked up from the standard name, to show which code the name stands for. '
+                                '"(not found)": the property has no standard with that name.',
     ('codes', 'review'): 'Y flags the code for a second look on the Mappings pages. Empty: N once a standard code is given.',
     ('rates', 'ref'): 'The property the rate code belongs to.',
     ('rates', 'code'): 'The rate code as the PMS sends it.',
@@ -588,8 +609,10 @@ COMMON_PROBLEMS = [
      'Choose the value from the cell drop-down rather than typing it (the same for currency and time zone).'),
     ('code … is used by another property / a property named … already exists',
      'Another property (in the file or in the portal) has it. Codes are unique; names are unique within an organization.'),
-    ('… has no standard code … in Segmentation (or another domain)',
-     "A codes sheet maps to a standard code the property does not have. Add it on the domain's standards sheet first, or pick one from the drop-down."),
+    ('… has no standard named … in Segmentation (or another domain)',
+     "A codes sheet maps to a standard name the property does not have. Add it on the domain's standards sheet first, or pick one from the drop-down."),
+    ('standard name … is used by several standard codes',
+     'Two standard codes of the property have the same name, so the name does not say which one. Rename one on the standards sheet.'),
     ('category … is "…" in group … on row …', 'A category code sits under two different groups (or two names) for the same property. Use one group and one name.'),
     ('standard code … also on row …', 'The same standard code is twice for one property. Keep one row.'),
     ('This is not a property setup template', 'Only files downloaded from Load from Excel can be loaded. Copy your data into a freshly generated template.'),
@@ -813,7 +836,7 @@ def _read(wb, spec, report):
         return []
     by_header = {c.header.lower(): c.key for c in spec.cols}
     keys = [by_header.get(h) for h in header]
-    missing = [c.header for c in spec.cols if c.header.lower() not in header and c.kind != 'key']
+    missing = [c.header for c in spec.cols if c.header.lower() not in header and c.kind != 'key' and not c.added]
     if missing:
         report.error(spec.title, 0, f'missing columns {", ".join(missing)}; generate a new template.')
         return []
@@ -1084,6 +1107,18 @@ def _existing_codes(model, prop):
     return set(model.objects.filter(property=prop).values_list('code', flat=True))
 
 
+def _standard_names(model, prop, file_codes) -> dict:
+    """{name casefolded: {standard codes}} of a property in one domain: what is stored, overridden by the file's standards sheet."""
+    names = {}
+    if prop is not None and model is not None:
+        names = dict(model.objects.filter(property=prop).values_list('code', 'name'))
+    names.update({code: c['name'] for code, c in file_codes.items()})
+    out = defaultdict(set)
+    for code, name in names.items():
+        out[' '.join((name or '').split()).casefold()].add(code)
+    return out
+
+
 def _check_codes(spec, rows, report, plan):
     d, title = spec.domain, spec.title
     per = plan.codes[d.key]
@@ -1101,11 +1136,21 @@ def _check_codes(spec, rows, report, plan):
             report.error(title, n, f'{ref} {code} also on row {seen[(ref, code)]}.')
             continue
         seen[(ref, code)] = n
-        std = _upper(r.get('standard_code'))
-        if std:
+        std, std_name = _upper(r.get('standard_code')), ' '.join((r.get('standard_name') or '').split())
+        if std or std_name:
             if ref not in known:
-                known[ref] = _existing_codes(d.mapping_model, p['instance']) | set(plan.standards[d.key].get(ref, {}).get('codes', {}))
-            if std not in known[ref]:
+                known[ref] = _standard_names(d.mapping_model, p['instance'], plan.standards[d.key].get(ref, {}).get('codes', {}))
+            if std_name:    # the name says which standard; the code column only shows the lookup
+                found = known[ref].get(std_name.casefold())
+                if not found:
+                    report.error(title, n, f'{ref} has no standard named "{std_name}" in {d.label.strip()}.')
+                    continue
+                if len(found) > 1:
+                    report.error(title, n, f'{ref}: standard name "{std_name}" is used by several standard codes '
+                                           f'({", ".join(sorted(found))}) in {d.label.strip()}; rename one on the standards sheet.')
+                    continue
+                std = next(iter(found))
+            elif std not in {c for codes in known[ref].values() for c in codes}:   # a file made before the name column
                 report.error(title, n, f'{ref} has no standard code {std} in {d.label.strip()}.')
                 continue
         review = None
