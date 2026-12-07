@@ -1,8 +1,8 @@
-import { Component, Injectable, OnDestroy, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, Injectable, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ClickOutside } from '../../shared/click-outside';
 import { FilePick } from '../../shared/file-pick';
-import { ImportStatus, MappingsApi } from './mappings.api';
+import { ExcelExportChoice, ImportStatus, MappingsApi } from './mappings.api';
 
 /** A mapping import running in the background (settings/mappings/partials/import_result.html): asks every 4 s until
  *  its result is there. Shared by the overview and the code lists; `finished` goes up when one ends, so the page
@@ -70,7 +70,8 @@ export class MappingImportResult {
 }
 
 /** Export to Excel / Import from Excel (settings/mappings/partials/excel_tools.html): on the overview a choice of
- *  mapping types, on a code list that one type. Every property of the working scope, the property code on each row. */
+ *  mapping types, on a code list that one type. One property per file (bandwidth, build time); the site owner may
+ *  also export every property of the working scope in one file. */
 @Component({
   selector: 'app-mapping-excel-tools',
   imports: [ClickOutside, FilePick],
@@ -84,15 +85,16 @@ export class MappingImportResult {
           @if (domain(); as dk) {
             <input type="hidden" name="domain" [value]="dk">
             <p class="xl-pop-title">Export {{ domainLabel() || 'this mapping type' }} to Excel</p>
-            @if (property(); as p) { <input type="hidden" name="property" [value]="p.id"> }
           } @else {
             <p class="xl-pop-title">Export mappings to Excel</p>
           }
-          @if (property(); as p) {
-            <p class="xl-pop-text">Only <strong>{{ p.name }}</strong> (the property this list is filtered to). Change mappings or add codes, then import the file.</p>
-          } @else {
-            <p class="xl-pop-text">Every property of your working scope, the property code on every row. Change mappings or add codes, then import the file.</p>
-          }
+          <label class="xl-filter-title mt-2 block" for="xl-prop">Property</label>
+          <select id="xl-prop" name="property" class="field xl-prop" required>
+            @if (choice().properties.length > 1) { <option value="" disabled [selected]="!picked()">Choose a property</option> }
+            @if (choice().all) { <option value="all">All {{ choice().properties.length }} properties of my working scope (large)</option> }
+            @for (p of choice().properties; track p.id) { <option [value]="p.id" [selected]="picked() === '' + p.id">{{ p.code }} · {{ p.name }}</option> }
+          </select>
+          <p class="xl-pop-text">One property per file@if (choice().all) { (or all of them: site owner only)}. Change mappings or add codes, then import the file.</p>
           @if (!domain()) {
             <div class="xl-pop-tools"><button type="button" class="link" (click)="checkAll(exportForm, true)">All</button> · <button type="button" class="link" (click)="checkAll(exportForm, false)">None</button></div>
             <div class="xl-dom">
@@ -141,8 +143,16 @@ export class MappingExcelTools {
   readonly domainLabel = input('');
   readonly domains = input<{ key: string; label: string; default: boolean }[]>([]);
   readonly canImport = input(false);
-  /** The code list's property filter: the export is that property only (else the whole working scope). */
-  readonly property = input<{ id: number | string; name: string } | null>(null);
+  /** The properties to choose from (one per file; `all` for the site owner). */
+  readonly choice = input<ExcelExportChoice>({ properties: [], all: false });
+  /** The code list's property filter (an id): chosen first. */
+  readonly property = input('');
+  /** The property chosen when the box opens: the list's filter, else the only one there is. */
+  readonly picked = computed(() => {
+    const c = this.choice(), id = this.property();
+    if (id && c.properties.some(p => String(p.id) === id)) return id;
+    return c.properties.length === 1 ? String(c.properties[0].id) : '';
+  });
   readonly small = input(false);
   readonly pop = signal<'' | 'export' | 'import'>('');
   readonly exportError = signal('');

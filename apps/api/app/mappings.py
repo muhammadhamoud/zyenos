@@ -22,6 +22,7 @@ from apps.api.app.views import AppAPIView
 from apps.core.common.access import can_manage_mappings, can_view_mappings
 from apps.properties.core.scope import get_scope
 from apps.settings.mappings.selectors.common import mapping_overview_metrics
+from apps.settings.mappings.services.workbook import export_choice
 
 
 class MappingsAPIView(AppAPIView):
@@ -68,6 +69,7 @@ class MappingsOverviewView(MappingsAPIView):
             'totals': {k: m[f'total_{k}'] for k in ('mapped', 'unmapped', 'review', 'inactive')},
             'domains': domains,
             'exchange': {**rates, 'currencies': len(currency_usage(scope.properties)) if scope else 0},
+            'excel_export': export_choice(request._request),
             'excel_domains': [{'key': k, 'label': label, 'default': on} for k, label, on in domain_choices()],
             'can_manage': manage,
             'multiple_properties': get_accessible_properties(user).count() > 1,

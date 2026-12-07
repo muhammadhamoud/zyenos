@@ -7,7 +7,6 @@ from django.shortcuts import redirect
 from django.views import View
 
 from apps.core.common.http import safe_next_url
-from apps.properties.core.scope import get_scope
 from apps.settings.mappings.services import workbook as wbk
 from apps.settings.mappings.views.common import MappingAccessMixin, MappingManageMixin
 
@@ -24,10 +23,8 @@ class MappingExportView(MappingAccessMixin, View):
         from apps.properties.core.setup_workbook import SetupError, build_workbook, domain_choices
         known = {k: label for k, label, _ in domain_choices()}
         keys = [k for k in request.POST.getlist('domain') if k in known]
-        props = [p for p in get_scope(request).properties if p.resort]
-        only = request.POST.get('property')   # a code list filtered to one property: only that one (if in scope)
-        if only:
-            props = [p for p in props if str(p.pk) == only]
+        # one property at a time; all of them in one file only for the site owner
+        props, refusal = wbk.pick_export_properties(request, request.POST.get('property', '').strip())
         back = safe_next_url(request, 'settings_mappings:overview')
 
         def refuse(text):
@@ -36,8 +33,8 @@ class MappingExportView(MappingAccessMixin, View):
             messages.error(request, text)
             return redirect(back)
 
-        if not props:
-            return refuse('That property is not in your working scope.' if only else 'No property with a resort code in your working scope.')
+        if refusal:
+            return refuse(refusal)
         if request.POST.getlist('domain') and not keys:
             return refuse('Choose at least one mapping type.')
         default = {k for k, _, on in domain_choices() if on}

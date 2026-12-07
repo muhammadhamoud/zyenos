@@ -24,6 +24,7 @@ from apps.core.common.access import can_manage_mappings
 from apps.settings.mappings.services.registry import MAPPING_DOMAIN_REGISTRY
 from apps.settings.mappings.templatetags.mapping_extras import choice_label
 from apps.settings.mappings.views import common as v
+from apps.settings.mappings.services.workbook import export_choice
 
 LEVELS = {
     'group': (v.DomainGroupListView, 'has_group', 'group-list', 'group-update', None),
@@ -190,6 +191,7 @@ class MappingListView(MappingsAPIView):
             'rows': rows,
             'options': _options(ctx),
             'can_manage': can_manage_mappings(request.user),
+            'excel_export': export_choice(request._request),
             'bulk': {'enabled': bool(ctx.get('bulk_mapping_enabled')), 'multi_property': bool(ctx.get('bulk_mapping_multi_property')),
                      'options': ctx.get('bulk_mapping_options') or []},
             'page': ({'page': page_obj.number, 'pages': paginator.num_pages, 'count': paginator.count,

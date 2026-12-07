@@ -816,25 +816,42 @@ class AppMappingListApiTests(TestCase):
         self.assertEqual(c.get('/api/app/mappings/room-types/other/').status_code, 404)
 
     def test_excel_from_the_list(self):
-        """Export to Excel on a code list: that mapping type, the working scope or only the property it is filtered to."""
+        """Export to Excel: one property per file; all of them in one file only for the site owner (superuser)."""
         import io
         from openpyxl import load_workbook
+        from apps.usermanagement.users.models import User
         c = self.login(self.viewer)
         c.post('/api/app/scope/', {'value': 'all'}, content_type='application/json')
-        url = c.get('/api/app/mappings/room-types/detail/').json()['domain']['export']
+        data = c.get('/api/app/mappings/room-types/detail/').json()
+        url, choice = data['domain']['export'], data['excel_export']
+        self.assertEqual(([p['code'] for p in choice['properties']], choice['all']), (['MLH1', 'MLH2'], False))
 
-        def resorts(**extra):
-            r = c.post(url, {'domain': 'room-types', **extra}, HTTP_ACCEPT='application/json, */*')
+        def resorts(client, **extra):
+            r = client.post(url, {'domain': 'room-types', **extra}, HTTP_ACCEPT='application/json, */*')
             self.assertEqual(r.status_code, 200, r.content[:200])
             cells = {v for ws in load_workbook(io.BytesIO(r.content), read_only=True).worksheets
                      for row in ws.iter_rows(values_only=True) for v in row}
             return sorted(x for x in ('MLH1', 'MLH2', 'ML1', 'ML2') if x in cells)
 
-        both, one = resorts(), resorts(property=self.p1.pk)
-        self.assertTrue(both and len(one) * 2 == len(both), (both, one))     # the code (or resort) of each property
-        self.assertTrue(all(x.endswith('1') for x in one), one)
-        r = c.post(url, {'domain': 'room-types', 'property': 999999}, HTTP_ACCEPT='application/json')
-        self.assertEqual((r.status_code, r.json()['error']), (400, 'That property is not in your working scope.'))
+        one = resorts(c, property=self.p1.pk)
+        self.assertTrue(one and all(x.endswith('1') for x in one), one)
+        for extra, error in (({}, 'Choose the property to export.'),
+                             ({'property': 'all'}, 'Choose one property: exporting several at once is for the site owner only.'),
+                             ({'property': 999999}, 'That property is not in your working scope.')):
+            r = c.post(url, {'domain': 'room-types', **extra}, HTTP_ACCEPT='application/json')
+            self.assertEqual((r.status_code, r.json()['error']), (400, error))
+        self.assertFalse(c.get('/api/app/mappings/').json()['excel_export']['all'])
+
+        # a scope of one property: no choice to make
+        c.post('/api/app/scope/', {'value': f'property:{self.p2.pk}'}, content_type='application/json')
+        self.assertTrue(resorts(c) and all(x.endswith('2') for x in resorts(c)))
+
+        owner = User.objects.create_superuser(email='mlowner@example.com', username='mlowner', password='x')
+        o = self.login(owner)
+        o.post('/api/app/scope/', {'value': 'all'}, content_type='application/json')
+        self.assertTrue(o.get('/api/app/mappings/room-types/detail/').json()['excel_export']['all'])
+        both = resorts(o, property='all')
+        self.assertEqual(len(both), 2 * len(resorts(o, property=self.p1.pk)), both)
 
     def test_import_comes_back_to_the_list(self):
         from unittest import mock

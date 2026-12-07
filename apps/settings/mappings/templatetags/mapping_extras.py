@@ -64,10 +64,12 @@ def mapping_excel_tools(context, domain_key=''):
     """Export to Excel / Import from Excel buttons (one mapping type on its page, a choice on the overview)."""
     from apps.core.common.access import can_manage_mappings
     from apps.properties.core.setup_workbook import domain_choices
+    from apps.settings.mappings.services.workbook import export_choice
     request = context['request']
     label = next((lbl for k, lbl, _ in domain_choices() if k == domain_key), '') if domain_key else ''
     return {'request': request, 'domain_key': domain_key, 'domain_label': label, 'csrf_token': context.get('csrf_token'),
-            'can_import': can_manage_mappings(request.user),
+            'can_import': can_manage_mappings(request.user), 'export': export_choice(request),
+            'selected_property': request.GET.get('property', ''),
             'domains': [] if domain_key else domain_choices()}
 
 

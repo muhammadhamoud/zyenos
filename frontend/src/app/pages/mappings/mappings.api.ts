@@ -15,6 +15,7 @@ export interface MappingsOverview {
   domains: MappingDomain[];
   exchange: { count: number; latest: string | null; currencies: number };
   excel_domains: { key: string; label: string; default: boolean }[];
+  excel_export: ExcelExportChoice;
   can_manage: boolean;
   multiple_properties: boolean;
   links: { standard: Link; bulk_copy: Link; export: string };
@@ -56,6 +57,7 @@ export interface MappingList {
   rows: ListRow[];
   options: Record<string, Record<string, { id: number; label: string }[]>>;
   can_manage: boolean;
+  excel_export: ExcelExportChoice;
   bulk: { enabled: boolean; multi_property: boolean; options: { id: number; name: string; category_name: string }[] };
   page: { page: number; pages: number; count: number; start: number; end: number };
   export: { href: string };
@@ -150,3 +152,6 @@ export function listQuery(params: Record<string, string | undefined>): Record<st
   for (const k of ['q', 'property', 'is_active', 'review_required', 'unmapped']) if (params[k]) out[k] = params[k]!;
   return out;
 }
+
+/** The properties an Excel export may cover: one at a time; `all` (every one in one file) only for the site owner. */
+export interface ExcelExportChoice { properties: { id: number; code: string; name: string }[]; all: boolean; }

@@ -47,6 +47,43 @@ def _cleanup(folder: Path):
             pass
 
 
+ONE_PROPERTY = 'Choose one property: exporting several at once is for the site owner only.'
+
+
+def export_properties(request) -> list:
+    """The properties an export may cover: the working scope's properties with a resort code. One at a time
+    (bandwidth, build time); the site owner may also export them all in one file."""
+    from apps.properties.core.scope import get_scope
+    scope = get_scope(request)
+    return sorted((p for p in (scope.properties if scope else []) if p.resort), key=lambda p: (p.name or '').lower())
+
+
+def export_choice(request) -> dict:
+    """What the export box offers: the properties to choose from and whether "all of them" is allowed."""
+    from apps.core.common.access import user_is_site_owner
+    props = export_properties(request)
+    return {'properties': [{'id': p.pk, 'code': (p.resort or p.code or '').upper(), 'name': p.name} for p in props],
+            'all': user_is_site_owner(request.user) and len(props) > 1}
+
+
+ALL_PROPERTIES = 'all'
+
+
+def pick_export_properties(request, wanted: str) -> tuple[list, str]:
+    """(properties, refusal): `wanted` is a property id, or 'all' (site owner only). Empty is fine only when the
+    scope has one property."""
+    from apps.core.common.access import user_is_site_owner
+    props = export_properties(request)
+    if not props:
+        return [], 'No property with a resort code in your working scope.'
+    if wanted == ALL_PROPERTIES:
+        return (props, '') if user_is_site_owner(request.user) or len(props) == 1 else ([], ONE_PROPERTY)
+    if wanted:
+        props = [p for p in props if str(p.pk) == str(wanted)]
+        return props, '' if props else 'That property is not in your working scope.'
+    return (props, '') if len(props) == 1 else ([], 'Choose the property to export.')
+
+
 def export_name(props, domain_label: str | None, code_filter: dict | None = None) -> str:
     """Property code(s) first, like the budget templates: DXBJV_mappings_segmentation_20261205.xlsx
     (filtered: DXBJV_mappings_segmentation_review-active_20261205.xlsx)."""

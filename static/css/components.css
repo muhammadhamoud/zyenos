@@ -1247,6 +1247,7 @@ button.ps-radio:hover { border-color: var(--accent-600); box-shadow: 0 0 0 3px c
 .xl-filter-title { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--neutral-500); }
 .xl-filter-note { font-size: .7rem; color: var(--neutral-400); margin-top: .1rem; }
 .dark .xl-filter { border-top-color: var(--neutral-800); }
+.xl-prop { display: block; width: 100%; margin: .25rem 0 .1rem; font-size: .8rem; }
 .xl-file { display: block; width: 100%; margin: .2rem 0 .5rem; font-size: .75rem; }
 .xl-pop-foot { margin-top: .7rem; display: flex; justify-content: flex-end; }
 .xl-result { border: 1px solid #a7f3d0; background: #ecfdf5; border-radius: .75rem; padding: .75rem 1rem; font-size: .85rem; color: #064e3b; }

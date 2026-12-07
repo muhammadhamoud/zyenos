@@ -11,7 +11,7 @@
         <input type="hidden" name="domain" value="{{ domain_key }}">
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <p class="xl-pop-title">Export {{ domain_label|default:"this mapping type" }} to Excel</p>
-        <p class="xl-pop-text">Every property of your working scope, the property code on every row. Change mappings or add codes, then import the file.</p>
+        {% include "settings/mappings/partials/excel_property.html" %}
         <div class="xl-filter">
             <p class="xl-filter-title">Codes to include</p>
             <label class="xl-check"><input type="checkbox" name="review" value="1" checked> Only codes that need review</label>
@@ -29,7 +29,7 @@
         <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <p class="xl-pop-title">Export mappings to Excel</p>
-        <p class="xl-pop-text">Every property of your working scope, the property code on every row. Change mappings or add codes, then import the file.</p>
+        {% include "settings/mappings/partials/excel_property.html" %}
         <div class="xl-pop-tools"><button type="button" class="link" @click="$root.querySelectorAll('.xl-dom input').forEach(i => i.checked = true)">All</button> · <button type="button" class="link" @click="$root.querySelectorAll('.xl-dom input').forEach(i => i.checked = false)">None</button></div>
         <div class="xl-dom">
             {% for key, label, on in domains %}

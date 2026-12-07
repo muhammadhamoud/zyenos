@@ -39,7 +39,7 @@ const EMPTY: Filters = { q: '', property: '', is_active: '', review_required: ''
               @if (d.domain.calendar) { <a [appGo]="d.domain.calendar" class="btn btn-secondary btn-sm"><i class="fas fa-calendar-alt text-xs"></i> Calendar</a> }
               <a [appGo]="d.domain.hierarchy" class="btn btn-secondary btn-sm"><i class="fas fa-sitemap text-xs"></i> Hierarchy</a>
               <app-mapping-excel-tools [exportUrl]="d.domain.export" [domain]="d.domain.key" [domainLabel]="d.domain.label"
-                                       [canImport]="d.can_manage" [property]="filteredProperty()" [small]="true" />
+                                       [canImport]="d.can_manage" [choice]="d.excel_export" [property]="property() ?? ''" [small]="true" />
               @if (d.can_manage && (d.domain.create.route || d.domain.create.href)) { <a [appGo]="d.domain.create" class="btn btn-primary btn-sm"><i class="fas fa-plus text-xs"></i> {{ d.domain.create.label }}</a> }
             </div>
           </div>
@@ -172,10 +172,6 @@ export class MappingListPage {
   readonly allSelected = computed(() => { const d = this.data(); return !!d?.rows.length && d.rows.every(r => this.selected().has(r.id)); });
   readonly filtered = computed(() => Object.values(this.f()).some(Boolean));
   /** The property the list shows (its filter, as loaded), for the Excel export. */
-  readonly filteredProperty = computed(() => {
-    const d = this.data(), id = this.property();
-    return (id && d?.properties.find(p => String(p.id) === id)) || null;
-  });
   private watch = inject(ImportWatch);
 
   constructor() {

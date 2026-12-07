@@ -31,7 +31,7 @@ const compactFmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFra
           </div>
           <div class="map-scope-actions">
             <a routerLink="/mappings/audit" class="btn btn-secondary"><i class="fas fa-clipboard-check text-xs"></i> Mapping audit</a>
-            <app-mapping-excel-tools [exportUrl]="d.links.export" [domains]="d.excel_domains" [canImport]="d.can_manage" />
+            <app-mapping-excel-tools [exportUrl]="d.links.export" [domains]="d.excel_domains" [choice]="d.excel_export" [canImport]="d.can_manage" />
             @if (d.can_manage) {
               <a [appGo]="d.links.standard" class="btn btn-secondary" title="Copy the standard groups, categories and standard codes to properties and map their codes like the others">
                 <i class="fas fa-clone text-xs"></i> Standard mappings</a>
