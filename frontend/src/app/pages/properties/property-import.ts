@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 import { GoLink } from '../../shared/go-link';
 import { FilePick } from '../../shared/file-pick';
 import { ImportPage, ImportResult, PropertyAdminApi } from './admin.api';
@@ -9,7 +10,7 @@ import { ImportPage, ImportResult, PropertyAdminApi } from './admin.api';
  *  (.xlsx, or .csv with the same headers), all or nothing. Replaces the old import_properties command. */
 @Component({
   selector: 'app-property-import',
-  imports: [FilePick, GoLink],
+  imports: [RouterLink, FilePick, GoLink],
   template: `
     @let d = data();
     <div class="mx-auto max-w-5xl space-y-4">
@@ -73,7 +74,7 @@ import { ImportPage, ImportResult, PropertyAdminApi } from './admin.api';
               <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="send(up, 'load')">Import</button>
               <button type="button" class="btn btn-ghost" (click)="confirmLoad.set(false)">No</button>
             } @else {
-              <a [appGo]="d.links.back" class="btn btn-secondary">Back</a>
+              <a routerLink="/properties/new" [queryParams]="{ add: 'excel' }" class="btn btn-secondary">Back</a>
               <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="send(up, 'check')"><i class="fas fa-magnifying-glass text-xs"></i> Check</button>
               <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="confirmLoad.set(true)"><i class="fas fa-upload text-xs"></i> Import</button>
             }

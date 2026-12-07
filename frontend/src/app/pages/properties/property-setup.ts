@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { GoLink } from '../../shared/go-link';
+import { RouterLink } from '@angular/router';
 import { DjangoField, FormField, FormValues, formValues } from '../../shared/django-field';
 import { PropertyAdminApi, SetupPage } from './admin.api';
 import { FilePick } from '../../shared/file-pick';
@@ -9,7 +9,7 @@ import { FilePick } from '../../shared/file-pick';
  *  setup workbook for existing and new properties; 2. check or load the filled workbook (all or nothing). */
 @Component({
   selector: 'app-property-setup',
-  imports: [FilePick, GoLink, DjangoField],
+  imports: [RouterLink, FilePick, DjangoField],
   template: `
     @let d = data();
     <div class="mx-auto max-w-5xl space-y-4">
@@ -87,7 +87,7 @@ import { FilePick } from '../../shared/file-pick';
               <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="send(up, 'load')">Load</button>
               <button type="button" class="btn btn-ghost" (click)="confirmLoad.set(false)">No</button>
             } @else {
-              <a [appGo]="d.back" class="btn btn-secondary">Back</a>
+              <a routerLink="/properties/new" [queryParams]="{ add: 'excel' }" class="btn btn-secondary">Back</a>
               <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="send(up, 'check')"><i class="fas fa-magnifying-glass text-xs"></i> Check</button>
               <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="confirmLoad.set(true)"><i class="fas fa-upload text-xs"></i> Load</button>
             }

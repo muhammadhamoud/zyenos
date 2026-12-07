@@ -6,8 +6,9 @@ import { DjangoField, FormField, FormValues, formValues } from '../../shared/dja
 import { NewProperty, PropertyAdminApi, openTarget } from './admin.api';
 import { Snackbar } from '../../shared/snackbar';
 
-/** A new property (templates/properties/property_form.html), site owner only. Step 1: choose a PMS resort not set up
- *  yet (or create one by hand, or load the Excel template). Step 2: the details (PMS fields locked) and where its
+/** A new property (templates/properties/property_form.html), site owner only. Two tabs: *One property* (step 1:
+ *  choose a PMS resort not set up yet, or create one by hand) and *Several properties from Excel* (?add=excel: the
+ *  property list import and the full setup workbook). Step 2: the details (PMS fields locked) and where its
  *  mappings come from. Saving opens the property page at step 3 (attributes). */
 @Component({
   selector: 'app-property-new',
@@ -17,6 +18,54 @@ import { Snackbar } from '../../shared/snackbar';
     <div class="mx-auto max-w-5xl">
       @if (refused()) { <div class="dm-note"><i class="fas fa-lock"></i> {{ refused() }}</div> }
       @if (d) {
+        @if (d.step === 1 && d.can_create_manually) {
+          <nav class="dm-tabs mb-5" aria-label="How to add properties">
+            <a [routerLink]="[]" [queryParams]="{ add: null }" queryParamsHandling="merge" [class.is-on]="!excel()"><i class="fas fa-hotel text-xs"></i> One property</a>
+            <a [routerLink]="[]" [queryParams]="{ add: 'excel' }" queryParamsHandling="merge" [class.is-on]="excel()"><i class="fas fa-file-excel text-xs"></i> Several properties from Excel</a>
+          </nav>
+        }
+
+        @if (d.step === 1 && excel()) {
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="card flex flex-col">
+              <div class="card-body flex-1">
+                <div class="flex items-start gap-3">
+                  <span class="dm-menu-icon"><i class="fas fa-file-import"></i></span>
+                  <div class="min-w-0"><h2 class="font-semibold">Property list</h2>
+                    <p class="mt-1 text-sm text-slate-500">One row per property. The quickest way to add or update one or many properties.</p></div>
+                </div>
+                <ul class="mt-4 space-y-1.5 text-sm">
+                  <li><i class="fas fa-check mr-1.5 text-xs text-emerald-600"></i> A template per organization, with that organization's own attribute columns</li>
+                  <li><i class="fas fa-check mr-1.5 text-xs text-emerald-600"></i> Comes pre-filled with its properties, so the same file updates them</li>
+                  <li><i class="fas fa-check mr-1.5 text-xs text-emerald-600"></i> New properties get their PMS details, codes and standard mappings</li>
+                  <li><i class="fas fa-check mr-1.5 text-xs text-emerald-600"></i> .xlsx, or a .csv with the same headers</li>
+                </ul>
+              </div>
+              <div class="flex justify-end border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+                <a class="btn btn-primary btn-sm" [appGo]="d.import"><i class="fas fa-file-import text-xs"></i> Import properties</a>
+              </div>
+            </div>
+            <div class="card flex flex-col">
+              <div class="card-body flex-1">
+                <div class="flex items-start gap-3">
+                  <span class="dm-menu-icon"><i class="fas fa-table"></i></span>
+                  <div class="min-w-0"><h2 class="font-semibold">Full setup workbook</h2>
+                    <p class="mt-1 text-sm text-slate-500">One locked workbook with everything a property needs, for when the mappings come with it.</p></div>
+                </div>
+                <ul class="mt-4 space-y-1.5 text-sm">
+                  <li><i class="fas fa-check mr-1.5 text-xs text-emerald-600"></i> Details and attributes of existing and new properties</li>
+                  <li><i class="fas fa-check mr-1.5 text-xs text-emerald-600"></i> Groups, categories and standard codes for every mapping type</li>
+                  <li><i class="fas fa-check mr-1.5 text-xs text-emerald-600"></i> Source codes mapped onto the standard codes</li>
+                  <li><i class="fas fa-check mr-1.5 text-xs text-emerald-600"></i> A sheet per mapping type, with a guide on the first sheet</li>
+                </ul>
+              </div>
+              <div class="flex justify-end border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+                <a class="btn btn-secondary btn-sm" [appGo]="d.setup"><i class="fas fa-file-excel text-xs"></i> Load from Excel</a>
+              </div>
+            </div>
+          </div>
+          <p class="mt-3 text-xs text-slate-500">Both check the whole file first and save nothing when something is wrong. Site owner only.</p>
+        } @else {
         <ol class="property-steps">
           <li [class]="d.step === 1 ? 'current' : 'done'">@if (d.step === 1) { <span>1</span> } @else { <i class="fas fa-check"></i> } {{ d.manual ? 'By hand' : 'PMS resort' }}</li>
           <li [class.current]="d.step === 2"><span>2</span> Details</li>
@@ -26,7 +75,7 @@ import { Snackbar } from '../../shared/snackbar';
         @if (d.step === 1) {
           <div class="card"><div class="card-body">
             <h2 class="font-semibold">Choose the PMS resort</h2>
-            <p class="mt-1 text-sm text-slate-500">Resorts the ROI loader has received (<code>config.property_def</code>) that are not set up in the portal yet.</p>
+            <p class="mt-1 text-sm text-slate-500">Resorts the ROI loader has received (<code>config.property_def</code>) that are not set up in the portal yet. The property's details and codes come from the PMS.</p>
             @if (d.resorts?.length) {
               <div class="opera-resort-list mt-4">
                 @for (r of d.resorts; track r.resort) {
@@ -43,24 +92,14 @@ import { Snackbar } from '../../shared/snackbar';
               <p class="mt-4 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <i class="fas fa-circle-check text-emerald-600"></i> Every resort in the PMS is already set up. A new resort appears here once the loader has loaded its first daily file.</p>
             }
-          </div></div>
+          </div>
           @if (d.can_create_manually) {
-            <div class="card mt-4"><div class="card-body flex flex-wrap items-center justify-between gap-3">
-              <div class="min-w-0"><h2 class="font-semibold">Or create it by hand</h2>
-                <p class="mt-1 text-sm text-slate-500">For a property the PMS does not send yet (e.g. before opening). You type every detail, including the resort code its files will use. Site owner only.</p></div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+              <p class="min-w-0 text-sm text-slate-500"><span class="font-medium text-slate-700 dark:text-slate-200">Not in the PMS yet?</span> For example before opening: type every detail yourself, including the resort code its files will use.</p>
               <a class="btn btn-secondary btn-sm whitespace-nowrap" [routerLink]="[]" [queryParams]="{ manual: 1 }"><i class="fas fa-pen text-xs"></i> Create by hand</a>
-            </div></div>
-            <div class="card mt-4"><div class="card-body flex flex-wrap items-center justify-between gap-3">
-              <div class="min-w-0"><h2 class="font-semibold">Or load from the Excel setup template</h2>
-                <p class="mt-1 text-sm text-slate-500">One locked workbook for one or many properties: details, attributes, standards and code mappings for every domain. Generate it, fill it in, load it back to create or update them at once. Site owner only.</p></div>
-              <a class="btn btn-secondary btn-sm whitespace-nowrap" [appGo]="d.setup"><i class="fas fa-file-excel text-xs"></i> Load from Excel</a>
-            </div></div>
-            <div class="card mt-4"><div class="card-body flex flex-wrap items-center justify-between gap-3">
-              <div class="min-w-0"><h2 class="font-semibold">Or import a property list from Excel</h2>
-                <p class="mt-1 text-sm text-slate-500">One row per property, with the organization's own attribute columns: download the organization's template, fill in one or many properties, load it back to create or update them. Site owner only.</p></div>
-              <a class="btn btn-secondary btn-sm whitespace-nowrap" [appGo]="d.import"><i class="fas fa-file-import text-xs"></i> Import properties</a>
-            </div></div>
+            </div>
           }
+          </div>
         } @else {
           <form class="card" (submit)="save($event)">
             <div class="card-body">
@@ -109,6 +148,7 @@ import { Snackbar } from '../../shared/snackbar';
             </div>
           </form>
         }
+        }
       }
     </div>`,
 })
@@ -117,6 +157,8 @@ export class PropertyNewPage {
   private router = inject(Router);
   readonly resort = input<string>(); readonly manual = input<string>();
   readonly organization = input<string>(); readonly cluster = input<string>();
+  readonly add = input<string>();
+  readonly excel = computed(() => this.add() === 'excel');
   readonly data = signal<NewProperty | null>(null);
   readonly values = signal<FormValues>({});
   readonly busy = signal(false);
