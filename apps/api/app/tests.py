@@ -33,6 +33,7 @@ class AppApiTests(TestCase):
         data = r.json()
         self.assertEqual(data['user']['email'], 'owner@example.com')
         self.assertTrue(data['user']['is_site_owner'])
+        self.assertEqual(data['links']['property_create'], '/app/properties/new')   # opens inside the app
         self.assertIn('csrftoken', c.cookies)
         from apps.api.app.navigation import ANGULAR_ROUTES
         items = [i for s in data['sidebar'] for i in s['items']]
@@ -76,6 +77,10 @@ class AppApiTests(TestCase):
         self.assertEqual(data['period'], 'LM')
         self.assertEqual(data['scope_label'], 'First Hotel')
         self.assertEqual([x['key'] for x in data['periods']][:3], ['MTD', 'TM', 'LM'])
+        # ported pages are routes (no reload of the shell), not Django URLs
+        self.assertEqual(data['links']['properties'], {'route': '/properties', 'href': None})
+        self.assertEqual(data['links']['dataops_requests'], {'route': '/dataops/requests', 'href': None})
+        self.assertTrue(all(link['route'] for link in data['links'].values()), data['links'])
         custom = c.get('/api/app/dashboard/', {'start_date': '2026-03-01', 'end_date': '2026-03-31'}).json()
         self.assertTrue(custom['is_custom_range'])
         self.assertEqual((custom['start_date'], custom['end_date']), ('2026-03-01', '2026-03-31'))

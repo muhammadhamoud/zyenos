@@ -55,11 +55,11 @@ export interface DashboardData {
   no_resort_count: number;
   apps: { key: string; label: string; text: string; icon: string; tone: string; kind: string; route: string | null; href: string }[];
   mapping: { total: number; unmapped: number; review: number; pct: number | null; domains: number;
-             todo: { label: string; unmapped: number; href: string }[] } | null;
+             todo: (Link & { label: string; unmapped: number })[] } | null;
   show_mappings: boolean;
   dataops: { attention_properties: number; open_requests: number; freshness_more: number; freshness_behind: number;
              freshness: { resort: string; data_as_of: string | null; behind: number | null; tone: string }[] } | null;
-  links: Record<string, string>;
+  links: Record<string, Link>;   // a ported page has a route (opens inside the app), else the Django href
 }
 
 export interface ReportGroupCard { slug: string; name: string; description: string; category: string; icon: string; color: string; reports: number | null; }

@@ -5,13 +5,14 @@ import { ApiService } from '../../core/api.service';
 import { DashboardData } from '../../core/models';
 import { SessionStore } from '../../core/session.store';
 import { KpiCardComponent } from './kpi-card';
+import { GoLink } from '../../shared/go-link';
 
 /** The Dashboard (templates/analytics/metrics.html): room revenue / RevPAR, business volume and room rate for the
  *  working scope, then Apps, Mappings & settings and Data management. Period and dates live in the URL
  *  (?period=YTD or ?start_date=&end_date=), so links and the Back button work; changing them reloads only the data. */
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, NgTemplateOutlet, RouterLink, KpiCardComponent],
+  imports: [DatePipe, NgTemplateOutlet, RouterLink, KpiCardComponent, GoLink],
   templateUrl: './dashboard.html',
 })
 export class DashboardPage {

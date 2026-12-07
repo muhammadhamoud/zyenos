@@ -58,7 +58,7 @@
             @if (app.route) {
               <a [routerLink]="app.route" class="db-app"><ng-container *ngTemplateOutlet="appBody; context: { $implicit: app }" /></a>
             } @else {
-              <a [href]="app.href" class="db-app">
+              <a [appGo]="app" class="db-app">
                 <span class="db-app-icon" [class]="'app-' + app.tone"><i [class]="app.icon" aria-hidden="true"></i></span>
                 <span class="db-app-text"><strong>{{ app.label }}</strong><em>{{ app.text }}</em></span>
               </a>
@@ -75,7 +75,7 @@
             <header class="db-panel-head">
               <span class="db-icon tone-info"><i class="fas fa-project-diagram" aria-hidden="true"></i></span>
               <div><h2>Mappings &amp; settings</h2><p>How PMS codes are grouped for reporting in {{ d.scope_label || 'your properties' }}</p></div>
-              <a [href]="d.links['mappings']" class="btn btn-primary btn-sm">Open mappings</a>
+              <a [appGo]="d.links['mappings']" class="btn btn-primary btn-sm">Open mappings</a>
             </header>
             @if (d.mapping?.total) {
               @let m = d.mapping!;
@@ -92,7 +92,7 @@
               @if (m.todo.length) {
                 <ul class="db-list">
                   @for (t of m.todo; track t.label) {
-                    <li><a [href]="t.href"><span>{{ t.label }}</span><em>{{ t.unmapped }} unmapped</em><i class="fas fa-chevron-right" aria-hidden="true"></i></a></li>
+                    <li><a [appGo]="t"><span>{{ t.label }}</span><em>{{ t.unmapped }} unmapped</em><i class="fas fa-chevron-right" aria-hidden="true"></i></a></li>
                   }
                 </ul>
               }
@@ -100,10 +100,10 @@
               <p class="db-empty">No codes to map yet for this scope. They appear after the first PMS sync.</p>
             }
             <footer class="db-links">
-              <a [href]="d.links['mapping_audit']"><i class="fas fa-th" aria-hidden="true"></i> Coverage by property</a>
-              <a [href]="d.links['properties']"><i class="fas fa-hotel" aria-hidden="true"></i> Properties</a>
-              @if (session.can()?.manage_users) { <a [href]="d.links['users']"><i class="fas fa-users-cog" aria-hidden="true"></i> Users</a> }
-              <a [href]="d.links['announcements']"><i class="fas fa-bullhorn" aria-hidden="true"></i> Announcements</a>
+              <a [appGo]="d.links['mapping_audit']"><i class="fas fa-th" aria-hidden="true"></i> Coverage by property</a>
+              <a [appGo]="d.links['properties']"><i class="fas fa-hotel" aria-hidden="true"></i> Properties</a>
+              @if (session.can()?.manage_users) { <a [appGo]="d.links['users']"><i class="fas fa-users-cog" aria-hidden="true"></i> Users</a> }
+              <a [appGo]="d.links['announcements']"><i class="fas fa-bullhorn" aria-hidden="true"></i> Announcements</a>
             </footer>
           </article>
         }
@@ -112,15 +112,15 @@
             <header class="db-panel-head">
               <span class="db-icon" [class]="ops.attention_properties ? 'tone-bad' : 'tone-ok'"><i class="fas fa-database" aria-hidden="true"></i></span>
               <div><h2>Data management</h2><p>Daily PMS files: what has been loaded and what is missing</p></div>
-              <a [href]="d.links['dataops']" class="btn btn-primary btn-sm">Open</a>
+              <a [appGo]="d.links['dataops']" class="btn btn-primary btn-sm">Open</a>
             </header>
             <div class="db-chips">
               @if (ops.attention_properties) {
-                <a [href]="d.links['dataops']" class="dm-chip tone-bad"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> {{ ops.attention_properties }} {{ plural(ops.attention_properties, 'property', 'properties') }} with missing or problem files</a>
+                <a [appGo]="d.links['dataops']" class="dm-chip tone-bad"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> {{ ops.attention_properties }} {{ plural(ops.attention_properties, 'property', 'properties') }} with missing or problem files</a>
               } @else {
                 <span class="dm-chip tone-ok"><i class="fas fa-check-circle" aria-hidden="true"></i> No missing files in the last 14 days</span>
               }
-              <a [href]="d.links['dataops_requests']" class="dm-chip" [class]="ops.open_requests ? 'tone-warn' : 'tone-idle'">{{ ops.open_requests || 'No' }} open reload request{{ ops.open_requests === 1 ? '' : 's' }}</a>
+              <a [appGo]="d.links['dataops_requests']" class="dm-chip" [class]="ops.open_requests ? 'tone-warn' : 'tone-idle'">{{ ops.open_requests || 'No' }} open reload request{{ ops.open_requests === 1 ? '' : 's' }}</a>
             </div>
             @if (ops.freshness.length) {
               <ul class="db-list">
@@ -131,8 +131,8 @@
               @if (ops.freshness_more) { <p class="db-muted db-small">and {{ ops.freshness_more }} more@if (ops.freshness_behind) {; {{ ops.freshness_behind }} in total behind}.</p> }
             }
             <footer class="db-links">
-              <a [href]="d.links['dataops']"><i class="fas fa-th" aria-hidden="true"></i> Files by day</a>
-              <a [href]="d.links['dataops_requests']"><i class="fas fa-sync-alt" aria-hidden="true"></i> Reload requests</a>
+              <a [appGo]="d.links['dataops']"><i class="fas fa-th" aria-hidden="true"></i> Files by day</a>
+              <a [appGo]="d.links['dataops_requests']"><i class="fas fa-sync-alt" aria-hidden="true"></i> Reload requests</a>
             </footer>
           </article>
         }

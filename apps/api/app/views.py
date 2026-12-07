@@ -153,7 +153,7 @@ class BootstrapView(AppAPIView):
                 'users': reverse('users:list'),
                 'property_profiles': reverse('properties:profile-list'),
                 'portfolios': reverse('properties:portfolio-list'),
-                'property_create': reverse('properties:property-create'),
+                'property_create': '/app' + navigation.link('properties:property-create')['route'],   # in-app route
                 'dataops': reverse('dataops:dashboard'),
                 'dataops_requests': reverse('dataops:requests'),
                 'reports': reverse('powerbi:group-list'),
@@ -253,19 +253,21 @@ class DashboardView(AppAPIView):
             'cards': perf['cards'],
             'no_resort_count': len(ctx['no_resort']),
             'apps': apps,
-            'mapping': ({**mapping, 'todo': [{'label': d['label'], 'unmapped': d['unmapped'], 'href': d['url']} for d in mapping.get('todo', [])]}
+            'mapping': ({**mapping, 'todo': [{'label': d['label'], 'unmapped': d['unmapped'], **navigation.link_for_url(d['url'])}
+                                                for d in mapping.get('todo', [])]}
                         if ctx['show_mappings'] and mapping else None),
             'show_mappings': ctx['show_mappings'],
             'dataops': dataops,
-            'links': {
-                'mappings': reverse('settings_mappings:overview'),
-                'mapping_audit': reverse('settings_mappings:audit'),
-                'properties': reverse('properties:profile-list'),
-                'users': reverse('users:list'),
-                'announcements': reverse('announcements:list'),
-                'dataops': reverse('dataops:dashboard'),
-                'dataops_requests': reverse('dataops:requests'),
-            },
+            # {route, href}: a ported page opens inside the app (no reload of the shell), else its Django page
+            'links': {key: navigation.link(name) for key, name in (
+                ('mappings', 'settings_mappings:overview'),
+                ('mapping_audit', 'settings_mappings:audit'),
+                ('properties', 'properties:profile-list'),
+                ('users', 'users:list'),
+                ('announcements', 'announcements:list'),
+                ('dataops', 'dataops:dashboard'),
+                ('dataops_requests', 'dataops:requests'),
+            )},
         })
 
 

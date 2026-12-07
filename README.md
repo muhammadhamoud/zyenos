@@ -911,12 +911,22 @@ Its comments list the server memory settings to raise. The defaults are 128 MB `
 **Updating the cPanel site** (no static package to upload: the static files come from Git and `collectstatic` runs on the server):
 
 ```bash
-cd ~/zyenos.com/zyenos && git pull
 source ~/virtualenv/zyenos.com/<python version>/bin/activate   # the command shown in cPanel "Setup Python App"
+cd ~/zyenos.com/zyenos && git pull
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput --ignore src
 touch ~/zyenos.com/tmp/restart.txt                             # or Restart in "Setup Python App"
+
+git pull
+python manage.py migrate
+python manage.py collectstatic --noinput --ignore src
+touch ~/zyenos.com/tmp/restart.txt
+
 ```
+
+
+
 
 `DJANGO_SETTINGS_MODULE=config.settings.prod` must be set (in the app's environment variables) so these commands use the production database. A new static file without `collectstatic` gives a 500 on every page (WhiteNoise manifest).
 | 2026-12-07 | **The app installs on phones, tablets and computers (PWA).** Manifest under the site's name, icons from the logo mark in the theme colour #01579B (desktop and Android maskable 192/512 px, Apple touch 180 px; `favicon.ico` 16 to 256 px), Angular service worker (`@angular/service-worker`, navigations network-first), a first-visit install banner (install dialog on Chrome / Edge / Android, *Share > Add to Home Screen* steps on iPhone / iPad) and *Install app* in the account menu. `spa.py` now caches only content-hashed files for a year (before, any name with a dash, which would have pinned `ngsw-worker.js` and the icons). Verified: 2 new tests (62 API tests pass); headless Edge reports no manifest or installability errors, the worker is active at `/app/`, a signed-out `/app/dashboard` still goes to `/app/login?next=…` with the worker in control, the banner opens the install dialog and stays hidden on the next visit, the iPhone banner shows the Share steps, no page errors. |
+| 2026-12-07 | **Links to ported pages no longer reload the app.** The account menu's *Create Property* pointed at the Django URL, and the Dashboard's links (app tiles, *Open mappings*, the unmapped-codes list, Properties / Users / Announcements / Coverage, the data management chips) were plain `href`s: each click loaded the Django page, which redirected back to `/app/`, so the navbar and sidebar were rebuilt. The Dashboard API now returns `{route, href}` for its links (`navigation.link` / `link_for_url`), the template uses `appGo`, and bootstrap gives `/app/properties/new`. Verified: 62 API tests pass (new assertions on the routes); headless Edge: *Create Property* and the Dashboard's *Properties* open in the same page (no reload), no page errors. |
