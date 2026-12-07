@@ -7,6 +7,8 @@ Who sees which report. Reports belong to properties, not to users:
    cluster or property grant). Pages pass the working scope (`scope_property_ids(request)`), so the
    list follows the property / portfolio chosen in the header.
 3. Role: the report's allowed_roles is empty or lists one of the user's roles.
+4. Ribbon groups (visibility_flags 'ribbon', e.g. Strategies & Activities) need no subscription: everyone with
+   reports and a property in scope sees them, as a button on the Report Groups page.
 
 The site team sees every report while working on all properties.
 """
@@ -64,7 +66,10 @@ def get_accessible_reports(user, group=None, property_ids=None):
     properties = get_accessible_properties(user)
     if property_ids is not None:
         properties = properties.filter(id__in=list(property_ids))
-    queryset = queryset.filter(report_group_id__in=subscribed_group_ids(properties))
+    # Ribbon groups (e.g. Strategies & Activities: the team's own working reports) need no subscription, only a
+    # property in scope. Every other group is seen through its property subscriptions.
+    open_q = Q(report_group__visibility_flags__contains='ribbon') if properties.exists() else Q(pk__in=[])
+    queryset = queryset.filter(Q(report_group_id__in=subscribed_group_ids(properties)) | open_q)
     return queryset if site_team else queryset.filter(role_list_q('allowed_roles', user))
 
 

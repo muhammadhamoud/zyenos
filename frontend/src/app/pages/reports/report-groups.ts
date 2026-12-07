@@ -20,9 +20,12 @@ import { ReportTile } from './card';
                    class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
           </div>
           @if (q()) { <button type="button" class="btn btn-ghost" title="Clear search" (click)="search('')"><i class="fas fa-times text-xs"></i><span class="hidden sm:inline">Clear</span></button> }
+          @if (data(); as d) {
+            <span class="toolbar-meta">{{ d.groups.length }} group{{ d.groups.length === 1 ? '' : 's' }}@if (d.q) { · {{ d.reports.length }} report{{ d.reports.length === 1 ? '' : 's' }} }</span>
+          }
           <div class="toolbar-actions">
-            @if (data(); as d) {
-              <span class="toolbar-meta">{{ d.groups.length }} group{{ d.groups.length === 1 ? '' : 's' }}@if (d.q) { · {{ d.reports.length }} report{{ d.reports.length === 1 ? '' : 's' }} }</span>
+            @for (b of data()?.ribbon ?? []; track b.slug) {
+              <a [routerLink]="['/reports/groups', b.slug]" class="btn btn-secondary"><i class="fas" [class]="b.icon"></i> {{ b.name }}</a>
             }
           </div>
         </form>

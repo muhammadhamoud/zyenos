@@ -1583,5 +1583,15 @@ class AppReportAdminApiTests(TestCase):
         self.assertEqual((r.powerbi_report_id, r.workspace_id, r.embed_url), ('rid', 'wid', 'https://x'))   # ids kept
         self.assertNotEqual(r.description, 'old')                                                            # text refreshed
         self.assertIn('reports 0 new, 1 updated', out.getvalue())
+        from apps.powerbi.embedded.models import PropertyReportGroupSubscription
+        PropertyReportGroupSubscription.objects.bulk_create([PropertyReportGroupSubscription(property=self.p1, report_group=g)
+                                                             for g in ReportGroup.objects.all()])
+        page = self.login(self.site).get('/api/app/reports/').json()
+        self.assertEqual([b['slug'] for b in page['ribbon']], ['strategy-activities'])      # a ribbon button, not a card
+        self.assertNotIn('strategy-activities', [g['slug'] for g in page['groups']])
+        self.assertEqual(len(page['groups']), len(GROUPS) - 1)
+        PropertyReportGroupSubscription.objects.filter(report_group__slug='strategy-activities').delete()
+        page = self.login(self.site).get('/api/app/reports/').json()
+        self.assertEqual([b['slug'] for b in page['ribbon']], ['strategy-activities'])      # no subscription needed
         embed = self.login(self.site).get('/api/app/reports/reports/cutoff-watch/embed/')
         self.assertIn(embed.status_code, (200, 404))

@@ -30,7 +30,7 @@ class Command(BaseCommand):
             for g_order, g in enumerate(GROUPS, start=1):
                 group = ReportGroup.objects.filter(slug=g['slug']).first()
                 values = {'name': g['name'], 'description': g['description'], 'icon': g['icon'], 'color': g['color'],
-                          'sort_order': g_order * 10}
+                          'sort_order': g_order * 10, 'visibility_flags': 'ribbon' if g.get('ribbon') else ''}
                 if group is None:
                     group = ReportGroup.objects.create(slug=g['slug'], is_active=True, **values)
                     counts['group_new'] += 1

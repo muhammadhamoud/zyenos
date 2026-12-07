@@ -10,6 +10,8 @@ the events calendar and the exchange-rate tables.
 Power BI ids are not here: they are added later for all reports at once (Excel export / import). The seed never
 overwrites ids already set. Slugs are permanent (links, subscriptions and the Excel import match on them).
 
+'ribbon': True puts a group on the Report Groups page as a button on the ribbon instead of a card.
+
 Writing rule: say what the reader gains and what the report shows, in one or two short sentences. No lists of KPIs.
 """
 
@@ -55,7 +57,8 @@ GROUPS = [
         ],
     },
     {
-        'slug': 'strategy-activities', 'name': 'Strategy & Activities', 'icon': 'fa-clipboard-list', 'color': 'indigo',
+        # A button on the Report Groups ribbon, not a card (visibility_flags 'ribbon').
+        'slug': 'strategy-activities', 'name': 'Strategies & Activities', 'icon': 'fa-clipboard-list', 'color': 'indigo', 'ribbon': True,
         'description': 'From decision to result: what the team agreed, the strategies behind it and the activities that delivered it.',
         'reports': [
             ('meeting-minutes', 'Meeting Minutes',

@@ -6,6 +6,7 @@ from django.shortcuts import redirect
 from apps.api.app import spa
 from django.urls import include, path, re_path
 from django.utils.functional import lazy
+from django.views.generic import RedirectView
 from django.views.static import serve as serve_media
 
 
@@ -35,6 +36,8 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/v1/', include(('apps.api.v1.urls', 'api-v1'), namespace='api-v1')),
     path('api/app/', include('apps.api.app.urls')),          # the Angular app's API (session auth)
+    # Browsers ask for /favicon.ico on their own (JSON pages, admin, file downloads): the app's icon, not a 404.
+    path('favicon.ico', RedirectView.as_view(url='/app/favicon.ico', permanent=True)),
     path('app/', spa.index, name='spa'),                     # the Angular app (frontend/, built)
     re_path(r'^app/(?P<path>.*)$', spa.index, name='spa-path'),
     path('accounts/', include('apps.usermanagement.users.auth_urls')),

@@ -64,7 +64,7 @@ export interface DashboardData {
 
 export interface ReportGroupCard { slug: string; name: string; description: string; category: string; icon: string; color: string; reports: number | null; }
 export interface ReportCard { slug: string; name: string; description: string; thumbnail_url: string | null; group: { slug: string; name: string; color: string }; }
-export interface ReportGroupsData { q: string; groups: ReportGroupCard[]; reports: ReportCard[]; }
+export interface ReportGroupsData { q: string; groups: ReportGroupCard[]; ribbon: { slug: string; name: string; icon: string }[]; reports: ReportCard[]; }
 export interface ReportGroupData { group: ReportGroupCard; reports: ReportCard[]; }
 export interface ReportEmbedData {
   report: ReportCard; error: string; classic_url: string;

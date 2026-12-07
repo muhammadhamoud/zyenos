@@ -307,7 +307,12 @@ class ReportGroupsView(ReportsAPIView):
             hits = list(get_accessible_reports(request.user, property_ids=ids).filter(
                 Q(name__icontains=q) | Q(description__icontains=q) | Q(report_group__name__icontains=q))[:30])
             groups = groups.filter(Q(name__icontains=q) | Q(id__in=[r.report_group_id for r in hits]))
-        return Response({'q': q, 'groups': [_group_json(g) for g in groups], 'reports': [_report_json(r) for r in hits]})
+        groups = list(groups)
+        # Groups flagged 'ribbon' (report catalog) are buttons on the page's ribbon, not cards.
+        ribbon = [g for g in get_accessible_report_groups(request.user, property_ids=ids) if 'ribbon' in (g.visibility_flags or '')]
+        return Response({'q': q, 'groups': [_group_json(g) for g in groups if 'ribbon' not in (g.visibility_flags or '')],
+                         'ribbon': [{'slug': g.slug, 'name': g.name, 'icon': g.icon or 'fa-folder'} for g in ribbon],
+                         'reports': [_report_json(r) for r in hits]})
 
 
 class ReportGroupView(ReportsAPIView):
