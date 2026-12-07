@@ -1,5 +1,5 @@
 """
-The *Standard* organization: one master property that holds the standard mappings every other
+The *USALI Standard* organization (code STANDARD): one master property that holds the standard mappings every other
 property can copy (groups, categories, standard codes per domain, and for the domains whose
 codes are shared across hotels, the usual source code -> standard code mappings).
 
@@ -7,11 +7,13 @@ codes are shared across hotels, the usual source code -> standard code mappings)
     standard_property()  -> the master property, or None when it is not set up
 
 How it is used (`standardize.apply_standard_mappings`):
-- *Standard organization* (`source='standard'`) copies the hierarchy from the master property; a
-  domain the master does not have falls back to the built-in seed files.
-- *Organization standard* (`source='peers'`): an organization with no hierarchy of its own in a
-  domain gets the master's instead of the built-in seed. The master also votes, last, when
-  unmapped source codes are mapped, so a new organization's codes are mapped like the standard.
+- An organization picks its *standard mapping* (`Organization.mapping_template`): USALI Standard (the master,
+  the default for a new organization) or one of the properties. *Organization standard* (`source='peers'`) on a
+  new property copies the hierarchy from it.
+- An organization without one gets its best-mapped property's hierarchy, else the master's, else the built-in
+  seed. The master also votes, last, when unmapped source codes are mapped, so a new organization's codes are
+  mapped like the standard.
+- `source='standard'` (command line and older callers) copies the master's hierarchy whatever the organization uses.
 
 The master is an ordinary property (resort STANDARD, no Opera data), so its standards are edited
 on the Mappings pages like any other: choose *Standard* in the header. Nothing here deletes:
@@ -67,7 +69,7 @@ def _counts(domain, prop):
 
 
 @transaction.atomic
-def setup_standard(*, from_properties=(), user=None, dry_run=False, name='Standard',
+def setup_standard(*, from_properties=(), user=None, dry_run=False, name='USALI Standard',
                    attributes_to_all=False) -> StandardSetup:
     """
     Create (or complete) the Standard organization and its master property. Per mapping domain

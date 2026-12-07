@@ -1071,6 +1071,39 @@ class AppPropertyAdminApiTests(TestCase):
         detail = s.get(f'/api/app/organizations/{self.org.pk}/').json()
         self.assertEqual(detail['links']['edit']['route'], f'/organizations/{self.org.pk}/edit')
 
+    def test_organization_standard_mapping(self):
+        """A new organization picks its standard mapping (USALI Standard by default); new properties copy it, also
+        when it is a property of another organization."""
+        from apps.properties.core.models import Organization, Property
+        from apps.settings.mappings.services.registry import MAPPING_DOMAIN_REGISTRY
+        from apps.settings.mappings.services.standardize import _org_peers, hierarchy_domains
+        usali_org = Organization.objects.create(name='USALI Standard', slug='usali', code='STANDARD')
+        usali = Property.objects.create(organization=usali_org, code='STANDARD', name='USALI Standard', resort='STANDARD')
+        usali_org.mapping_template = usali
+        usali_org.save()
+        s = self.login(self.site)
+        form = s.get('/api/app/entity/organization/new/').json()['form']
+        field = {f['name']: f for f in form['fields']}['mapping_template']
+        self.assertEqual((field['label'], str(field['value'])), ('Standard mapping', str(usali.pk)))   # the default
+        self.assertIn('(recommended)', str(field))
+        r = s.post('/api/app/entity/organization/new/', {'name': 'Std Co', 'business_type': 'hotel_group', 'is_active': True,
+                   'mapping_template': usali.pk}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        org = Organization.objects.get(name='Std Co')
+        self.assertEqual(org.mapping_template, usali)
+        new = s.get('/api/app/properties/new/?manual=1').json()
+        self.assertEqual([m['key'] for m in new['mapping_sources']], ['peers', 'property', 'none'])
+        self.assertEqual(new['org_standards'][str(org.pk)]['label'], 'USALI Standard')
+        self.assertIn('not chosen yet', new['org_standards'][str(self.other.pk)]['label'])
+        # the hierarchy comes from the standard although it belongs to another organization
+        c = MAPPING_DOMAIN_REGISTRY['room-types']
+        g = c['group_model'].objects.create(property=usali, code='GR', name='Guest Rooms')
+        cat = c['category_model'].objects.create(property=usali, code='STD', name='Standard', group=g)
+        c['mapping_model'].objects.create(property=usali, code='KING', name='King', category=cat)
+        domain = next(d for d in hierarchy_domains() if d.mapping_model is c['mapping_model'])
+        first = Property.objects.create(organization=org, code='SC1', name='Std Hotel', resort='SC1')
+        self.assertEqual(_org_peers(domain, first), [usali])
+
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
 class AppPropertyPagesApiTests(TestCase):

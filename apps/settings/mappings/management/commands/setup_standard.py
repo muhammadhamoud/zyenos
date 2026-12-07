@@ -51,7 +51,7 @@ class Command(BaseCommand):
             self.stdout.write(f'  {line}')
         if opts['commit']:
             self.stdout.write(self.style.SUCCESS(
-                'Saved. Edit the standards on Settings > Mappings with "Standard" chosen in the header; '
-                'new properties copy them with "Standard organization" (or when their organization has none).'))
+                'Saved. Edit the standards on Settings > Mappings with "USALI Standard" chosen in the header; '
+                'organizations pick it as their standard mapping (the default for a new organization).'))
         else:
             self.stdout.write(self.style.WARNING('Dry run: nothing saved. Add --commit to save.'))

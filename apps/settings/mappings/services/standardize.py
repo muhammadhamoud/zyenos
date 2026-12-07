@@ -4,8 +4,9 @@ Give a property the organization's standard mappings, so a new property does not
 For each mapping domain:
 
 1. **Hierarchy.** If the property has no standard codes yet, the groups, categories and standard
-   codes are copied from the template: an explicit one, else the organization's *standard mapping
-   property* (`Organization.mapping_template`), else the best-mapped property of the organization
+   codes are copied from the template: an explicit one, else the organization's *standard mapping*
+   (`Organization.mapping_template`: USALI Standard or any property, also of another organization),
+   else the best-mapped property of the organization
    (most mapped source codes in that domain). When no
    property of the organization has a hierarchy, the *Standard* organization's master property
    is used (`standard_org`, command `setup_standard`), and without it the built-in defaults.
@@ -20,10 +21,11 @@ For each mapping domain:
 Nothing is overwritten or deleted: existing standard codes and existing mappings are kept.
 
 Where the hierarchy comes from (`source`, chosen when a property is created):
-- `peers` (default): as above, the organization's standard mapping property or best-mapped peer.
+- `peers` (default, *Organization standard*): as above, the organization's standard mapping or best-mapped peer.
 - `property`: one chosen property (`template`, which may be in another organization the user can
   see): its hierarchy is copied, and codes are mapped as that property maps them.
-- `standard`: the Standard organization's hierarchy (built-in defaults for a domain it lacks),
+- `standard` (no longer offered on the pages: an organization picks USALI Standard as its standard instead):
+  the USALI Standard organization's hierarchy (built-in defaults for a domain it lacks),
   even when peers exist; codes are then mapped like the peers (and the Standard) map them,
   wherever the standard code exists.
 """
@@ -110,6 +112,10 @@ def _ranked_peers(domain, target, template=None):
 
 def _org_peers(domain, target, template=None):
     peers = list(_peers(target))
+    for extra in (template, getattr(target.organization, 'mapping_template', None)):
+        # the organization's standard may be a property of another organization (USALI Standard, a sister brand)
+        if extra is not None and extra.pk != target.pk and extra.pk not in {p.pk for p in peers}:
+            peers.append(extra)
     if not peers:
         return []
     standard_counts = dict(

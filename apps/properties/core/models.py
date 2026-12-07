@@ -27,10 +27,11 @@ class Organization(NamedSlugModel):
     contact_email = models.EmailField('Contact e-mail', blank=True)
     contact_phone = models.CharField('Contact phone', max_length=40, blank=True)
     address = models.TextField(blank=True)
-    # The property whose mapping hierarchy (groups, categories, standard codes) new properties copy.
+    # The organization's standard mapping: the property whose hierarchy (groups, categories, standard codes) its new
+    # properties copy. Usually the USALI Standard master property (another organization), or one of its own properties.
     mapping_template = models.ForeignKey(
-        'Property', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
-        help_text='Standard mapping property: new properties copy its groups, categories and standard codes.',
+        'Property', on_delete=models.SET_NULL, null=True, blank=True, related_name='+', verbose_name='Standard mapping',
+        help_text='What new properties of this organization copy: groups, categories and standard codes for every mapping type.',
     )
 
     class Meta:

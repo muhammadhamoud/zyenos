@@ -36,7 +36,7 @@ class Command(BaseCommand):
         ('cache', 'Cache table (login lock-out counters)'),
         ('roles', 'Roles and job titles'),
         ('admin', 'First site owner (superuser)'),
-        ('standard', 'Standard organization with the standard mappings'),
+        ('standard', 'USALI Standard organization with the standard mappings'),
         ('properties', 'Organizations and properties'),
         ('opera', 'Source codes from Opera (config schema)'),
         ('dashboard', 'Dashboard feed (schema dashboard)'),

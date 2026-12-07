@@ -709,6 +709,9 @@ class OrganizationFormMixin(PropertyBreadcrumbMixin, LoginRequiredMixin):
     form_class = OrganizationForm
     template_name = 'properties/entity_form.html'
 
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), 'user': self.request.user}
+
     def get_success_url(self):
         if self.request.POST.get('next') or self.request.GET.get('next'):
             # back to the form that asked for it, with the new organization chosen

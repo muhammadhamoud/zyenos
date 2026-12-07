@@ -129,7 +129,11 @@ import { Snackbar } from '../../shared/snackbar';
                   @for (m of d.mapping_sources; track m.key) {
                     <label class="pl-map-source" [class.is-on]="values()['mapping_source'] === m.key">
                       <input type="radio" name="mapping_source" [value]="m.key" [checked]="values()['mapping_source'] === m.key" (change)="set(field('mapping_source')!, m.key)">
-                      <span><span class="block text-sm font-medium">{{ m.label }}</span><span class="block text-xs text-slate-500">{{ m.hint }}</span></span>
+                      <span><span class="block text-sm font-medium">{{ m.label }}</span><span class="block text-xs text-slate-500">{{ m.hint }}</span>
+                        @if (m.key === 'peers' && d.org_standards?.[values()['organization'] + '']; as st) {
+                          <span class="mt-1.5 block text-xs"><span class="text-slate-500">Uses:</span> <b class="font-semibold">{{ st.label }}</b>
+                            @if (st.edit) { · <a class="link" [appGo]="st.edit" (click)="$event.stopPropagation()">change</a> }</span>
+                        }</span>
                     </label>
                   }
                 </div>

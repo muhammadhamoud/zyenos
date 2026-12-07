@@ -27,6 +27,7 @@ export interface MappingSource { key: string; label: string; hint: string; }
 export interface NewProperty {
   step: 1 | 2; can_create_manually?: boolean; resorts?: Resort[]; setup?: Link; import?: Link;
   manual?: boolean; opera?: { resort: string; name: string }; form?: DjangoForm; mapping_fields?: string[]; mapping_sources?: MappingSource[];
+  org_standards?: Record<string, { label: string; edit: Link | null }>;
   can_add_organization?: boolean; can_add_cluster?: boolean; links?: { organization: Link; cluster: Link };
 }
 export interface SetupReport { errors: string[]; error_count: number; lines: string[]; saved: boolean; created: number; updated: number; unchanged: number; }

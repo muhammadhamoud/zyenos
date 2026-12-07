@@ -144,9 +144,16 @@ class PropertyCreateView(AppAPIView):
                                 for r in ctx.get('resorts') or []],
                     'setup': link('properties:property-setup'),
                     'import': link('properties:property-import')}
+        from apps.properties.core.forms import can_manage_organization, standard_mapping_label
         form = ctx['form']
         org = form['organization'].value()
+        orgs = form.fields['organization'].queryset.select_related('mapping_template__organization') if 'organization' in form.fields else []
+        # per organization: what *Organization standard* copies, and where to change it
+        standards = {str(o.pk): {'label': standard_mapping_label(o),
+                                 'edit': link('properties:organization-update', pk=o.pk) if can_manage_organization(request.user, o) else None}
+                     for o in orgs}
         return {
+            'org_standards': standards,
             'step': 2, 'manual': bool(view.manual), 'opera': {k: (view.opera or {}).get(k) or '' for k in ('resort', 'name')},
             'form': form_json(form), 'mapping_fields': list(form.MAPPING_FIELDS),
             'mapping_sources': [{'key': k, 'label': label, 'hint': hint} for k, label, hint in MAPPING_SOURCES],
