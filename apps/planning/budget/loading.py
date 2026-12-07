@@ -84,7 +84,8 @@ def build_template(props, year: int, granularity: str, rooms: dict | None = None
     wb = Workbook()
     ws = wb.active
     ws.title = 'Budget'
-    head_fill, head_font = PatternFill('solid', fgColor='1E3A8A'), Font(bold=True, color='FFFFFF')
+    from apps.core.common.excel_theme import PRIMARY, WHITE
+    head_fill, head_font = PatternFill('solid', fgColor=PRIMARY), Font(bold=True, color=WHITE)
     ws.append(COLUMNS)
     for cell in ws[1]:
         cell.fill, cell.font = head_fill, head_font
@@ -160,7 +161,7 @@ def build_template(props, year: int, granularity: str, rooms: dict | None = None
     for line in lines:
         info.append([line])
     info.column_dimensions['A'].width = 110
-    info['A1'].font = Font(bold=True, size=13)
+    info['A1'].font = Font(bold=True, size=13, color=PRIMARY)
     for row in info.iter_rows():
         row[0].alignment = Alignment(wrap_text=True)
 

@@ -54,9 +54,8 @@ MAX_ERRORS = 150
 EXTRA_ROWS = {'properties': 20, 'attributes': 80, 'standards': 120, 'codes': 250}
 LARGE_DOMAINS = {'rate-codes', 'transaction-codes'}   # thousands of codes per property, synced from Opera: off by default
 
-# Colours: header by kind, cell fill by kind.
-HEAD = {'req': 'B45309', 'cond': 'D97706', 'opt': '1E3A8A', 'key': '475569'}
-FILL = {'req': 'FEF3C7', 'cond': 'FFFBEB', 'opt': 'FFFFFF', 'locked': 'E2E8F0'}
+# Colours: header by kind, cell fill by kind (the site theme, with amber and gray as signals).
+from apps.core.common.excel_theme import FILL, HEAD, PRIMARY, PRIMARY_DARK, PRIMARY_LIGHT, WHITE  # noqa: E402
 
 
 class SetupError(Exception):
@@ -399,7 +398,7 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
     wb = Workbook()
     readme = wb.active
     readme.title = 'Read me'
-    head_font = Font(bold=True, color='FFFFFF')
+    head_font = Font(bold=True, color=WHITE)
     thin = Alignment(vertical='top', wrap_text=True)
     unlocked, locked_p = Protection(locked=False), Protection(locked=True)
     fills = {k: PatternFill('solid', fgColor=v) for k, v in FILL.items()}
@@ -602,7 +601,7 @@ def _write_readme(ws, specs, n_existing, n_new, fills, mode='setup', code_filter
     for letter, w in widths.items():
         ws.column_dimensions[letter].width = w
     wrap = Alignment(vertical='top', wrap_text=True)
-    head_fill = PatternFill('solid', fgColor='1E3A8A')
+    head_fill = PatternFill('solid', fgColor=PRIMARY)
     state = {'row': 1}
 
     def put(a='', b='', c='', *, style='', fill=None, link=None):
@@ -611,13 +610,13 @@ def _write_readme(ws, specs, n_existing, n_new, fills, mode='setup', code_filter
             cell = ws.cell(r, col, text or None)
             cell.alignment = wrap
             if style == 'title':
-                cell.font = Font(bold=True, size=16, color='1E3A8A')
+                cell.font = Font(bold=True, size=16, color=PRIMARY_DARK)
             elif style == 'h':
-                cell.font = Font(bold=True, size=13, color='1E3A8A')
+                cell.font = Font(bold=True, size=13, color=PRIMARY)
             elif style == 'sub':
                 cell.font = Font(bold=True, size=11)
             elif style == 'th':
-                cell.font = Font(bold=True, color='FFFFFF')
+                cell.font = Font(bold=True, color=WHITE)
                 cell.fill = head_fill
         if fill:
             ws.cell(r, 1).fill = fills[fill]
@@ -626,7 +625,7 @@ def _write_readme(ws, specs, n_existing, n_new, fills, mode='setup', code_filter
                 ws.cell(r, 1).font = Font(bold=True, color=HEAD[fill])
         if link:
             ws.cell(r, 1).hyperlink = f'#{quote_sheetname(link)}!A1'
-            ws.cell(r, 1).font = Font(color='1D4ED8', underline='single', bold=True)
+            ws.cell(r, 1).font = Font(color=PRIMARY_LIGHT, underline='single', bold=True)
         # Row height for the wrapped text (Excel does not grow rows written by openpyxl).
         lines = max(ceil(len(str(t)) / (widths[l] * 1.1)) if t else 1 for l, t in zip('ABC', (a, b, c)))
         if style not in ('title', 'h') and lines > 1:

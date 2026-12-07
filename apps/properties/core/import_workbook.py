@@ -34,6 +34,7 @@ from apps.core.common.reference import (COUNTRY_TIMEZONES, DEFAULT_TIMEZONE, cou
                                         normalize_country, timezone_choices)
 from apps.properties.core.attributes import clean_attribute_value
 from apps.properties.core.models import Organization, Property, PropertyAttribute, PropertyAttributeValue
+from apps.core.common.excel_theme import PRIMARY_LIGHT, WHITE
 from apps.properties.core.setup_workbook import (FILL, HEAD, NEW_PREFIX, Col, Report, SetupError, _Plan, _check_properties,
                                                  _save_property, _text)
 
@@ -58,7 +59,7 @@ COLUMNS = [
     Col('total_rooms', 'Rooms', 'cond', 'Number of rooms (0 or more). Required for a new property.', 9),
     Col('is_active', 'Active', 'opt', 'Y or N. Empty for a new property: Y.', 8, 'yn'),
 ]
-ATTR_HEAD = '0F766E'
+ATTR_HEAD = PRIMARY_LIGHT   # attribute columns: the theme's second header colour
 TYPE_HINTS = {T.TEXT: 'Text.', T.NUMBER: 'A number.', T.BOOLEAN: 'Y or N.', T.DATE: 'A date (YYYY-MM-DD).', T.CHOICE: 'One of the list.'}
 
 
@@ -126,7 +127,7 @@ def build_template(organization, *, include_existing=True, user=None) -> bytes:
     lst['ZZ4'] = getattr(user, 'email', '') or ''
     lst.sheet_state = 'hidden'
 
-    head_font = Font(bold=True, color='FFFFFF')
+    head_font = Font(bold=True, color=WHITE)
     last = len(props) + EXTRA_ROWS + 1
     headers = [(c.header + (' *' if c.kind == 'req' else ''), HEAD[c.kind], c.hint, c.width) for c in COLUMNS]
     for header, a in attr_cols:

@@ -290,8 +290,9 @@ def build_workbook(table: RateTable, years: list[int], usage: dict[str, dict]) -
     wb = Workbook()
     ws = wb.active
     ws.title = 'Rates'
-    head_fill = PatternFill('solid', fgColor='2A5360')
-    head_font = Font(bold=True, color='FFFFFF')
+    from apps.core.common.excel_theme import PRIMARY, WHITE
+    head_fill = PatternFill('solid', fgColor=PRIMARY)
+    head_font = Font(bold=True, color=WHITE)
     cols = ['Source currency', 'Name', 'Used by']
     periods = [(0, 0)] if table.is_constant else [(y, m) for y in years for m in range(1, 13)]
     cols += ['Rate' if table.is_constant else f'{y}-{m:02d}' for y, m in periods]
@@ -333,7 +334,7 @@ def build_workbook(table: RateTable, years: list[int], usage: dict[str, dict]) -
         ['4. In the portal, open the table and use Import Excel.'],
     ]:
         info.append(line)
-    info['A1'].font = Font(bold=True, size=13)
+    info['A1'].font = Font(bold=True, size=13, color=PRIMARY)
     info['A6'].font = Font(bold=True)
     info.column_dimensions['A'].width = 110
     out = io.BytesIO()
