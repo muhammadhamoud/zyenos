@@ -1,0 +1,110 @@
+{% extends 'finance/public_base.html' %}
+{% block title %}{{ title }} {{ inv.label }}{% endblock %}
+{% block content %}
+<div class="actions">
+  <button type="button" class="btn" onclick="window.print()">Print</button>
+  <a class="btn" href="{% url 'finance:invoice-pdf' inv.public_token %}?view=1" target="_blank" rel="noopener">Open PDF</a>
+  <a class="btn btn-primary" href="{% url 'finance:invoice-pdf' inv.public_token %}">Download PDF</a>
+  {% if seller.payment_link and inv.balance and inv.status != 'void' %}<a class="btn btn-primary" href="{{ seller.payment_link }}" target="_blank" rel="noopener">Pay online</a>{% endif %}
+</div>
+{% if inv.status == 'paid' %}<div class="banner banner-ok">Paid in full. Thank you.</div>
+{% elif inv.status == 'void' %}<div class="banner banner-bad">This invoice was cancelled (void){% if inv.void_reason %}: {{ inv.void_reason }}{% endif %}. Nothing is due.</div>
+{% elif inv.is_overdue %}<div class="banner banner-bad">Overdue by {{ inv.days_overdue }} day{{ inv.days_overdue|pluralize }}: {{ inv.currency }} {{ inv.balance|floatformat:"2g" }} to pay.</div>
+{% elif inv.status == 'partial' %}<div class="banner banner-info">Partly paid: {{ inv.currency }} {{ inv.balance|floatformat:"2g" }} still due by {{ inv.due_date|date:"j M Y" }}.</div>{% endif %}
+
+<div class="paper">
+  <div class="top">
+    <div>
+      <p class="company">{{ seller.company_name }}</p>
+      {% if seller.legal_name and seller.legal_name != seller.company_name %}<p class="small">{{ seller.legal_name }}</p>{% endif %}
+      {% if seller.address %}<p class="small" style="white-space:pre-line">{{ seller.address }}</p>{% endif %}
+      {% if seller.country %}<p class="small">{{ seller.country }}</p>{% endif %}
+      <p class="small">{% if seller.email %}{{ seller.email }}{% endif %}{% if seller.phone %} · {{ seller.phone }}{% endif %}</p>
+      {% if seller.tax_number %}<p class="small">TRN: {{ seller.tax_number }}</p>{% endif %}
+    </div>
+    <div>
+      <p class="doc-title">{{ title }}</p>
+      <table class="meta">
+        <tr><td>Invoice no.</td><td>{{ inv.label }}</td></tr>
+        <tr><td>Issue date</td><td>{{ inv.issue_date|date:"j M Y" }}</td></tr>
+        <tr><td>Due date</td><td>{{ inv.due_date|date:"j M Y" }}</td></tr>
+        {% if inv.purchase_order %}<tr><td>PO number</td><td>{{ inv.purchase_order }}</td></tr>{% endif %}
+        <tr><td>Status</td><td>{% if inv.status == 'paid' %}<span class="pill pill-ok">Paid</span>{% elif inv.status == 'void' %}<span class="pill pill-bad">Void</span>{% elif inv.is_overdue %}<span class="pill pill-bad">Overdue</span>{% elif inv.status == 'partial' %}<span class="pill pill-warn">Partly paid</span>{% else %}<span class="pill pill-info">Due</span>{% endif %}</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="boxes">
+    <div class="box">
+      <p class="label">Bill to</p>
+      <div style="font-weight:600">{{ inv.bill_to_name }}</div>
+      {% if inv.bill_to_address %}<p class="small" style="white-space:pre-line">{{ inv.bill_to_address }}</p>{% endif %}
+      {% if inv.bill_to_tax_number %}<p class="small">TRN: {{ inv.bill_to_tax_number }}</p>{% endif %}
+      {% if inv.bill_to_email %}<p class="small">{{ inv.bill_to_email }}</p>{% endif %}
+    </div>
+    <div class="box">
+      <p class="label">Details</p>
+      <table class="kv">
+        {% if inv.period_start %}<tr><td>Service period</td><td><b>{{ inv.period_start|date:"j M Y" }} – {{ inv.period_end|date:"j M Y" }}</b></td></tr>{% endif %}
+        {% if inv.contract %}<tr><td>Contract</td><td><b>{{ inv.contract.number }}</b></td></tr>{% endif %}
+        {% if inv.property %}<tr><td>Property</td><td><b>{{ inv.property.name }}</b></td></tr>{% endif %}
+        <tr><td>Currency</td><td><b>{{ inv.currency }}</b></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div style="overflow-x:auto">
+  <table class="lines">
+    <thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Disc.</th><th>{{ tax_name }}</th><th>Amount</th></tr></thead>
+    <tbody>
+    {% for l in lines %}
+      <tr><td><div class="desc">{{ l.description }}</div>{% if l.detail %}<div class="detail">{{ l.detail }}</div>{% endif %}</td>
+        <td>{{ l.quantity.normalize }}</td><td>{{ l.unit_price|floatformat:"2g" }}</td>
+        <td>{% if l.discount_pct %}{{ l.discount_pct.normalize }}%{% else %}–{% endif %}</td>
+        <td>{% if l.tax_rate %}{{ l.tax_rate.normalize }}%{% else %}–{% endif %}</td><td>{{ l.net|floatformat:"2g" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <table class="totals">
+    <tr><td>Subtotal</td><td>{{ inv.subtotal|floatformat:"2g" }}</td></tr>
+    {% if inv.discount_total %}<tr><td>Discount</td><td>-{{ inv.discount_total|floatformat:"2g" }}</td></tr>{% endif %}
+    <tr><td>{{ tax_name }}</td><td>{{ inv.tax_total|floatformat:"2g" }}</td></tr>
+    <tr class="grand"><td>Total ({{ inv.currency }})</td><td>{{ inv.total|floatformat:"2g" }}</td></tr>
+    {% if inv.amount_paid %}<tr><td>Paid</td><td>-{{ inv.amount_paid|floatformat:"2g" }}</td></tr>{% endif %}
+    {% if inv.amount_credited %}<tr><td>Credited</td><td>-{{ inv.amount_credited|floatformat:"2g" }}</td></tr>{% endif %}
+    {% if inv.status != 'void' %}<tr class="due"><td>Balance due</td><td>{{ inv.currency }} {{ inv.balance|floatformat:"2g" }}</td></tr>{% endif %}
+  </table>
+
+  {% if inv.status != 'void' and inv.balance %}
+  {% if seller.bank_name or seller.iban or seller.payment_link %}
+  <div class="section">
+    <h2>How to pay</h2>
+    <table class="kv">
+      {% if seller.bank_name %}<tr><td>Bank</td><td><b>{{ seller.bank_name }}</b></td></tr>{% endif %}
+      {% if seller.bank_account_name %}<tr><td>Account name</td><td><b>{{ seller.bank_account_name }}</b></td></tr>{% endif %}
+      {% if seller.bank_account_number %}<tr><td>Account no.</td><td><b>{{ seller.bank_account_number }}</b></td></tr>{% endif %}
+      {% if seller.iban %}<tr><td>IBAN</td><td><b>{{ seller.iban }}</b></td></tr>{% endif %}
+      {% if seller.swift %}<tr><td>SWIFT / BIC</td><td><b>{{ seller.swift }}</b></td></tr>{% endif %}
+      {% if seller.bank_address %}<tr><td>Bank address</td><td>{{ seller.bank_address }}</td></tr>{% endif %}
+      <tr><td>Reference</td><td><b>{{ inv.label }}</b></td></tr>
+    </table>
+    {% if seller.payment_link %}<p class="no-print" style="margin-top:10px"><a class="btn btn-primary" href="{{ seller.payment_link }}" target="_blank" rel="noopener">Pay online</a></p>{% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+
+  {% if payments %}
+  <div class="section"><h2>Payments received</h2>
+    <table class="kv">{% for p in payments %}<tr><td>{{ p.paid_on|date:"j M Y" }}</td><td>{{ p.get_method_display }}{% if p.reference %} · {{ p.reference }}{% endif %}</td><td><b>{{ inv.currency }} {{ p.amount|floatformat:"2g" }}</b></td></tr>{% endfor %}</table>
+  </div>{% endif %}
+  {% if credits %}
+  <div class="section"><h2>Credit notes</h2>
+    <table class="kv">{% for c in credits %}<tr><td>{{ c.number }}</td><td>{{ c.issued_on|date:"j M Y" }} · {{ c.reason }}</td><td><b>{{ inv.currency }} {{ c.amount|floatformat:"2g" }}</b></td><td class="no-print"><a href="{% url 'finance:credit-note-pdf' c.public_token %}">PDF</a></td></tr>{% endfor %}</table>
+  </div>{% endif %}
+
+  {% if inv.notes %}<div class="section"><p class="label">Notes</p><p class="note">{{ inv.notes }}</p></div>{% endif %}
+  {% if inv.terms %}<div class="section"><p class="label">Terms</p><p class="note">{{ inv.terms }}</p></div>{% endif %}
+</div>
+{% endblock %}

@@ -154,3 +154,17 @@ def mappings_import(ctx):
     """Settings > Mappings > Import from Excel: check the whole file, then save it property by property."""
     from apps.settings.mappings.services import workbook
     return workbook.run_import(ctx, _user(ctx))
+
+
+@job_kind('finance_billing', 'Billing run')
+def finance_billing(ctx):
+    """Finance > Run billing now: the daily billing run (apps/finance/engine.py), safe to repeat."""
+    from datetime import date
+
+    from apps.finance.engine import run_billing
+    day = date.fromisoformat(ctx.params['day']) if ctx.params.get('day') else None
+    result = run_billing(day, user=_user(ctx), progress=lambda i, n, msg: ctx.progress(i, n, msg))
+    out = result.as_dict()
+    out['failed'] = result.errors[:MAX_NOTES]
+    out['failed_count'] = len(result.errors)
+    return out

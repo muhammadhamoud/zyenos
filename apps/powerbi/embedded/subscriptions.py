@@ -55,6 +55,17 @@ def set_organization(organization, group, on: bool) -> dict:
     return out
 
 
+def set_property_report(property_obj, report, on: bool) -> None:
+    """Switch one property's access to one single report on or off (finance plans that sell one report)."""
+    from apps.powerbi.embedded.models import PropertyReportSubscription
+    row, created = PropertyReportSubscription.objects.get_or_create(
+        property=property_obj, report=report, defaults={'is_active': on})
+    if not created and row.is_active != on:
+        row.is_active = on
+        row.save(update_fields=['is_active', 'updated_at'])
+    menu_cache.bump()
+
+
 def subscribe_new_property(property_obj) -> int:
     """A property just created gets the report groups its organization subscribes to."""
     groups = list(OrganizationReportGroupSubscription.objects.filter(

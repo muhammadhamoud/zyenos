@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>{% block title %}{% endblock %} · {{ site.site_name }}</title>
+<link rel="icon" href="/app/favicon.ico">
+{% comment %}Public finance pages (apps/finance/views.py): self-contained CSS so they need no sign-in, no build and print
+cleanly (Print / Save as PDF hides the buttons). Colours: the portal's Deep Sky Blue.{% endcomment %}
+<style>
+  :root { --brand:#01579B; --brand2:#0277BD; --ink:#0B2236; --muted:#5D7083; --line:#DDE5EC; --soft:#EEF6FC; --page:#ECF1F6;
+          --ok:#0F8A5F; --okbg:#E7F6EF; --bad:#C62828; --badbg:#FDECEC; --warn:#B26A00; --warnbg:#FFF4E0; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:14px/1.55 Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; }
+  a { color:var(--brand); }
+  .bar { background:linear-gradient(90deg,#013F72 0%,#01579B 55%,#0277BD 100%); color:#fff; border-bottom:3px solid #81D4FA; }
+  .bar-in { max-width:960px; margin:0 auto; padding:14px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .bar b { font-size:17px; letter-spacing:.2px; } .bar span { color:#B0D5F1; font-size:12px; }
+  .wrap { max-width:960px; margin:24px auto 48px; padding:0 16px; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-bottom:14px; }
+  .btn { display:inline-flex; align-items:center; gap:6px; border-radius:9px; padding:9px 16px; font-weight:600; font-size:13.5px;
+         text-decoration:none; border:1px solid var(--line); background:#fff; color:#354656; cursor:pointer; font-family:inherit; }
+  .btn-primary { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .btn-primary:hover { background:#014a85; } .btn:hover { filter:brightness(.98); }
+  .paper { background:#fff; border:1px solid var(--line); border-radius:14px; padding:40px 44px; box-shadow:0 10px 30px rgba(11,34,54,.06); }
+  .top { display:flex; justify-content:space-between; gap:28px; flex-wrap:wrap; }
+  .company { font-size:20px; font-weight:700; margin:0 0 4px; }
+  .small { font-size:12.5px; color:var(--muted); margin:0; }
+  .doc-title { color:var(--brand); font-size:26px; font-weight:800; letter-spacing:.5px; margin:0 0 8px; text-align:right; text-transform:uppercase; }
+  .meta { border-collapse:collapse; margin-left:auto; } .meta td { padding:2px 0 2px 18px; font-size:13px; } .meta td:first-child { color:var(--muted); padding-left:0; } .meta td:last-child { text-align:right; font-weight:600; }
+  .boxes { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:26px 0 22px; }
+  .box { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .label { font-size:10.5px; font-weight:700; letter-spacing:.6px; color:var(--muted); text-transform:uppercase; margin:0 0 4px; }
+  table.lines { width:100%; border-collapse:collapse; }
+  table.lines th { background:var(--brand); color:#fff; font-size:11.5px; font-weight:600; text-align:right; padding:8px 10px; }
+  table.lines th:first-child { text-align:left; border-radius:8px 0 0 0; } table.lines th:last-child { border-radius:0 8px 0 0; }
+  table.lines td { border-bottom:1px solid var(--line); padding:9px 10px; text-align:right; vertical-align:top; font-size:13px; }
+  table.lines td:first-child { text-align:left; }
+  .desc { font-weight:600; } .detail { font-size:12px; color:var(--muted); }
+  .totals { margin:14px 0 0 auto; border-collapse:collapse; min-width:300px; }
+  .totals td { padding:4px 10px; text-align:right; font-size:13.5px; } .totals td:last-child { font-weight:600; min-width:120px; }
+  .totals tr.grand td { border-top:2px solid var(--brand); font-size:16px; font-weight:800; padding-top:8px; }
+  .totals tr.due td { color:var(--brand); font-size:15px; font-weight:800; }
+  .pill { display:inline-block; border-radius:999px; padding:3px 12px; font-size:12px; font-weight:700; letter-spacing:.3px; }
+  .pill-ok { background:var(--okbg); color:var(--ok); } .pill-bad { background:var(--badbg); color:var(--bad); }
+  .pill-warn { background:var(--warnbg); color:var(--warn); } .pill-info { background:var(--soft); color:var(--brand); }
+  .section { margin-top:26px; } .section h2 { color:var(--brand); font-size:15px; margin:0 0 8px; }
+  .kv { border-collapse:collapse; } .kv td { padding:2px 14px 2px 0; font-size:13px; } .kv td:first-child { color:var(--muted); }
+  .note { font-size:12.5px; color:#485C6F; white-space:pre-line; }
+  .banner { border-radius:10px; padding:12px 16px; margin-bottom:14px; font-weight:600; }
+  .banner-ok { background:var(--okbg); color:var(--ok); } .banner-bad { background:var(--badbg); color:var(--bad); } .banner-info { background:var(--soft); color:var(--brand); }
+  .sign { border:2px solid var(--brand); border-radius:12px; padding:20px; background:#F7FBFE; }
+  .field { display:block; width:100%; border:1px solid #C5D2DE; border-radius:8px; padding:9px 11px; font:inherit; margin-top:4px; background:#fff; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .err { color:var(--bad); font-size:12.5px; }
+  .foot { text-align:center; font-size:11.5px; color:#91A2B2; margin-top:18px; }
+  @media (max-width:700px) { .paper { padding:22px 18px; } .boxes, .grid3 { grid-template-columns:1fr; } .doc-title, .meta { text-align:left; margin-left:0; }
+    table.lines th:nth-child(3), table.lines td:nth-child(3), table.lines th:nth-child(4), table.lines td:nth-child(4) { display:none; } }
+  @media print { body { background:#fff; } .bar, .actions, .no-print { display:none !important; } .wrap { margin:0; max-width:none; padding:0; }
+    .paper { border:0; box-shadow:none; padding:0; } }
+</style>
+</head>
+<body>
+<div class="bar"><div class="bar-in"><b>{{ site.site_name }}</b><span>{{ site.slogan }}</span></div></div>
+<div class="wrap">
+{% block content %}{% endblock %}
+<p class="foot">This page is private to you: please don't share its address. © {% now "Y" %} {{ seller.legal_name|default:seller.company_name }}</p>
+</div>
+</body>
+</html>

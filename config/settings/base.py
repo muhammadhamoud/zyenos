@@ -77,6 +77,7 @@ INSTALLED_APPS = [
     'apps.jobs.apps.JobsConfig',            # background jobs (code syncs, standard mappings): apps/jobs/runner.py
     'apps.demos.apps.DemosConfig',          # demo data and load tests (commands refuse unless DEMOS_ALLOWED)
     'apps.usage.apps.UsageConfig',          # usage report: page views and sign-ins (/app/usage)
+    'apps.finance.apps.FinanceConfig',      # plans, contracts, invoices, payments (/app/finance, public /billing/...)
 ]
 
 MIDDLEWARE = [
@@ -299,6 +300,10 @@ LOGIN_REDIRECT_URL = '/app/' if ANGULAR_FRONTEND else 'analytics:metrics'   # th
 LOGOUT_REDIRECT_URL = 'login'
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Zyenth <noreply@example.com>')
+# The site's public address, for links in e-mails sent without a request (finance: invoice and contract links from
+# the daily billing run). No trailing slash, e.g. https://portal.example.com
+SITE_URL = os.getenv('SITE_URL', 'http://localhost:8000').rstrip('/')
+FINANCE_BCC = [a.strip() for a in os.getenv('FINANCE_BCC', '').split(',') if a.strip()]   # copy of every finance e-mail
 # SMTP (used when EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend), e.g. welcome e-mails.
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost')
 EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))

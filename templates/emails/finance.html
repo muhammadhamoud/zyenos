@@ -1,0 +1,22 @@
+{% extends 'emails/base.html' %}
+{% comment %}Every finance e-mail (apps/finance/notify.py _mail): heading, paragraphs, a box of rows, two buttons.{% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block preheader %}{{ heading }}{% endblock %}
+{% block content %}
+<h1 class="em-h" style="margin:0 0 12px;font-size:20px;line-height:28px;font-weight:600;color:#0B2236;">{{ heading }}</h1>
+{% for p in paragraphs %}<p class="em-text" style="margin:0 0 14px;font-size:14px;line-height:22px;color:#485C6F;">{{ p }}</p>{% endfor %}
+{% if rows %}
+<table role="presentation" class="em-box" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #DDE5EC;border-radius:8px;border-collapse:separate;font-size:13px;line-height:20px;margin-top:6px;">
+  {% for label, value in rows %}
+  <tr>
+    <td class="em-muted em-row" width="130" style="padding:10px 14px;width:130px;color:#5D7083;{% if not forloop.last %}border-bottom:1px solid #ECF1F6;{% endif %}">{{ label }}</td>
+    <td class="em-val em-row" style="padding:10px 14px;color:#0B2236;font-weight:600;{% if not forloop.last %}border-bottom:1px solid #ECF1F6;{% endif %}">{{ value }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% if primary_url %}{% include 'emails/_buttons.html' %}{% endif %}
+{% if billing.email or billing.phone %}
+<p class="em-muted" style="margin:18px 0 0;font-size:12px;line-height:18px;color:#5D7083;">Questions about billing? {% if billing.email %}<a class="em-link" href="mailto:{{ billing.email }}" style="color:#01579B;">{{ billing.email }}</a>{% endif %}{% if billing.email and billing.phone %} · {% endif %}{{ billing.phone }}</p>
+{% endif %}
+{% endblock %}

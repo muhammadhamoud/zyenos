@@ -11,6 +11,7 @@ drf-spectacular>=0.28,<1
 django-filter>=25,<27
 django-cors-headers>=4.7,<5
 openpyxl>=3.1,<4
+reportlab>=4.2,<5      # invoice and contract PDFs (apps/finance/pdf.py), pure Python: any host
 # System forecast (apps/planning/forecast): machine learning
 numpy>=2,<2.4
 pandas>=2.2,<3

@@ -22,7 +22,8 @@ export interface Bootstrap {
           avatar_url: string | null; theme: 'light' | 'dark' | 'system'; is_site_owner: boolean; };
   site: { name: string; slogan: string; logo_url: string | null; logo_dark_url: string | null; logo_mark_url: string; };
   can: { manage_users: boolean; manage_mappings: boolean; view_mappings: boolean; view_reports: boolean;
-         view_dataops: boolean; create_properties: boolean; view_usage: boolean; };
+         view_dataops: boolean; create_properties: boolean; view_usage: boolean;
+         view_billing?: boolean; manage_finance?: boolean; };
   sidebar: SidebarSection[];
   scope: Scope;
   report_menu: ReportMenuGroup[];

@@ -55,6 +55,7 @@ urlpatterns = [
     path('help/', include(('apps.helpcenter.urls', 'helpcenter'), namespace='help')),
     path('planning/exchange-rates/', include(('apps.planning.exchange.urls', 'planningexchange'), namespace='exchange')),
     path('jobs/', include(('apps.jobs.urls', 'jobs'), namespace='jobs')),
+    path('billing/', include('apps.finance.urls')),   # public invoice and contract links (no sign-in)
     path('settings/mappings/', include(('apps.settings.mappings.urls', 'settingsmappings'), namespace='settings_mappings')),
 ]
 

@@ -1,0 +1,99 @@
+{% extends 'finance/public_base.html' %}
+{% block title %}Contract {{ c.number }}{% endblock %}
+{% block content %}
+<div class="actions">
+  <button type="button" class="btn" onclick="window.print()">Print</button>
+  <a class="btn btn-primary" href="{% url 'finance:contract-pdf' c.public_token %}">Download PDF</a>
+</div>
+{% if c.status == 'sent' %}<div class="banner banner-info">This agreement is waiting for your signature: review it, then sign at the bottom of the page.</div>
+{% elif c.status == 'active' %}<div class="banner banner-ok">Signed by {{ c.signed_by_name }} on {{ c.signed_on|date:"j M Y" }}. Your subscription is active.</div>
+{% elif c.status == 'suspended' %}<div class="banner banner-bad">Suspended{% if c.end_reason %}: {{ c.end_reason }}{% endif %}. Reports are paused until the open invoices are settled.</div>
+{% elif c.status == 'ended' %}<div class="banner banner-bad">This agreement ended on {{ c.ended_on|date:"j M Y" }}.</div>{% endif %}
+
+<div class="paper">
+  <div class="top">
+    <div>
+      <p class="company">{{ seller.company_name }}</p>
+      {% if seller.address %}<p class="small" style="white-space:pre-line">{{ seller.address }}</p>{% endif %}
+      {% if seller.tax_number %}<p class="small">TRN: {{ seller.tax_number }}</p>{% endif %}
+    </div>
+    <div>
+      <p class="doc-title">Agreement</p>
+      <table class="meta">
+        <tr><td>Contract no.</td><td>{{ c.number }}</td></tr>
+        <tr><td>Start</td><td>{{ c.starts_on|date:"j M Y"|default:"On signature" }}</td></tr>
+        <tr><td>Term</td><td>{{ c.term_months }} months{% if c.auto_renew %}, renews{% endif %}</td></tr>
+        {% if c.ends_on %}<tr><td>Current end</td><td>{{ c.ends_on|date:"j M Y" }}</td></tr>{% endif %}
+      </table>
+    </div>
+  </div>
+  <h1 style="font-size:19px;margin:22px 0 0">{{ c.title }}</h1>
+
+  <div class="boxes">
+    <div class="box"><p class="label">Provider</p><div style="font-weight:600">{{ seller.legal_name|default:seller.company_name }}</div>
+      {% if seller.email %}<p class="small">{{ seller.email }}</p>{% endif %}</div>
+    <div class="box"><p class="label">Customer</p><div style="font-weight:600">{{ c.organization.legal_name|default:c.organization.name }}</div>
+      {% if c.organization.address %}<p class="small" style="white-space:pre-line">{{ c.organization.address }}</p>{% endif %}
+      {% if c.organization.tax_number %}<p class="small">TRN: {{ c.organization.tax_number }}</p>{% endif %}</div>
+  </div>
+
+  <div class="section"><h2>1. Subscriptions</h2>
+    <div style="overflow-x:auto"><table class="lines">
+      <thead><tr><th>Property</th><th>Plan</th><th>From</th><th>Price per period ({{ c.currency }})</th><th>Discount</th></tr></thead>
+      <tbody>{% for l in lines %}<tr><td><span class="desc">{% if l.property %}{{ l.property.name }}{% else %}All properties of the organization{% endif %}</span>{% if l.free_until %}<div class="detail">Free until {{ l.free_until|date:"j M Y" }}</div>{% endif %}</td>
+        <td>{{ l.plan.name }}</td><td>{{ l.starts_on|date:"j M Y"|default:"Start" }}</td><td>{{ l.price|floatformat:"2g" }}</td><td>{% if l.discount_pct %}{{ l.discount_pct.normalize }}%{% else %}–{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+
+  <div class="section"><h2>2. What each plan includes</h2>
+    {% for p in plans %}<p style="margin:0 0 4px"><b>{{ p.name }}</b>{% if p.description %}: {{ p.description }}{% endif %}</p>
+      <p class="small" style="margin:0 0 4px">Reports: {% for i in p.items.all %}{{ i }}{% if not forloop.last %}, {% endif %}{% empty %}as agreed{% endfor %}</p>
+      {% if p.features %}<ul class="small" style="margin:0 0 10px">{% for f in p.features.splitlines %}{% if f %}<li>{{ f }}</li>{% endif %}{% endfor %}</ul>{% endif %}
+    {% endfor %}
+  </div>
+
+  {% if charges %}<div class="section"><h2>3. Fees</h2>
+    <table class="lines"><thead><tr><th>Fee</th><th>Billed</th><th>Qty</th><th>Amount ({{ c.currency }})</th></tr></thead>
+      <tbody>{% for ch in charges %}<tr><td>{{ ch.description }}</td><td>{% if ch.billing == 'one_time' %}Once{% else %}Every period{% endif %}</td><td>{{ ch.quantity.normalize }}</td><td>{{ ch.amount|floatformat:"2g" }}</td></tr>{% endfor %}</tbody></table>
+  </div>{% endif %}
+
+  <div class="section"><h2>4. Billing</h2>
+    <ul class="note" style="white-space:normal;padding-left:18px">
+      <li>Billing period: {{ c.get_billing_months_display|lower }}, invoiced {{ c.get_billing_timing_display|lower }}.</li>
+      <li>Payment terms: {{ c.payment_terms_days }} days from the invoice date. Prices exclude {{ settings.tax_name }}, charged at {{ c.tax_rate.normalize }}%.</li>
+      <li>Properties added or removed during a period are charged for their days in it. One-time fees are invoiced on signature.</li>
+      <li>Invoices are sent to {{ c.billing_email|default:"the billing contact" }}{% if c.purchase_order %} (PO {{ c.purchase_order }}){% endif %}{% if settings.notice_days %}; you are told what each invoice will be {{ settings.notice_days }} days before it is issued{% endif %}.</li>
+    </ul>
+    {% if preview and preview.period %}<p class="box" style="margin-top:8px">Next invoice{% if c.status == 'sent' %} after signing{% endif %}: <b>{{ preview.invoice_on|date:"j M Y" }}</b>, about <b>{{ c.currency }} {{ preview.total|floatformat:"2g" }}</b> (tax included) for {{ preview.period.0|date:"j M Y" }} – {{ preview.period.1|date:"j M Y" }}.</p>{% endif %}
+  </div>
+
+  {% if c.terms %}<div class="section"><h2>5. Terms and conditions</h2><p class="note">{{ c.terms }}</p></div>{% endif %}
+
+  {% if invoices %}<div class="section no-print"><h2>Invoices</h2>
+    <table class="lines"><thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th>Total</th><th>Status</th></tr></thead>
+      <tbody>{% for i in invoices %}<tr><td><a href="{% url 'finance:invoice' i.public_token %}">{{ i.label }}</a></td><td>{{ i.issue_date|date:"j M Y" }}</td><td>{{ i.due_date|date:"j M Y" }}</td><td>{{ i.currency }} {{ i.total|floatformat:"2g" }}</td>
+        <td>{% if i.status == 'paid' %}<span class="pill pill-ok">Paid</span>{% elif i.status == 'void' %}<span class="pill pill-bad">Void</span>{% elif i.is_overdue %}<span class="pill pill-bad">Overdue</span>{% else %}<span class="pill pill-info">Due</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+  </div>{% endif %}
+
+  <div class="section">
+    <h2>Signature</h2>
+    {% if c.status == 'sent' %}
+      <form method="post" class="sign no-print">{% csrf_token %}
+        {% if errors.form %}<p class="err">{{ errors.form }}</p>{% endif %}
+        <div class="grid3">
+          <label>Full name *<input class="field" name="name" maxlength="160" required value="{{ values.name|default:c.organization.signatory_name }}">{% if errors.name %}<span class="err">{{ errors.name }}</span>{% endif %}</label>
+          <label>Title<input class="field" name="title" maxlength="120" value="{{ values.title|default:c.organization.signatory_title }}"></label>
+          <label>E-mail<input class="field" type="email" name="email" value="{{ values.email|default:c.organization.signatory_email }}"></label>
+        </div>
+        <label style="display:flex;gap:8px;margin:14px 0;align-items:flex-start"><input type="checkbox" name="agree" value="1" style="margin-top:4px">
+          <span>I have read this agreement and accept it on behalf of <b>{{ c.organization.legal_name|default:c.organization.name }}</b>, and I am authorised to sign it. Typing my name has the effect of my signature.</span></label>
+        {% if errors.agree %}<p class="err">{{ errors.agree }}</p>{% endif %}
+        <button class="btn btn-primary" type="submit">Accept and sign</button>
+        <p class="small" style="margin-top:8px">We record your name, the date and time, and your internet address with the signature.</p>
+      </form>
+    {% elif c.signed_on %}
+      <p>Signed for the customer by <b>{{ c.signed_by_name }}</b>{% if c.signed_by_title %}, {{ c.signed_by_title }}{% endif %} on {{ c.signed_on|date:"j M Y" }}{% if c.signed_via == 'online' %} (accepted online){% endif %}.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

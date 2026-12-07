@@ -79,6 +79,23 @@ class PowerBIReport(TimeStampedModel, ActivatableModel, AuditUserModel, Sortable
         return self.name
 
 
+class PropertyReportSubscription(TimeStampedModel, ActivatableModel):
+    """A single report for a property, outside any group subscription (a finance plan that sells one report).
+    Same rules as the group rows: active and inside starts_on / ends_on (selectors.current_q)."""
+    property = models.ForeignKey('propertycore.Property', on_delete=models.CASCADE, related_name='report_subscriptions')
+    report = models.ForeignKey(PowerBIReport, on_delete=models.CASCADE, related_name='property_subscriptions')
+    starts_on = models.DateField(null=True, blank=True)
+    ends_on = models.DateField(null=True, blank=True)
+    notes = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        db_table = 'powerbi_property_report_subscriptions'
+        constraints = [models.UniqueConstraint(fields=['property', 'report'], name='property_report_uniq')]
+
+    def __str__(self):
+        return f'{self.property.name} / {self.report.name}'
+
+
 class ReportViewAuditLog(TimeStampedModel):
     report = models.ForeignKey(PowerBIReport, on_delete=models.CASCADE, related_name='view_audits')
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)

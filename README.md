@@ -22,7 +22,7 @@ requirements.txt          runtime dependencies
 requirements-dev.txt      + django-browser-reload
 .env.example
 config/settings/          base.py (all env-driven), dev.py, prod.py, test.py
-apps/                     core, properties, usermanagement, settings (mappings), analytics, powerbi, dataops, notifications, api
+apps/                     core, properties, usermanagement, settings (mappings), analytics, powerbi, dataops, notifications, finance, api
 templates/
 static/
 scripts/smoke.py          logs in as a superuser and requests every main page
@@ -189,6 +189,7 @@ the redirects off for everyone, `?classic=1` on any page for your session (`?cla
 | 14 | Install as an app (PWA): manifest, icons for desktop, Android and Apple, service worker, first-visit install banner, *Install app* in the account menu | none (new) | Done |
 | 15 | Usage report (account menu *Usage*, Owners / Admins) and the *AI Insights* group in the Reports menu (a coming-soon page for now) | none (new, Angular only) | Done |
 | 16 | Site owner: *Reports & groups* (the Power BI catalog) and *Subscriptions* (which properties see which report groups, by organization) in the account menu | Django admin for report groups, reports and subscriptions (still there) | Done |
+| 17 | Finance (site owner: overview, invoices, contracts, plans, fees, billing settings) and Billing (customers' Owners / Admins), see *Finance and invoicing* | none (new, Angular only; Django admin as the backup) | Done |
 
 ## Power BI configuration
 
@@ -674,6 +675,51 @@ The site team writes announcements (`/announcements/`). *Who sees it* has two pa
 
 Only the chosen audience's targets are saved (switching to All users clears them). The site team sees every announcement; the list shows them who each one is for. Fields `audience`, `organizations`, `clusters` (migration `notificationsannouncements.0003`; existing announcements with properties kept audience *Properties*). Rules in `AnnouncementQuerySet.visible_to` and `Announcement.is_visible_to_user` (kept in step).
 
+## Finance and invoicing
+
+How the site team charges organizations and properties for the portal (`apps/finance`). The site owner works in **Finance** (account menu, `/app/finance`); customers' Owners and Admins see **Billing** (account menu, `/app/billing`); the customer opens invoices and contracts from e-mailed links **without signing in**.
+
+| Piece | What it is |
+|---|---|
+| **Fees** (`/app/finance/fees`) | The price list: setup, integration, invoicing fee, training, support, customization, other. One time or every billing period, taxable or not, per property or per contract. `manage.py seed_finance --commit` adds a starter list (6 fees, 3 plans) to edit |
+| **Plans** (`/app/finance/plans`) | What a property subscribes to: a price per property per billing period (monthly, quarterly, every 6 months, yearly), suggested setup and integration fees, free trial days, minimum term, features. A plan **opens whole report groups and / or single reports**. Changing what a plan opens updates every active contract on it |
+| **Contracts** (`/app/finance/contracts`) | One agreement with an organization (`CT-2026-0001`): properties on plans at a price (a line without a property = the whole organization, also properties added later), extra fees, billing period, in advance or in arrears, payment terms, tax %, term and auto-renewal, one invoice per property or one for the organization, billing contact (e-mail, copies, address, TRN, PO number), terms and internal notes |
+| **Invoices** (`/app/finance/invoices`) | `INV-2026-00001` (numbers per year, given when issued, never reused). Lines with quantity, unit price, discount %, tax %; payments (bank transfer, card, cheque, cash, online, other); credit notes (`CN-2026-00001`); void. An issued invoice never changes: amounts, our details and the bill-to details are stored on it |
+| **Settings** (`/app/finance/settings`) | Our company (name, legal name, address, TRN, licence, contacts), bank details and an optional *Pay online* link, currency, tax name and rate, number prefixes, payment terms, the daily run's notices and reminders, default notes and terms |
+
+**A contract's life.**
+
+1. *Draft*: add subscriptions (one property, each property not on the plan yet, or the whole organization) and fees. The first plan sets the contract's billing period and currency; a plan's price is converted when the periods differ (a quarterly 9,000 plan on a monthly contract is 3,000). *Next invoice* shows what the first invoice will be.
+2. *Send for signature*: e-mails the billing contact (copy to the organization's signatory) a link to the contract page, where the customer reads it, downloads the PDF and **signs online** (full name, title, e-mail, a tick to accept; the name, date, time and IP address are recorded). Or *Record signature* for a contract signed on paper, and upload the signed copy.
+3. *Signed (active)*: the plans' report groups and single reports switch on for its properties, the one-time fees are invoiced at once, and billing starts (the first period at once when billed in advance and started; a start in the past catches up every period).
+4. *Suspend* (reports off, billing continues) and *Resume*; *Renew* (adds the term); *End* (today: reports off; a later date: billed until then). A draft is *Cancelled* instead. After signing, the currency, billing period, timing, start, term, tax and invoice split are locked.
+
+Ending or suspending switches off only what no other active contract of the organization still gives; groups ticked by hand on *Subscriptions* without a contract are left alone.
+
+**Billing periods and amounts.** Periods follow the contract start (start 15 Jan, quarterly: 15 Jan – 14 Apr, 15 Apr – 14 Jul, …; a 31 Jan start gives 28 Feb in February, then 31 Mar again). A property that joins or leaves inside a period, or is in its free trial, is charged for its days only (e.g. 16 of 31 days: 3,000 → 1,548.39). Recurring fees follow the same rule. Amounts are rounded to 2 places per line.
+
+**The daily run** (`apps/finance/engine.py`; safe to run any number of times a day, nothing is done twice):
+
+| Step | What happens |
+|---|---|
+| Term | An active contract past its end renews for another term (auto-renew) or ends |
+| Notice | *Days before a billing date* (7): the customer's Owners / Admins get a bell notification and the billing contact an e-mail with the next invoice's date, period and estimated total, to review the cycle before it is issued |
+| Invoices | Every period whose billing date has come is invoiced, issued and e-mailed with its PDF (or kept as drafts, with a notification to the site team, when *Issue invoices by themselves* is off); due one-time fees too |
+| Reminders | *Days before the due date* (3), then every *n* days once overdue (7), at most *max* times (3): bell + e-mail |
+| Suspension | Optional (*Suspend after days overdue*, 0 = never): the contract is suspended (reports off) and resumes by itself once nothing is overdue |
+
+Run it: **daily** with `python manage.py run_billing` (Windows task or cron; `--date YYYY-MM-DD` to run as of a day, `--dry-run` to see what it would do); **now** with *Run billing now* / *Preview run* on the Finance overview (in the request up to 100 live contracts, else a background job `finance_billing`); **later with Celery**: `apps/finance/tasks.run_daily_billing` is already a Celery task once Celery is installed (see the module for the beat schedule).
+
+**Public links** (`/billing/...`, `apps/finance/views.py`): `invoice/<token>/` (the invoice page: print, open or download the PDF, how to pay, payments and credit notes), `invoice/<token>/pdf/`, `credit-note/<token>/pdf/`, `contract/<token>/` (read, sign while it waits for a signature, its invoices), `contract/<token>/pdf/`. The token is 43 random characters per document; *New link* makes the old one stop working. Drafts and cancelled contracts are never shown; pages are not indexed or cached and send no referrer. The site team opening a link is not counted as the customer viewing it (the invoice page shows when the customer first opened it and how often).
+
+**PDFs** are drawn with reportlab (pure Python, any host, `apps/finance/pdf.py`): *Tax invoice* when tax is charged and our TRN is set, else *Invoice*; PAID / VOID / OVERDUE stamps; bank details and the *Pay online* link; the contract with its schedule, what each plan includes, fees, billing terms, terms and the signature.
+
+**Who sees what.** Finance and its API (`/api/app/finance/`, `apps/api/app/finance.py`) are the site owner's; anyone else is sent to Billing (or the Dashboard) and the API answers 403. Billing (`/api/app/billing/`): Owners and Admins holding the whole organization see its contracts and all invoices; Owners and Admins of a property see that property's invoices; Managers, Operators and Viewers see no billing. The same people get the billing notifications.
+
+**Single reports.** A plan can sell one report outside its group: `PropertyReportSubscription` (`powerbi_property_report_subscriptions`) gives a property one report, with the same date window rules as group subscriptions (`selectors.get_accessible_reports`).
+
+Settings in `.env`: `SITE_URL` (the portal's public address, for links in e-mails sent by the daily run), `FINANCE_BCC` (optional copy of every finance e-mail). E-mails use the portal's e-mail layout (`templates/emails/finance.html`). Not built yet: online card payments through a payment provider (the *Pay online* link can point to a provider's payment page meanwhile), multi-currency totals converted to one currency, and fonts for non-Latin names in PDFs.
+
 ## Background jobs
 
 Long tasks run outside the web request (`apps/jobs`). The page returns at once and a **progress card** in the bottom-right corner of every page follows the job: its title, a progress bar, the job's message, *Stop* where it can stop, then the result (*Open*, *Download*, *Details*). The user can keep working or move to another page; the card follows them. When the job ends, the person who started it also gets a bell notification. Jobs are listed under *Notifications → Jobs* (`/jobs/`).
@@ -934,12 +980,14 @@ Its comments list the server memory settings to raise. The defaults are 128 MB `
 - `config/settings/` provides split settings; set `DJANGO_SETTINGS_MODULE=config.settings.prod` on the server (the default is `dev`).
 - `static/css/tailwind.css` **is in Git** (the server has no npm). Rebuild it with `npm run build:css` and commit it whenever templates or Python files gain new Tailwind classes.
 - Review secure cookie, host, CSRF, SSL, SFTP, database, and Power BI settings before deployment.
+- Finance: set `SITE_URL` in `.env` (links in invoice e-mails) and schedule `python manage.py run_billing` once a day (cron / Windows task; see *Finance and invoicing*).
 
 **Updating the cPanel site** (no static package to upload: the static files come from Git and `collectstatic` runs on the server):
 
 ```bash
 source ~/virtualenv/zyenos.com/<python version>/bin/activate   # the command shown in cPanel "Setup Python App"
 cd ~/zyenos.com/zyenos && git pull
+pip install -r requirements.txt                                # when requirements.txt changed (2026-12-08: reportlab for finance PDFs)
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput --ignore src
 touch ~/zyenos.com/tmp/restart.txt                             # or Restart in "Setup Python App"
@@ -994,3 +1042,4 @@ touch ~/zyenos.com/tmp/restart.txt
 | 2026-12-08 | **Origin and Booking Source: names follow the PMS.** *Origin* is now the list of PMS channel codes (`config.channel_codes`, e.g. ACS Account Sales, GSO Global Sales Organization, WOR Worldwide Reservations on DXBJV) and *Booking Source* the list of PMS origins of booking (`config.origins_of_booking.source_code`, e.g. AMADEUS, SABRE, WEB). The names were the other way round. Each PMS table keeps its standard codes (Origin: sales offices; Booking Source: Direct / Indirect, OTA, GDS), so only names, descriptions, guides and model names changed (migration `settingsmappings.0009`, options only): domain keys, URLs, tables and the 104 local codes and 2,434 rate code links are untouched. Origin is listed before Booking Source. Rate codes: column, form field, record page and Excel column are *Booking source* (`rate_header.source_code`); the list's link reads *Booking sources*. Excel: the sheets are *Origin (channel)* and *Booking Source (source)* (plus *codes*); a file with the old sheet names (*Origin*, *Booking Source*, ...) is refused with a message, so its codes never load into the other list. Verified: new test `test_origin_and_booking_source_names`, full suite 99 tests pass; headless Edge on the Mappings page and the rate code list. |
 | 2026-12-08 | **Hierarchy view: scroll bar on top.** The horizontal scroll bar of a mapping type's hierarchy (`/app/mappings/<type>/hierarchy`) now sits above the tree instead of below it, so a wide tree can be scrolled without first scrolling down the page (`mapping-tree.ts`: the scroll box and its content are each flipped with `rotateX(180deg)`, so the content reads normally and links still work). Browser: Segmentation, tree 3,972 px wide in a 986 px box, scroll bar directly under the intro line, no script errors. |
 | 2026-12-08 | **Angular app: Refresh button moved left of the property switch.** The header's Refresh icon now comes first in the header bar, just left of the property / portfolio switch, instead of next to the user menu (`layout/shell.html`). Browser: Dashboard header shows Refresh, property switch, Reports, the other icons, user menu; no script errors. |
+| 2026-12-08 | **Finance and invoicing (new app `apps/finance`).** Site owner: *Finance* in the account menu (`/app/finance`: overview with monthly recurring revenue, open, overdue and collected, the next 30 days of billing, *Run billing now* / *Preview run*; invoices; contracts; plans; fees; billing settings). Customers' Owners / Admins: *Billing* (`/app/billing`: their contracts, the next invoice of each, open and overdue totals, every invoice to view or download). Plans open report groups and / or single reports (new `PropertyReportSubscription`, honoured by the report selectors). Contracts are signed online on a public link or recorded by the site team; signing switches the reports on, invoices one-time fees and starts billing; suspend / resume / renew / end follow. Daily run `manage.py run_billing` (renewals, upcoming-invoice notices, invoices, reminders, optional suspension), also a background job kind `finance_billing` and a Celery-ready task. Public invoice / credit note / contract pages and PDFs (reportlab, new in `requirements.txt`) without sign-in. Route guards keep Finance for the site owner and Billing for Owners / Admins. New settings `SITE_URL`, `FINANCE_BCC`. Migrations `finance.0001`, `powerbiembedded.0004`. Tests 116/116 (15 new in `apps/finance/tests.py`: periods and month ends, proration, trials, signing grants and invoices, catch-up and idempotent runs, notices, reminders, suspension and resume, renewal and end, access kept by another contract, organization-wide lines and new properties, payments, credit notes, void, public links; 2 new API tests: access rules and a full flow). Browser (headless Edge, demo data deleted afterwards): Finance overview, plans, contract, invoice, fees, settings, the public invoice page, Billing as an Owner; an Owner opening Finance lands on Billing; no script or API errors. **Server:** `pip install -r requirements.txt`, `migrate`, set `SITE_URL`, schedule `run_billing` daily. |

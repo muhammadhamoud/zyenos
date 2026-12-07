@@ -1,5 +1,6 @@
 import { Route, Routes, UrlSegment } from '@angular/router';
 import { Shell } from './layout/shell';
+import { billingGuard, financeGuard } from './pages/finance/finance-tabs';
 
 /** Pages of the Angular app. Every section not listed here still opens its Django page (the menus link to it).
  *  When a section is ported, add its route here and its Django URL name to ANGULAR_ROUTES in
@@ -119,6 +120,24 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/report-admin/subscriptions').then(m => m.SubscriptionsPage) },
       { path: 'usage', title: 'Usage', data: { heading: 'Usage', subtitle: 'Who uses the portal: page views, sign-ins and the reports opened.' },
         loadComponent: () => import('./pages/usage/usage').then(m => m.UsagePage) },
+      { path: 'finance', title: 'Finance', canActivate: [financeGuard], data: { heading: 'Finance', subtitle: 'Recurring revenue, what is open, and the billing run.' },
+        loadComponent: () => import('./pages/finance/finance-overview').then(m => m.FinanceOverviewPage) },
+      { path: 'finance/invoices', title: 'Invoices', canActivate: [financeGuard], data: { heading: 'Invoices', subtitle: 'Every invoice, its payments and credit notes.' },
+        loadComponent: () => import('./pages/finance/finance-invoices').then(m => m.FinanceInvoicesPage) },
+      { path: 'finance/invoices/:id', title: 'Invoice', canActivate: [financeGuard], data: { heading: 'Invoice' },
+        loadComponent: () => import('./pages/finance/finance-invoice').then(m => m.FinanceInvoicePage) },
+      { path: 'finance/contracts', title: 'Contracts', canActivate: [financeGuard], data: { heading: 'Contracts', subtitle: 'Agreements with organizations: properties on plans, fees and billing terms.' },
+        loadComponent: () => import('./pages/finance/finance-contracts').then(m => m.FinanceContractsPage) },
+      { path: 'finance/contracts/:id', title: 'Contract', canActivate: [financeGuard], data: { heading: 'Contract' },
+        loadComponent: () => import('./pages/finance/finance-contract').then(m => m.FinanceContractPage) },
+      { path: 'finance/plans', title: 'Plans', canActivate: [financeGuard], data: { heading: 'Plans', subtitle: 'What properties subscribe to, and the reports each plan opens.' },
+        loadComponent: () => import('./pages/finance/finance-plans').then(m => m.FinancePlansPage) },
+      { path: 'finance/fees', title: 'Fees', canActivate: [financeGuard], data: { heading: 'Fees', subtitle: 'Setup, integration, invoicing and other fees for contracts.' },
+        loadComponent: () => import('./pages/finance/finance-fees').then(m => m.FinanceFeesPage) },
+      { path: 'finance/settings', title: 'Billing settings', canActivate: [financeGuard], data: { heading: 'Billing settings', subtitle: 'Your company, bank details, tax, numbering and reminders.' },
+        loadComponent: () => import('./pages/finance/finance-settings').then(m => m.FinanceSettingsPage) },
+      { path: 'billing', title: 'Billing', canActivate: [billingGuard], data: { heading: 'Billing', subtitle: 'Your subscriptions, the next invoice and every invoice to view or download.' },
+        loadComponent: () => import('./pages/finance/billing').then(m => m.BillingPage) },
       { path: 'insights', title: 'AI Insights', data: { heading: 'AI Insights', subtitle: 'Coming soon.' },
         loadComponent: () => import('./pages/insights/insights').then(m => m.InsightsPage) },
       { path: 'users', title: 'Users', data: { heading: 'Users', subtitle: 'Users, roles and properties in your portfolio.' },

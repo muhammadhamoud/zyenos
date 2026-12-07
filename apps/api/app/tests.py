@@ -1737,3 +1737,114 @@ class AppReportAdminApiTests(TestCase):
         self.assertEqual(post('bogus').status_code, 400)
         self.assertEqual(self.login(self.admin).post('/api/app/subscriptions/property-all/', {'property': self.p1.pk, 'mode': 'all'},
                                                      content_type='application/json').status_code, 403)
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'], SITE_URL='https://portal.test',
+                   EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class AppFinanceApiTests(TestCase):
+    """Finance is the site owner's; Billing shows customers' Owners / Admins their own contracts and invoices."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.powerbi.embedded.models import PowerBIReport, ReportGroup
+        from apps.properties.core.models import Organization, Property
+        from apps.usermanagement.users.models import User, UserOrganizationAccess, UserPropertyAccess
+        cls.site = User.objects.create_superuser(email='site@fin.test', username='finsite', password='x')
+        cls.org = Organization.objects.create(name='Api Fin', slug='api-fin', code='APIFIN', contact_email='ap@apifin.test')
+        cls.other_org = Organization.objects.create(name='Other Fin', slug='other-fin', code='OTHFIN')
+        cls.p1 = Property.objects.create(organization=cls.org, code='AF1', name='Api One', resort='AF1')
+        cls.p2 = Property.objects.create(organization=cls.org, code='AF2', name='Api Two', resort='AF2')
+        cls.group = ReportGroup.objects.create(name='Revenue', slug='fin-revenue')
+        other = ReportGroup.objects.create(name='Other', slug='fin-other')
+        cls.report = PowerBIReport.objects.create(report_group=other, name='Single', slug='fin-single', powerbi_report_id='r',
+                                                  workspace_id='w', embed_url='https://app.powerbi.com/x')
+        cls.owner = User.objects.create_user(email='own@apifin.test', username='apifinowner', password='x')
+        cls.owner.groups.add(Group.objects.get_or_create(name='Owner')[0])
+        UserOrganizationAccess.objects.create(user=cls.owner, organization=cls.org)
+        cls.prop_admin = User.objects.create_user(email='adm@apifin.test', username='apifinadmin', password='x')
+        cls.prop_admin.groups.add(Group.objects.get_or_create(name='Admin')[0])
+        UserPropertyAccess.objects.create(user=cls.prop_admin, property=cls.p2)
+        cls.viewer = User.objects.create_user(email='view@apifin.test', username='apifinviewer', password='x')
+        cls.viewer.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        UserOrganizationAccess.objects.create(user=cls.viewer, organization=cls.org)
+
+    def client_for(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def test_only_the_site_owner_manages_finance(self):
+        for user in (self.owner, self.viewer):
+            c = self.client_for(user)
+            for url in ('/api/app/finance/overview/', '/api/app/finance/plans/', '/api/app/finance/contracts/',
+                        '/api/app/finance/invoices/', '/api/app/finance/settings/'):
+                self.assertEqual(c.get(url).status_code, 403, url)
+            self.assertEqual(c.post('/api/app/finance/run/', {}, content_type='application/json').status_code, 403)
+        self.assertEqual(Client().get('/api/app/finance/overview/').status_code, 403)
+        self.assertEqual(self.client_for(self.viewer).get('/api/app/billing/').status_code, 403)   # viewers: no billing
+        boot = self.client_for(self.owner).get('/api/app/bootstrap/').json()['can']
+        self.assertTrue(boot['view_billing'])
+        self.assertFalse(boot['manage_finance'])
+        self.assertTrue(self.client_for(self.site).get('/api/app/bootstrap/').json()['can']['manage_finance'])
+
+    def test_full_flow(self):
+        c = self.client_for(self.site)
+        j = lambda url, body: c.post(url, body, content_type='application/json')   # noqa: E731
+        self.assertEqual(j('/api/app/finance/settings/', {'company_name': 'Zyenos', 'tax_rate': '5', 'iban': 'AE07'}).status_code, 200)
+        r = j('/api/app/finance/plans/', {'code': 'pro', 'name': 'Pro', 'billing_months': 3, 'price': '9000',
+                                          'currency': 'AED', 'setup_fee': '1000', 'integration_fee': '0', 'trial_days': 0,
+                                          'min_term_months': 12, 'is_active': True, 'groups': [self.group.pk],
+                                          'reports': [self.report.pk]})
+        self.assertEqual(r.status_code, 200, r.content)
+        plan = r.json()['id']
+        plans = c.get('/api/app/finance/plans/').json()['plans']
+        self.assertEqual((plans[0]['code'], plans[0]['monthly'], len(plans[0]['items'])), ('PRO', '3000.00', 2))
+        r = j('/api/app/finance/fees/', {'code': 'invfee', 'name': 'Invoicing fee', 'kind': 'invoicing', 'billing': 'recurring',
+                                         'amount': '30', 'currency': 'AED', 'taxable': True, 'per_property': True, 'is_active': True})
+        fee = r.json()['id']
+        cid = j('/api/app/finance/contracts/', {'organization': self.org.pk}).json()['id']
+        base = f'/api/app/finance/contracts/{cid}/'
+        self.assertEqual(j(base + 'action/', {'action': 'send'}).status_code, 400)   # no subscription yet
+        r = j(base + 'lines/', {'plan': plan, 'all_properties': True})
+        self.assertEqual(r.json()['message'], '2 subscriptions added.')
+        self.assertEqual(j(base + 'charges/', {'fee': fee, 'each_property': True}).json()['message'], '2 fees saved.')
+        detail = c.get(base).json()
+        self.assertEqual(len(detail['lines']), 2)
+        self.assertEqual(detail['preview']['net'], '18060.00')   # 2 x 9000 + 2 x 30
+        self.assertEqual(j(base + 'action/', {'action': 'send'}).status_code, 200)
+        r = j(base + 'action/', {'action': 'sign', 'name': 'Jane Signer', 'title': 'GM'})
+        self.assertEqual(r.status_code, 200, r.content)
+        detail = c.get(base).json()
+        self.assertEqual(detail['status'], 'active')
+        self.assertEqual(sorted(i['kind'] for i in detail['invoices']), ['one_time', 'subscription'])
+        self.assertTrue(j(base, {'currency': 'USD', 'billing_email': 'new@apifin.test'}).status_code == 200)
+        self.assertEqual(c.get(base).json()['values']['currency'], 'AED')   # signed terms stay
+        sub = next(i for i in detail['invoices'] if i['kind'] == 'subscription')
+        self.assertEqual(sub['total'], '18963.00')
+        inv = f'/api/app/finance/invoices/{sub["id"]}/'
+        self.assertEqual(j(inv + 'lines/', {'description': 'x', 'quantity': 1, 'unit_price': 1}).status_code, 400)  # issued
+        r = j(inv + 'payments/', {'amount': '18963', 'method': 'bank', 'reference': 'TT-1'})
+        self.assertEqual(r.json()['message'], 'Paid in full.')
+        self.assertEqual(j(inv + 'credit/', {'amount': '100', 'reason': 'Goodwill'}).status_code, 200)
+        self.assertEqual(c.get(inv).json()['credit_notes'][0]['number'][:3], 'CN-')
+        # manual invoice: draft lines, issue
+        mid = j('/api/app/finance/invoices/', {'organization': self.org.pk, 'property': self.p2.pk}).json()['id']
+        mbase = f'/api/app/finance/invoices/{mid}/'
+        j(mbase + 'lines/', {'description': 'Custom report', 'quantity': 2, 'unit_price': '500', 'tax_rate': '5', 'discount_pct': '10'})
+        self.assertEqual(c.get(mbase).json()['total'], '945.00')
+        self.assertEqual(j(mbase + 'action/', {'action': 'issue'}).status_code, 200)
+        listed = c.get('/api/app/finance/invoices/', {'status': 'open'}).json()['invoices']
+        self.assertIn(mid, [i['id'] for i in listed])
+        ov = c.get('/api/app/finance/overview/').json()
+        self.assertEqual(ov['mrr']['AED'], '6020.00')   # (18000 + 60) / 3 months
+        self.assertTrue(j('/api/app/finance/run/', {'dry_run': True}).json()['dry_run'])
+        # customers
+        own = self.client_for(self.owner).get('/api/app/billing/').json()
+        self.assertEqual(len(own['contracts']), 1)
+        self.assertEqual(len(own['invoices']), 3)
+        self.assertTrue(own['invoices'][0]['public_url'].startswith('https://portal.test/billing/invoice/'))
+        adm = self.client_for(self.prop_admin).get('/api/app/billing/').json()
+        self.assertEqual(adm['contracts'], [])                                  # holds a property, not the organization
+        self.assertEqual([i['property'] for i in adm['invoices']], ['Api Two'])  # only that property's invoice
+        self.assertEqual(c.delete(f'/api/app/finance/plans/{plan}/').status_code, 400)   # in use

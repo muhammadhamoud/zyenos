@@ -7,11 +7,12 @@ from django.dispatch import receiver
 
 from apps.powerbi.embedded import menu_cache
 from apps.powerbi.embedded.models import (OrganizationReportGroupSubscription, PowerBIReport,
-                                          PropertyReportGroupSubscription, ReportGroup)
+                                          PropertyReportGroupSubscription, PropertyReportSubscription, ReportGroup)
 
 User = get_user_model()
 
-for _model in (ReportGroup, PowerBIReport, PropertyReportGroupSubscription, OrganizationReportGroupSubscription):
+for _model in (ReportGroup, PowerBIReport, PropertyReportGroupSubscription, OrganizationReportGroupSubscription,
+               PropertyReportSubscription):
     post_save.connect(menu_cache.bump, sender=_model, dispatch_uid=f'report_menu_save_{_model.__name__}')
     post_delete.connect(menu_cache.bump, sender=_model, dispatch_uid=f'report_menu_delete_{_model.__name__}')
 
@@ -36,6 +37,8 @@ def _property_created(sender, instance, created, raw=False, **kwargs):
     if created and not raw:
         from apps.powerbi.embedded.subscriptions import subscribe_new_property
         subscribe_new_property(instance)
+        from apps.finance.access import grant_new_property   # organization-wide plans of signed contracts
+        grant_new_property(instance)
 
 
 post_save.connect(_property_created, sender='propertycore.Property', dispatch_uid='report_subscribe_new_property')

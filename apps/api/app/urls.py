@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import auth, dataops, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, planning, profile, properties, property_admin, property_import, property_pages, report_admin, usage, users, views
+from apps.api.app import auth, billing, dataops, finance, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, planning, profile, properties, property_admin, property_import, property_pages, report_admin, usage, users, views
 
 app_name = 'api-app'
 
@@ -19,6 +19,30 @@ urlpatterns = [
     path('subscriptions/property/', report_admin.PropertySubscriptionView.as_view(), name='subscriptions-property'),
     path('subscriptions/property-all/', report_admin.PropertyAllSubscriptionView.as_view(), name='subscriptions-property-all'),
     path('subscriptions/organization/', report_admin.OrganizationSubscriptionView.as_view(), name='subscriptions-organization'),
+    path('finance/overview/', finance.OverviewView.as_view(), name='finance-overview'),
+    path('finance/run/', finance.RunView.as_view(), name='finance-run'),
+    path('finance/settings/', finance.SettingsView.as_view(), name='finance-settings'),
+    path('finance/fees/', finance.FeesView.as_view(), name='finance-fees'),
+    path('finance/fees/<int:pk>/', finance.FeesView.as_view(), name='finance-fee'),
+    path('finance/plans/', finance.PlansView.as_view(), name='finance-plans'),
+    path('finance/plans/<int:pk>/', finance.PlansView.as_view(), name='finance-plan'),
+    path('finance/contracts/', finance.ContractsView.as_view(), name='finance-contracts'),
+    path('finance/contracts/<int:pk>/', finance.ContractView.as_view(), name='finance-contract'),
+    path('finance/contracts/<int:pk>/lines/', finance.ContractLineView.as_view(), name='finance-contract-lines'),
+    path('finance/contracts/<int:pk>/lines/<int:lid>/', finance.ContractLineView.as_view(), name='finance-contract-line'),
+    path('finance/contracts/<int:pk>/charges/', finance.ContractChargeView.as_view(), name='finance-contract-charges'),
+    path('finance/contracts/<int:pk>/charges/<int:cid>/', finance.ContractChargeView.as_view(), name='finance-contract-charge'),
+    path('finance/contracts/<int:pk>/action/', finance.ContractActionView.as_view(), name='finance-contract-action'),
+    path('finance/contracts/<int:pk>/signed-file/', finance.ContractFileView.as_view(), name='finance-contract-file'),
+    path('finance/invoices/', finance.InvoicesView.as_view(), name='finance-invoices'),
+    path('finance/invoices/<int:pk>/', finance.InvoiceView.as_view(), name='finance-invoice'),
+    path('finance/invoices/<int:pk>/lines/', finance.InvoiceLineView.as_view(), name='finance-invoice-lines'),
+    path('finance/invoices/<int:pk>/lines/<int:lid>/', finance.InvoiceLineView.as_view(), name='finance-invoice-line'),
+    path('finance/invoices/<int:pk>/action/', finance.InvoiceActionView.as_view(), name='finance-invoice-action'),
+    path('finance/invoices/<int:pk>/payments/', finance.PaymentView.as_view(), name='finance-invoice-payments'),
+    path('finance/payments/<int:pk>/', finance.PaymentView.as_view(), name='finance-payment'),
+    path('finance/invoices/<int:pk>/credit/', finance.CreditView.as_view(), name='finance-invoice-credit'),
+    path('billing/', billing.BillingView.as_view(), name='billing'),
     path('usage/', usage.UsageReportView.as_view(), name='usage'),
     path('usage/view/', usage.UsageViewRecordView.as_view(), name='usage-view'),
     path('bootstrap/', views.BootstrapView.as_view(), name='bootstrap'),

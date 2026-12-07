@@ -1,0 +1,11 @@
+{% autoescape off %}{{ heading }}
+
+{% for p in paragraphs %}{{ p }}
+
+{% endfor %}{% for label, value in rows %}{{ label }}: {{ value }}
+{% endfor %}
+{% if primary_url %}{{ primary_label }}: {{ primary_url }}
+{% endif %}{% if secondary_url %}{{ secondary_label }}: {{ secondary_url }}
+{% endif %}{% if billing.email %}
+Questions about billing? {{ billing.email }}{% endif %}
+-- {{ app_name }}{% endautoescape %}

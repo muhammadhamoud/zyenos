@@ -2,7 +2,8 @@
 Who sees which report. Reports belong to properties, not to users:
 
 1. Subscription: a property subscribes to report groups (PropertyReportGroupSubscription, set on the
-   property page). Only active rows inside starts_on / ends_on count.
+   property page), and may hold single reports (PropertyReportSubscription, given by a finance plan that sells one
+   report). Only active rows inside starts_on / ends_on count.
 2. A user sees the reports of the groups subscribed by the properties they can access (organization,
    cluster or property grant). Pages pass the working scope (`scope_property_ids(request)`), so the
    list follows the property / portfolio chosen in the header.
@@ -22,7 +23,8 @@ from apps.core.common.access import (
     role_list_q,
     user_is_site_owner,
 )
-from apps.powerbi.embedded.models import PowerBIReport, PropertyReportGroupSubscription, ReportGroup
+from apps.powerbi.embedded.models import (PowerBIReport, PropertyReportGroupSubscription, PropertyReportSubscription,
+                                          ReportGroup)
 
 
 def current_q(today=None) -> Q:
@@ -36,6 +38,12 @@ def subscribed_group_ids(properties) -> set[int]:
     """Report groups currently subscribed by these properties."""
     return set(PropertyReportGroupSubscription.objects.filter(current_q(), property__in=properties)
                .values_list('report_group_id', flat=True))
+
+
+def subscribed_report_ids(properties) -> set[int]:
+    """Single reports currently subscribed by these properties (outside their group subscriptions)."""
+    return set(PropertyReportSubscription.objects.filter(current_q(), property__in=properties)
+               .values_list('report_id', flat=True))
 
 
 def scope_property_ids(request):
@@ -69,7 +77,8 @@ def get_accessible_reports(user, group=None, property_ids=None):
     # Ribbon groups (e.g. Strategies & Activities: the team's own working reports) need no subscription, only a
     # property in scope. Every other group is seen through its property subscriptions.
     open_q = Q(report_group__visibility_flags__contains='ribbon') if properties.exists() else Q(pk__in=[])
-    queryset = queryset.filter(Q(report_group_id__in=subscribed_group_ids(properties)) | open_q)
+    queryset = queryset.filter(Q(report_group_id__in=subscribed_group_ids(properties))
+                               | Q(pk__in=subscribed_report_ids(properties)) | open_q)
     return queryset if site_team else queryset.filter(role_list_q('allowed_roles', user))
 
 

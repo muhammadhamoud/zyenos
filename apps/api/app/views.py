@@ -34,6 +34,15 @@ class AppAPIView(APIView):
 
 
 # ---------------------------------------------------------------------------------------------- shared pieces
+def _can_view_billing(user) -> bool:
+    """Owners / Admins with billing to see (the site team uses Finance instead)."""
+    from apps.core.common.access import user_is_site_owner
+    if user_is_site_owner(user):
+        return False
+    from apps.finance.access import can_view_billing
+    return can_view_billing(user)
+
+
 def _scope_data(request) -> dict:
     from apps.properties.core.scope import get_scope
     scope = get_scope(request)
@@ -136,6 +145,8 @@ class BootstrapView(AppAPIView):
                 'view_dataops': access.can_view_dataops(user),
                 'view_usage': access.can_manage_users(user),   # usage report (apps/usage/services.can_view)
                 'create_properties': _can_create_properties(user),
+                'view_billing': _can_view_billing(user),   # customers' Billing page (apps/finance/access.py)
+                'manage_finance': access.user_is_site_owner(user),   # Finance (site owner)
             },
             'sidebar': navigation.sidebar(user),
             'scope': _scope_data(request),
