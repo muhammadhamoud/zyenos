@@ -42,6 +42,15 @@ SIDEBAR_MENU = [
                 ],
                 "icon_classes": "bg-violet-100 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400",
             },
+            {
+                # An Angular-only page (no Django URL): app_route instead of url_name. Same rule as the Reports menu's
+                # AI Insights group (powerbi context_processors.ai_insights_group): everyone with reports.
+                "label": "AI Insights",
+                "icon": "fas fa-magic",
+                "app_route": "/insights",
+                "visible_if": can_view_reports,
+                "icon_classes": "bg-indigo-100 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400",
+            },
             # {
             #     "label": "Metrics",
             #     "icon": "fas fa-chart-pie",
@@ -161,7 +170,7 @@ SIDEBAR_MENU = [
     #             "icon": "fas fa-sitemap",
     #             "url_name": "settings_mappings:overview",
     #             "active_names": [("settings_mappings", "overview")],
-    #             "icon_classes": "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-500/10 dark:text-fuchsia-400",
+    #             "icon_classes": "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400",
     #         },
     #     ],
     #     "card": True,
@@ -202,7 +211,7 @@ def build_sidebar_menu(request) -> list[dict]:
                 {
                     "label": item["label"],
                     "icon": item.get("icon"),
-                    "url": safe_reverse(item["url_name"]),
+                    "url": "/app" + item["app_route"] if item.get("app_route") else safe_reverse(item["url_name"]),
                     "active": item_is_active(request, item),
                     "icon_classes": item.get(
                         "icon_classes",

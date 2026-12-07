@@ -40,7 +40,9 @@ class AppApiTests(TestCase):
         dashboard = [i for i in items if i['label'] == 'Dashboard'][0]
         self.assertEqual(dashboard['route'], '/dashboard')        # ported: an Angular route
         routed = {i['route'] for i in items if i['route']}
-        self.assertTrue(routed <= {r for r in ANGULAR_ROUTES.values() if '{' not in r})
+        from apps.core.common.sidebar_navigation import SIDEBAR_MENU
+        app_only = {i['app_route'] for sec in SIDEBAR_MENU for i in sec.get('items', []) if i.get('app_route')}
+        self.assertTrue(routed <= {r for r in ANGULAR_ROUTES.values() if '{' not in r} | app_only)
         self.assertTrue(all(i['href'] for i in items if not i['route']))   # not ported: Django pages
         for key in ('notifications_unread', 'announcements', 'dataops_open', 'help_open'):
             self.assertIn(key, data['counts'])
@@ -138,12 +140,18 @@ class AppReportsApiTests(TestCase):
         self.assertEqual(menu[0]['items'][0]['route'], '/reports/reports/daily-revenue')
         self.assertEqual(menu[-1]['slug'], 'ai-insights')                     # AI Insights: last, for anyone with reports
         self.assertEqual(menu[-1]['items'][0]['route'], '/insights')
+        main = self.c.get('/api/app/bootstrap/').json()['sidebar'][0]['items']
+        labels = [i['label'] for i in main]
+        self.assertEqual(labels[labels.index('Report Groups') + 1], 'AI Insights')   # sidebar: right below Report Groups
+        self.assertEqual(main[labels.index('AI Insights')]['route'], '/insights')
 
     def test_no_reports_no_ai_insights(self):
         from apps.usermanagement.users.models import User
         c = Client()
         c.force_login(User.objects.create_user(email='none@example.com', username='none', password='x'))
-        self.assertEqual(c.get('/api/app/bootstrap/').json()['report_menu'], [])
+        boot = c.get('/api/app/bootstrap/').json()
+        self.assertEqual(boot['report_menu'], [])
+        self.assertNotIn('AI Insights', [i['label'] for s in boot['sidebar'] for i in s['items']])
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])

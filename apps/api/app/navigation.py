@@ -137,7 +137,7 @@ def sidebar(user) -> list[dict]:
         for item in section.get('items', []):
             if not is_visible(item.get('visible_if'), user):
                 continue
-            target = link(item['url_name'])
+            target = {'route': item['app_route'], 'href': None} if item.get('app_route') else link(item['url_name'])
             if not (target['route'] or target['href']):
                 continue
             items.append({
