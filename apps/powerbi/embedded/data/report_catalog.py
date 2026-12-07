@@ -55,6 +55,18 @@ GROUPS = [
         ],
     },
     {
+        'slug': 'strategy-activities', 'name': 'Strategy & Activities', 'icon': 'fa-clipboard-list', 'color': 'indigo',
+        'description': 'From decision to result: what the team agreed, the strategies behind it and the activities that delivered it.',
+        'reports': [
+            ('meeting-minutes', 'Meeting Minutes',
+             'Every commercial meeting with its decisions, owners and deadlines, and what has been done since. Nothing agreed is forgotten.'),
+            ('strategies', 'Strategies',
+             'Each strategy with its goal, period and hotels, tracked against the results it was meant to move. See which plans worked.'),
+            ('activities', 'Activities',
+             'Campaigns, offers, sales trips and events your team carried out, with dates, owner and the business that followed. Effort, measured.'),
+        ],
+    },
+    {
         'slug': 'owner-reporting', 'name': 'Owner & Asset Reporting', 'icon': 'fa-user-tie', 'color': 'emerald',
         'description': 'Board-ready packs for owners and asset managers: performance, outlook and the story behind them.',
         'reports': [
@@ -184,8 +196,6 @@ GROUPS = [
              'Reach, engagement and the traffic each social channel sends to your website, per hotel. See which content travels.'),
             ('marketing-attribution', 'Marketing Attribution',
              'The path from first click to stay across channels and campaigns, so every booking is credited to what really won it.'),
-            ('strategies-activities', 'Strategies & Activities',
-             'Every strategy and activity your team puts in, from campaigns and offers to sales trips and events, with its dates, owner and the business that followed. See what effort turns into results.'),
         ],
     },
     {
