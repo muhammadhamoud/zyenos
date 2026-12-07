@@ -7,13 +7,13 @@
 <meta name="supported-color-schemes" content="light dark">
 <title>{% block title %}{{ app_name }}{% endblock %}</title>
 {% comment %}
-  The portal's theme for e-mails, palette "Slate Teal" (static/css/theme.css; e-mail clients don't read CSS
-  variables, so the values are written out): bar = navbar gradient #1E3E48 > #2A5360 > #3F7A8C with a
-  #7DD3E0 glow line, buttons and links #2A5360, accent-50 #EFF7F9, accent-200 #B9DDE6, neutrals
-  #F6F9FA / #EDF2F4 / #DFE7EA / #93A6AC / #5F747B / #4B6168 / #37494F, text #0F2A33.
+  The portal's theme for e-mails, palette "Deep Sky Blue" (#01579B) (static/css/theme.css; e-mail clients don't read CSS
+  variables, so the values are written out): bar = navbar gradient #013F72 > #01579B > #0277BD with a
+  #81D4FA glow line, buttons and links #01579B, accent-50 #EEF6FC, accent-200 #B0D5F1, neutrals
+  #F5F8FB / #ECF1F6 / #DDE5EC / #91A2B2 / #5D7083 / #485C6F / #354656, text #0B2236.
   Light theme inline (many clients drop <style>); the dark theme below for the clients that follow the
-  reader's dark mode (Apple Mail, Outlook apps), as in the portal: #08161B page, #10252C card, dark navbar,
-  light-teal #7FB8C8 primary button with dark text, glow-coloured links.
+  reader's dark mode (Apple Mail, Outlook apps), as in the portal: #06131E page, #0E2232 card, dark navbar,
+  light sky-blue #7CC4F2 primary button with dark text, glow-coloured links.
   Buttons are "bulletproof": colour and padding sit on the table cell, which every client keeps
   (Outlook ignores padding on links).
 {% endcomment %}
@@ -24,55 +24,55 @@
     .em-btn-cell { display: block !important; width: 100% !important; text-align: left !important; padding-bottom: 10px !important; }
   }
   @media (prefers-color-scheme: dark) {
-    .em-page { background-color: #08161B !important; }
-    .em-card { background-color: #10252C !important; border-color: #22323A !important; }
-    .em-bar { background-color: #0F2229 !important; background-image: linear-gradient(90deg,#0F2229 0%,#244A56 100%) !important; }
-    .em-h { color: #EDF2F4 !important; }
-    .em-text { color: #C5D2D6 !important; }
-    .em-muted { color: #93A6AC !important; }
-    .em-box { border-color: #22323A !important; }
-    .em-row { border-color: #22323A !important; }
-    .em-val, .em-val a { color: #EDF2F4 !important; }
-    .em-chip { background-color: #22323A !important; color: #DFE7EA !important; }
-    .em-chip-brand { background-color: rgba(125,211,224,0.14) !important; color: #7DD3E0 !important; }
-    .em-btn-primary { background-color: #7FB8C8 !important; }
-    .em-btn-primary a { color: #0F2229 !important; }
-    .em-btn-secondary { background-color: #22323A !important; border-color: #37494F !important; }
-    .em-btn-secondary a { color: #EDF2F4 !important; }
-    .em-link { color: #7DD3E0 !important; }
-    .em-rule { border-color: #22323A !important; }
+    .em-page { background-color: #06131E !important; }
+    .em-card { background-color: #0E2232 !important; border-color: #213140 !important; }
+    .em-bar { background-color: #012F55 !important; background-image: linear-gradient(90deg,#012F55 0%,#023E6B 100%) !important; }
+    .em-h { color: #ECF1F6 !important; }
+    .em-text { color: #C3CFDA !important; }
+    .em-muted { color: #91A2B2 !important; }
+    .em-box { border-color: #213140 !important; }
+    .em-row { border-color: #213140 !important; }
+    .em-val, .em-val a { color: #ECF1F6 !important; }
+    .em-chip { background-color: #213140 !important; color: #DDE5EC !important; }
+    .em-chip-brand { background-color: rgba(129,212,250,0.14) !important; color: #81D4FA !important; }
+    .em-btn-primary { background-color: #7CC4F2 !important; }
+    .em-btn-primary a { color: #012F55 !important; }
+    .em-btn-secondary { background-color: #213140 !important; border-color: #354656 !important; }
+    .em-btn-secondary a { color: #ECF1F6 !important; }
+    .em-link { color: #81D4FA !important; }
+    .em-rule { border-color: #213140 !important; }
   }
 </style>
 </head>
-<body class="em-page" style="margin:0;padding:0;background-color:#EDF2F4;font-family:Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F2A33;-webkit-text-size-adjust:100%;">
+<body class="em-page" style="margin:0;padding:0;background-color:#ECF1F6;font-family:Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0B2236;-webkit-text-size-adjust:100%;">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">{% block preheader %}{% endblock %}</span>
-<table role="presentation" class="em-page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EDF2F4" style="background-color:#EDF2F4;">
+<table role="presentation" class="em-page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ECF1F6" style="background-color:#ECF1F6;">
   <tr>
     <td align="center" style="padding:32px 12px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
 
         {# Brand bar, with the accent line underneath (as the portal's header) #}
         <tr>
-          <td class="em-bar" bgcolor="#2A5360" style="background-color:#2A5360;background-image:linear-gradient(90deg,#1E3E48 0%,#2A5360 55%,#3F7A8C 100%);border-radius:12px 12px 0 0;padding:20px 28px;">
+          <td class="em-bar" bgcolor="#01579B" style="background-color:#01579B;background-image:linear-gradient(90deg,#013F72 0%,#01579B 55%,#0277BD 100%);border-radius:12px 12px 0 0;padding:20px 28px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
               <tr>
                 <td style="font-size:18px;font-weight:700;color:#ffffff;letter-spacing:0.2px;">{{ app_name }}</td>
-                <td align="right" style="font-size:12px;color:#B9DDE6;">{{ app_slogan }}</td>
+                <td align="right" style="font-size:12px;color:#B0D5F1;">{{ app_slogan }}</td>
               </tr>
             </table>
           </td>
         </tr>
-        <tr><td bgcolor="#7DD3E0" style="background-color:#7DD3E0;height:3px;line-height:3px;font-size:0;">&nbsp;</td></tr>
+        <tr><td bgcolor="#81D4FA" style="background-color:#81D4FA;height:3px;line-height:3px;font-size:0;">&nbsp;</td></tr>
 
         {# Card #}
         <tr>
-          <td class="em-card" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #DFE7EA;border-top:0;border-radius:0 0 12px 12px;padding:28px;">
+          <td class="em-card" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #DDE5EC;border-top:0;border-radius:0 0 12px 12px;padding:28px;">
             {% block content %}{% endblock %}
           </td>
         </tr>
 
         <tr>
-          <td class="em-muted" align="center" style="padding:16px 8px;font-size:11px;line-height:16px;color:#93A6AC;">
+          <td class="em-muted" align="center" style="padding:16px 8px;font-size:11px;line-height:16px;color:#91A2B2;">
             &copy; {% now "Y" %} {{ app_name }}.{% block footer %}{% endblock %}
           </td>
         </tr>

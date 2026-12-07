@@ -360,7 +360,7 @@ input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.opacity-0):not(.c
 .db-list a i { transition: transform .2s var(--ease); }
 .db-list a:hover i { transform: translateX(2px); color: currentColor; }
 .db-links { border-top: 1px solid var(--line); padding-top: .85rem; gap: .4rem 1.1rem; }
-.db-links a, .dark .db-links a { color: var(--theme-primary-light); font-weight: 500; }  /* #3F7A8C: 4.8:1 on white */
+.db-links a, .dark .db-links a { color: var(--theme-primary-light); font-weight: 500; }  /* #0277BD: 4.8:1 on white */
 .dark .db-links a { color: var(--brand-300); }
 .db-links a i { opacity: .8; }
 .db-empty { color: var(--ink-2); }

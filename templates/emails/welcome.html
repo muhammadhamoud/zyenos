@@ -2,44 +2,44 @@
 {% block title %}Welcome to {{ app_name }}{% endblock %}
 {% block preheader %}Your {{ app_name }} account is ready. Choose your password and sign in.{% endblock %}
 {% block content %}
-<h1 class="em-h" style="margin:0 0 8px;font-size:20px;line-height:28px;font-weight:600;color:#0F2A33;">Welcome, {{ first_name }}</h1>
-<p class="em-text" style="margin:0 0 20px;font-size:14px;line-height:22px;color:#4B6168;">
+<h1 class="em-h" style="margin:0 0 8px;font-size:20px;line-height:28px;font-weight:600;color:#0B2236;">Welcome, {{ first_name }}</h1>
+<p class="em-text" style="margin:0 0 20px;font-size:14px;line-height:22px;color:#485C6F;">
   {% if invited_by %}{{ invited_by }} has created{% else %}We have created{% endif %} a {{ app_name }} account for you. Here are your details:
 </p>
 
-<table role="presentation" class="em-box" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #DFE7EA;border-radius:8px;border-collapse:separate;font-size:13px;line-height:20px;">
+<table role="presentation" class="em-box" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #DDE5EC;border-radius:8px;border-collapse:separate;font-size:13px;line-height:20px;">
   <tr>
-    <td class="em-muted em-row" width="110" style="padding:10px 14px;width:110px;color:#5F747B;border-bottom:1px solid #EDF2F4;">Email</td>
-    <td class="em-val em-row" style="padding:10px 14px;color:#0F2A33;border-bottom:1px solid #EDF2F4;"><a href="mailto:{{ user.email }}" style="color:#0F2A33;text-decoration:none;">{{ user.email }}</a></td>
+    <td class="em-muted em-row" width="110" style="padding:10px 14px;width:110px;color:#5D7083;border-bottom:1px solid #ECF1F6;">Email</td>
+    <td class="em-val em-row" style="padding:10px 14px;color:#0B2236;border-bottom:1px solid #ECF1F6;"><a href="mailto:{{ user.email }}" style="color:#0B2236;text-decoration:none;">{{ user.email }}</a></td>
   </tr>
   <tr>
-    <td class="em-muted em-row" style="padding:10px 14px;color:#5F747B;border-bottom:1px solid #EDF2F4;">Username</td>
-    <td class="em-val em-row" style="padding:10px 14px;color:#0F2A33;border-bottom:1px solid #EDF2F4;font-weight:600;">{{ user.username }}</td>
+    <td class="em-muted em-row" style="padding:10px 14px;color:#5D7083;border-bottom:1px solid #ECF1F6;">Username</td>
+    <td class="em-val em-row" style="padding:10px 14px;color:#0B2236;border-bottom:1px solid #ECF1F6;font-weight:600;">{{ user.username }}</td>
   </tr>
   <tr>
-    <td class="em-muted em-row" style="padding:10px 14px;color:#5F747B;border-bottom:1px solid #EDF2F4;">Role</td>
-    <td class="em-row" style="padding:10px 14px;border-bottom:1px solid #EDF2F4;">
-      <span class="em-chip-brand" style="display:inline-block;padding:2px 10px;border-radius:999px;background-color:#EFF7F9;color:#2A5360;font-size:12px;font-weight:600;">{{ role }}</span>
+    <td class="em-muted em-row" style="padding:10px 14px;color:#5D7083;border-bottom:1px solid #ECF1F6;">Role</td>
+    <td class="em-row" style="padding:10px 14px;border-bottom:1px solid #ECF1F6;">
+      <span class="em-chip-brand" style="display:inline-block;padding:2px 10px;border-radius:999px;background-color:#EEF6FC;color:#01579B;font-size:12px;font-weight:600;">{{ role }}</span>
     </td>
   </tr>
   <tr>
-    <td class="em-muted" style="padding:10px 14px;color:#5F747B;vertical-align:top;">Properties</td>
+    <td class="em-muted" style="padding:10px 14px;color:#5D7083;vertical-align:top;">Properties</td>
     <td style="padding:8px 14px;">
-      {% for name in properties %}<span class="em-chip" style="display:inline-block;margin:2px 4px 2px 0;padding:2px 10px;border-radius:999px;background-color:#EDF2F4;color:#37494F;font-size:12px;">{{ name }}</span>{% empty %}<span class="em-muted" style="color:#93A6AC;">None yet</span>{% endfor %}
+      {% for name in properties %}<span class="em-chip" style="display:inline-block;margin:2px 4px 2px 0;padding:2px 10px;border-radius:999px;background-color:#ECF1F6;color:#354656;font-size:12px;">{{ name }}</span>{% empty %}<span class="em-muted" style="color:#91A2B2;">None yet</span>{% endfor %}
     </td>
   </tr>
 </table>
 
 {% include 'emails/_buttons.html' with primary_url=set_password_url primary_label='Choose your password' secondary_url=login_url secondary_label='Sign in' %}
 
-<p class="em-muted" style="margin:12px 0 0;font-size:12px;line-height:18px;color:#5F747B;">
+<p class="em-muted" style="margin:12px 0 0;font-size:12px;line-height:18px;color:#5D7083;">
   The password link works once and expires in a few days. If it has expired, use <em>Forgot password</em> on the sign-in page.
 </p>
 
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px;"><tr><td class="em-rule" style="border-top:1px solid #DFE7EA;height:1px;line-height:1px;font-size:0;">&nbsp;</td></tr></table>
-<p class="em-muted" style="margin:0;font-size:12px;line-height:18px;color:#93A6AC;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px;"><tr><td class="em-rule" style="border-top:1px solid #DDE5EC;height:1px;line-height:1px;font-size:0;">&nbsp;</td></tr></table>
+<p class="em-muted" style="margin:0;font-size:12px;line-height:18px;color:#91A2B2;">
   If the buttons don't work, copy this address into your browser:<br>
-  <a class="em-link" href="{{ login_url }}" target="_blank" style="color:#2A5360;text-decoration:underline;word-break:break-all;">{{ login_url }}</a>
+  <a class="em-link" href="{{ login_url }}" target="_blank" style="color:#01579B;text-decoration:underline;word-break:break-all;">{{ login_url }}</a>
 </p>
 {% endblock %}
-{% block footer %} You received this because an account was created for <a class="em-muted" href="mailto:{{ user.email }}" style="color:#93A6AC;text-decoration:none;">{{ user.email }}</a>.{% endblock %}
+{% block footer %} You received this because an account was created for <a class="em-muted" href="mailto:{{ user.email }}" style="color:#91A2B2;text-decoration:none;">{{ user.email }}</a>.{% endblock %}

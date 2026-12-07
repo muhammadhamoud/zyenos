@@ -5,90 +5,90 @@
    ===================================================================================================== */
 :root {
   /* 1. Main theme colour: the logo (on light backgrounds) and the selected sidebar item. */
-  /* Palette "Slate Teal" (2026-12-06), the navbar's colours. Earlier: #4338CA Electric Indigo, #01579B, #006064. */
-  --theme-primary:        #1E3E48;   /* logo, selected item (= navbar left) */
-  --theme-primary-dark:   #0F2229;   /* deeper shade (dark mode) */
-  --theme-primary-light:  #3F7A8C;   /* end of the selected sidebar item's gradient (= navbar right) */
+  /* Palette "Deep Sky Blue" on #01579B (2026-12-07). Earlier: #1E3E48 Slate Teal, #4338CA Electric Indigo, #006064. */
+  --theme-primary:        #01579B;   /* logo, selected item (= navbar middle; white text 7.4:1) */
+  --theme-primary-dark:   #012F55;   /* deeper shade (dark mode) */
+  --theme-primary-light:  #0277BD;   /* end of the selected sidebar item's gradient (= navbar right) */
 
-  /* 1b. Top navbar: a gradient, darker on the left, lighter on the right (built on #2A5360). */
-  --navbar-from:          #1E3E48;   /* light mode, left */
-  --navbar-via:           #2A5360;   /* light mode, middle */
-  --navbar-to:            #3F7A8C;   /* light mode, right (white text still 4.8:1) */
-  --navbar-from-dark:     #0F2229;   /* dark mode, left */
-  --navbar-to-dark:       #244A56;   /* dark mode, right */
+  /* 1b. Top navbar: a gradient, darker on the left, lighter on the right (built on #01579B). */
+  --navbar-from:          #013F72;   /* light mode, left */
+  --navbar-via:           #01579B;   /* light mode, middle */
+  --navbar-to:            #0277BD;   /* light mode, right (white text still 4.8:1) */
+  --navbar-from-dark:     #011E36;   /* dark mode, left */
+  --navbar-to-dark:       #023E6B;   /* dark mode, right */
   --navbar-glass:         84%;       /* glass navbar (class app-bar-glass): how solid the tint is (lower = more see-through;
                                         below about 80% white text gets hard to read over white cards) */
-  --navbar-glow:          #7DD3E0;   /* glass navbar: bottom edge, glows, counters */
-  --navbar-glow-ink:      #0F2229;   /* text on the glow colour (counters) */
+  --navbar-glow:          #81D4FA;   /* glass navbar: bottom edge, glows, counters */
+  --navbar-glow-ink:      #012F55;   /* text on the glow colour (counters) */
 
   /* 2. Main buttons (Save, Apply, Download, Sign in: class "btn btn-primary"). */
-  --button-bg:            #2A5360;   /* light mode (= navbar middle; earlier #4338CA indigo) */
-  --button-bg-hover:      #1E3E48;   /* light mode, under the pointer */
+  --button-bg:            #01579B;   /* light mode (= navbar middle; earlier #2A5360 slate teal) */
+  --button-bg-hover:      #014379;   /* light mode, under the pointer */
   --button-text:          #ffffff;
-  --button-bg-dark:       #7FB8C8;   /* dark mode (light teal, dark text 8:1; earlier #818CF8 indigo) */
-  --button-bg-dark-hover: #A7D0DB;   /* dark mode, under the pointer */
+  --button-bg-dark:       #7CC4F2;   /* dark mode (light sky blue, dark text 9.4:1; earlier #7FB8C8 teal) */
+  --button-bg-dark-hover: #A8D8F7;   /* dark mode, under the pointer */
   --button-text-dark:     #0f172a;
 
   /* 3. Links, counters and "brand" badges. */
-  --brand-primary:        #2A5360;   /* links and badges, light mode */
-  --brand-300:            #9CC9D5;   /* links, dark mode */
-  --brand-800:            #1E3E48;
+  --brand-primary:        #01579B;   /* links and badges, light mode */
+  --brand-300:            #8FC8F0;   /* links, dark mode */
+  --brand-800:            #014379;
   --brand-accent:         #fbbf24;   /* badges and counters, dark mode */
   --brand-accent-dark:    #f59e0b;
 
   /* 4. Surfaces and text (static/css/design.css): page background, cards, lines, text. */
-  --canvas-top:           #F5F8F9;   /* page background, top */
-  --canvas-bottom:        #E7EEF0;   /* page background, bottom */
+  --canvas-top:           #F4F8FB;   /* page background, top */
+  --canvas-bottom:        #E6EEF5;   /* page background, bottom */
   --surface:              rgba(255, 255, 255, .84);  /* cards and panels */
   --surface-strong:       #ffffff;   /* inputs, secondary buttons, the active tab */
-  --surface-border:       rgba(16, 42, 52, .09);
-  --line:                 rgba(16, 42, 52, .07);     /* dividers, table rows */
-  --track:                rgba(16, 42, 52, .06);     /* progress tracks, hover backgrounds */
-  --ink:                  #0F2A33;   /* main text */
-  --ink-2:                #4B6168;   /* secondary text */
-  --ink-3:                #7F9399;   /* hints */
+  --surface-border:       rgba(1, 40, 75, .09);
+  --line:                 rgba(1, 40, 75, .07);     /* dividers, table rows */
+  --track:                rgba(1, 40, 75, .06);     /* progress tracks, hover backgrounds */
+  --ink:                  #0B2236;   /* main text */
+  --ink-2:                #475E72;   /* secondary text */
+  --ink-3:                #7D90A1;   /* hints */
 
   /* 5. Accent scale: every "blue", "indigo" and "brand" colour of the app (Tailwind classes such as
-        text-blue-600 or bg-brand-50, and the blues in components.css) now uses these teal steps.
-        500 and up carry white text (500: 4.6:1); 300-400 are the dark-mode text colours. */
-  --accent-50:            #EFF7F9;
-  --accent-100:           #DAEEF2;
-  --accent-200:           #B9DDE6;
-  --accent-300:           #8CC5D3;
-  --accent-400:           #5BA6BA;
-  --accent-500:           #367F93;
-  --accent-600:           #2F6F82;
-  --accent-700:           #2A5360;
-  --accent-800:           #1E3E48;
-  --accent-900:           #152E36;
-  --accent-950:           #0C1D23;
+        text-blue-600 or bg-brand-50, and the blues in components.css) now uses these blue steps (700 = #01579B).
+        500 and up carry white text (500: 5.1:1); 300-400 are the dark-mode text colours. */
+  --accent-50:            #EEF6FC;
+  --accent-100:           #D6EAF8;
+  --accent-200:           #B0D5F1;
+  --accent-300:           #7DB9E6;
+  --accent-400:           #4596D3;
+  --accent-500:           #1A72B8;
+  --accent-600:           #0D64A8;
+  --accent-700:           #01579B;
+  --accent-800:           #014379;
+  --accent-900:           #023460;
+  --accent-950:           #01213D;
 
   /* 6. Neutral scale: every Tailwind "slate" grey (text-slate-500, bg-slate-900, border-slate-200, ...)
-        uses these steps, a grey with a hint of the theme teal instead of Tailwind's blue-grey, so plain
-        Tailwind boxes match the glass cards in both modes. 500 is 4.8:1 on white. */
-  --neutral-50:           #F6F9FA;
-  --neutral-100:          #EDF2F4;
-  --neutral-200:          #DFE7EA;
-  --neutral-300:          #C5D2D6;
-  --neutral-400:          #93A6AC;
-  --neutral-500:          #5F747B;
-  --neutral-600:          #4B6168;
-  --neutral-700:          #37494F;
-  --neutral-800:          #22323A;
-  --neutral-900:          #142329;
-  --neutral-950:          #0A161B;
+        uses these steps, a grey with a hint of the theme blue instead of Tailwind's blue-grey, so plain
+        Tailwind boxes match the glass cards in both modes. 500 is 5.1:1 on white. */
+  --neutral-50:           #F5F8FB;
+  --neutral-100:          #ECF1F6;
+  --neutral-200:          #DDE5EC;
+  --neutral-300:          #C3CFDA;
+  --neutral-400:          #91A2B2;
+  --neutral-500:          #5D7083;
+  --neutral-600:          #485C6F;
+  --neutral-700:          #354656;
+  --neutral-800:          #213140;
+  --neutral-900:          #13212E;
+  --neutral-950:          #09141D;
 }
 
 /* Dark mode values of group 4. */
 .dark {
-  --canvas-top:           #08161B;
-  --canvas-bottom:        #0B1C22;
-  --surface:              rgba(20, 42, 50, .55);
-  --surface-strong:       #10252C;
+  --canvas-top:           #06131E;
+  --canvas-bottom:        #0A1A28;
+  --surface:              rgba(16, 38, 58, .55);
+  --surface-strong:       #0E2232;
   --surface-border:       rgba(255, 255, 255, .08);
   --line:                 rgba(255, 255, 255, .06);
   --track:                rgba(255, 255, 255, .07);
-  --ink:                  #EAF4F6;
-  --ink-2:                #A3B8BE;
-  --ink-3:                #6F8990;
+  --ink:                  #EAF2F8;
+  --ink-2:                #A2B5C5;
+  --ink-3:                #6E8597;
 }
