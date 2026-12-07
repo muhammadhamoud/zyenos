@@ -219,7 +219,7 @@ GROUPS = [
             ('inventory-status', 'Room Type Availability',
              'What is still sellable per room type for every future night, so the last rooms go to the right guests at the right price.'),
             ('room-type-performance', 'Room Type Performance',
-             'Every room type's nights, price and share of value, against its share of the hotel. See which rooms earn their space.'),
+             "Every room type's nights, price and share of value, against its share of the hotel. See which rooms earn their space."),
             ('premium-rooms-performance', 'Premium Rooms Performance',
              'Suites, club and high-floor rooms on their own: how often they sell, at what premium, to whom, and how often they go free as upgrades.'),
             ('rooms-sold-vs-upgrade', 'Rooms Sold vs Upgraded',
