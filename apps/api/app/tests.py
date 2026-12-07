@@ -1008,7 +1008,7 @@ class AppMappingFormApiTests(TestCase):
         # The list: the commission cell is edited in place, and links lead to the lists rate codes take their mappings from.
         cell = next(x for x in listing['rows'][0]['cells'] if x.get('field') == 'commission_percent')
         self.assertEqual((cell['type'], cell['value'], cell['display'], cell['hint']), ('percent', '12.5', '12.5%', 'Commissionable'))
-        self.assertEqual([x['label'] for x in listing['related']], ['Segmentation', 'Origins', 'Booking sources'])
+        self.assertEqual([x['label'] for x in listing['related']], ['Segmentation', 'Origins'])
         self.assertTrue(all(f'property={self.p1.pk}' in (x['route'] or x['href']) for x in listing['related']))
         save = f'/api/app/mappings/rate-codes/detail/{rate.pk}/commission_percent/'
         r = c.post(save, {'value': '7.25'}, content_type='application/json')

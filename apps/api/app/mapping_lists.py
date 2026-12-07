@@ -44,10 +44,9 @@ INLINE = {
     ('detail', 'commission_percent'): (v.DomainDetailInlineCommissionUpdateView, lambda c, k: k == 'rate-codes'),
 }
 
-# Rate codes take their standard codes from their market segment and origin: their list links to those lists (and
-# to booking sources), so they can be remapped first. Same property filter as the rate code list.
-RATE_CODE_SOURCES = (('segmentations', 'Segmentation', 'fas fa-layer-group'), ('origins', 'Origins', 'fas fa-route'),
-                     ('booking-sources', 'Booking sources', 'fas fa-network-wired'))
+# Rate codes take their standard codes from their market segment and origin: their list links to those lists, so
+# they can be remapped first. Same property filter as the rate code list.
+RATE_CODE_SOURCES = (('segmentations', 'Segmentation', 'fas fa-layer-group'), ('origins', 'Origins', 'fas fa-route'))
 
 
 def _commission(o):

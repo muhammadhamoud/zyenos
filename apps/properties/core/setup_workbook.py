@@ -16,8 +16,9 @@ Sheets (in this order):
 - *Attributes*: Ref, attribute key, value (the organization's attribute columns).
 - per mapping domain *<Domain>* (standards): Ref, group, category, standard code, one row per
   standard code (a row with no code is a group or category on its own).
-- per mapping domain *<Domain> codes*: Ref, source code, name, the standard code it maps to,
-  needs review. *Rate codes*: Ref, rate code, name, market code, origin code.
+- per mapping domain *<Domain> codes*: Ref, source code, name, the standard name it maps to (drop-down of the
+  property's names on the standards sheet), the standard code looked up from that name (a locked formula), needs
+  review. The loader goes by the name; files made before the name column go by the code. *Rate codes*: Ref, rate code, name, market code, origin code.
 - *Lists* (hidden): the drop-down lists, and the marker that tells the loader the file is ours.
 
 Rules when loading: all or nothing (any error and nothing is saved); an empty cell keeps what is
@@ -134,7 +135,7 @@ CODES_COLS = [
     Col('standard_name', 'Standard name', 'opt', "Choose the standard name (list: the property's rows on the standards sheet). "
         'The standard code next to it fills in by itself. Empty keeps the mapping.', 28, added=True),
     Col('standard_code', 'Standard code', 'key', 'Filled in from the standard name (looked up on the standards sheet, same property).', 15),
-    Col('review', 'Needs review', 'opt', 'Y or N. Empty: N when a standard code is given.', 12, 'yn'),
+    Col('review', 'Needs review', 'opt', 'Y or N. Empty: N when a standard name is given.', 12, 'yn'),
 ]
 RATE_COLS = [
     REF,
@@ -594,7 +595,7 @@ COLUMN_GUIDE = {
                                 'shows as "Unmapped" in reports. A name typed by hand must match a standard name of the property.',
     ('codes', 'standard_code'): 'Locked: looked up from the standard name, to show which code the name stands for. '
                                 '"(not found)": the property has no standard with that name.',
-    ('codes', 'review'): 'Y flags the code for a second look on the Mappings pages. Empty: N once a standard code is given.',
+    ('codes', 'review'): 'Y flags the code for a second look on the Mappings pages. Empty: N once a standard name is given.',
     ('rates', 'ref'): 'The property the rate code belongs to.',
     ('rates', 'code'): 'The rate code as the PMS sends it.',
     ('rates', 'name'): 'The description of the rate code.',
@@ -685,8 +686,8 @@ def _write_readme(ws, specs, n_existing, n_new, fills, mode='setup', code_filter
     steps_mappings = [
         ('1. Standards sheets', 'One per mapping type (Segmentation, Room Type, …): the groups, categories and standard codes of each property. '
                                 'Rename them, or add rows for new groups, categories and standard codes.'),
-        ('2. Codes sheets', 'One per mapping type: the source codes, each mapped to a standard code (drop-down). '
-                            'Change the standard code to re-map a code, or add a row with a new code of your own.'),
+        ('2. Codes sheets', 'One per mapping type: the source codes, each mapped to a standard. Choose the standard name '
+                            '(drop-down) to re-map a code; its standard code fills in next to it. Or add a row with a new code of your own.'),
         ('3. Ref', 'Every row starts with the property (its code, drop-down). Only properties you may change are accepted.'),
         ('4. Import', 'Settings > Mappings > Import from Excel. Tick Only check to see what would change without saving. '
                       'The whole file is checked first: any problem and nothing is saved.'),
@@ -697,7 +698,8 @@ def _write_readme(ws, specs, n_existing, n_new, fills, mode='setup', code_filter
         ('2. Attributes', "The organization's extra fields per property. Fill the Value column."),
         ('3. Standards sheets', 'One per mapping domain (Segmentation, Room Type, …): the groups, categories and standard codes. '
                                 'New properties come pre-filled with the standards they would get; adjust them if this property differs.'),
-        ('4. Codes sheets', 'One per domain: the codes the PMS sends, each mapped to a standard code (drop-down).'),
+        ('4. Codes sheets', 'One per domain: the codes the PMS sends, each mapped to a standard: choose its name (drop-down), '
+                            'the standard code fills in next to it.'),
         ('5. Check, then Load', 'On the page press Check first: it lists what would change, or every problem by sheet and row, '
                                 'and saves nothing. When it is clean, press Load.'),
     ]:
@@ -723,7 +725,7 @@ def _write_readme(ws, specs, n_existing, n_new, fills, mode='setup', code_filter
                 what = f'{d.description} {what}'
             elif s.kind == 'codes':
                 what = (f'{src}. {what}' if src else
-                        f'{d.description} The codes are kept by hand: type each one, with the standard code it belongs to.')
+                        f'{d.description} The codes are kept by hand: type each one, with the standard name it belongs to.')
         put(s.title, one_row, what, link=s.title)
     gap()
 
@@ -755,7 +757,7 @@ def _write_readme(ws, specs, n_existing, n_new, fills, mode='setup', code_filter
             ('DXBJV | CMP Complimentary | |', 'A group on its own.'),
         ]:
             put(a, '', c)
-        put('Then on Segmentation codes', '', 'Market code RACK, Standard code BAR: reservations on RACK report as Best Available > Retail > Transient.')
+        put('Then on Segmentation codes', '', 'Market code RACK, Standard name Best Available (code BAR): reservations on RACK report as Best Available > Retail > Transient.')
         gap()
 
     put('Rules when loading', style='h')
