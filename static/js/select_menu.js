@@ -7,8 +7,11 @@
    its size and place in the layout.
 
    Left alone: <select multiple>, <select size="n">, selects inside the searchable pickers (.picker-select)
-   and any select marked data-native. Selects added later (htmx swaps, Alpine templates) are picked up too.
-   A long list (more than 8 items) gets a search box. */
+   and any select marked data-native. Selects added later (htmx swaps, Alpine templates, Angular views) are
+   picked up too, and a select taken out of the page takes its button with it.
+   A long list (more than 8 items) gets a search box inside the menu.
+
+   The Angular app bundles this same file (frontend/angular.json "scripts"), so both look and behave alike. */
 (function () {
   'use strict';
 
@@ -272,7 +275,15 @@
   function start() {
     scan(document);
     new MutationObserver((records) => {
-      records.forEach((r) => r.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)));
+      let removed = false;
+      records.forEach((r) => {
+        r.addedNodes.forEach((n) => n.nodeType === 1 && scan(n));
+        removed = removed || r.removedNodes.length > 0;
+      });
+      if (removed) {
+        if (openMenu && !openMenu.select.isConnected) close(false);
+        syncAll();   // drops the buttons of selects that left the page
+      }
     }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

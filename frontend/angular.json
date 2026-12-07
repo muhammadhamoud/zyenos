@@ -26,6 +26,9 @@
             ],
             "styles": [
               "src/styles.css"
+            ],
+            "scripts": [
+              "../static/js/select_menu.js"
             ]
           },
           "configurations": {

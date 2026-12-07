@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 
 /** One field of a Django form as the API sends it (apps/api/app/mapping_forms.py form_json). */
 export interface FormField {
@@ -16,7 +16,7 @@ export function formValues(form: DjangoForm): FormValues {
 }
 
 /** Draws one Django form field with its label, help, lock and errors, like templates/settings/mappings/domain_form.html.
- *  A long choice list gets a search box above it. */
+ *  A select opens the shared select menu (static/js/select_menu.js): a long list is searched inside the menu. */
 @Component({
   selector: 'app-django-field',
   template: `
@@ -34,15 +34,10 @@ export function formValues(form: DjangoForm): FormValues {
         </label>
         @switch (f.kind) {
           @case ('select') {
-            @if ((f.choices?.length ?? 0) > 12 && !f.disabled) {
-              <input type="search" class="field mb-1 w-full" [placeholder]="'Search ' + f.label.toLowerCase() + '…'" [attr.aria-label]="'Search ' + f.label"
-                     (input)="search.set($any($event.target).value.toLowerCase())">
-            }
             <select class="field block w-full" [id]="'f-' + f.name" [disabled]="f.disabled" (change)="changed.emit($any($event.target).value)">
               <option value="" [selected]="!value()">{{ f.empty || 'Choose…' }}</option>
-              @for (c of shown(); track c.value) { <option [value]="c.value" [selected]="c.value === value()">{{ c.label }}</option> }
+              @for (c of f.choices; track c.value) { <option [value]="c.value" [selected]="c.value === value()">{{ c.label }}</option> }
             </select>
-            @if (search() && !shown().length) { <p class="mt-1 text-xs text-slate-500">Nothing matches “{{ search() }}”.</p> }
           }
           @case ('multi') {
             <div class="grid gap-1 rounded-xl border border-slate-200 p-2 sm:grid-cols-2 dark:border-slate-700">
@@ -78,12 +73,7 @@ export class DjangoField {
   readonly field = input.required<FormField>();
   readonly value = input<string | boolean | string[]>('');
   readonly changed = output<string | boolean | string[]>();
-  readonly search = signal('');
   readonly list = computed(() => { const v = this.value(); return Array.isArray(v) ? v : []; });
-  readonly shown = computed(() => {
-    const q = this.search(), all = this.field().choices ?? [];
-    return q ? all.filter(c => c.label.toLowerCase().includes(q) || c.value === this.value()) : all;
-  });
 
   toggle(v: string, on: boolean) {
     const now = this.list().filter(x => x !== v);
