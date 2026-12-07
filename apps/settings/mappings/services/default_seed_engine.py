@@ -71,6 +71,7 @@ def sync_seed_instance(
     code_field: str = "code",
     name_field: str = "name",
     name: str | None = None,
+    description: str | None = None,
     parent_field: str | None = None,
     parent_obj=None,
     extra_defaults: dict | None = None,
@@ -91,6 +92,10 @@ def sync_seed_instance(
     if parent_field and parent_obj is not None:
         defaults[parent_field] = parent_obj
 
+    has_description = description and any(f.name == "description" for f in model._meta.concrete_fields)
+    if has_description:
+        defaults["description"] = description
+
     instance, _ = model.objects.get_or_create(
         **lookup,
         defaults=defaults,
@@ -100,6 +105,11 @@ def sync_seed_instance(
 
     if name is not None and getattr(instance, name_field) != name:
         setattr(instance, name_field, name)
+        changed = True
+
+    # Fill-only: a description someone edited on the Mappings pages is kept.
+    if has_description and not (instance.description or "").strip():
+        instance.description = description
         changed = True
 
     if parent_field and parent_obj is not None:
@@ -136,6 +146,16 @@ def ordered_unique_rows(rows: list[tuple]) -> list[tuple]:
     return list(dict.fromkeys(rows))
 
 
+def _descriptions(structure: list[dict], code_key: str, description_key: str) -> dict[str, str]:
+    """First non-empty description per code (rows repeat their group and category)."""
+    out: dict[str, str] = {}
+    for row in structure:
+        code, text = row.get(code_key), row.get(description_key)
+        if code and text and code not in out:
+            out[code] = text
+    return out
+
+
 def _require_key(row: dict, key: str) -> Any:
     if key not in row:
         raise KeyError(
@@ -156,6 +176,9 @@ def seed_hierarchy(
     group_cache: dict[str, Any] = {}
     category_cache: dict[str, Any] = {}
     mapping_cache: dict[str, Any] = {}
+    # Optional row keys: group_description, category_description, and description (the row's own code).
+    group_descriptions = _descriptions(structure, plan.group_key, "group_description")
+    category_descriptions = _descriptions(structure, plan.category_key, "category_description")
 
     if plan.group:
         if plan.group_rows_getter:
@@ -181,6 +204,7 @@ def seed_hierarchy(
                 code_field=plan.group.code_field,
                 name_field=plan.group.name_field,
                 name=group_name,
+                description=group_descriptions.get(group_code),
             )
 
     if plan.category:
@@ -214,6 +238,7 @@ def seed_hierarchy(
                 code_field=plan.category.code_field,
                 name_field=plan.category.name_field,
                 name=category_name,
+                description=category_descriptions.get(category_code),
                 parent_field=plan.category.parent_field,
                 parent_obj=group_cache[group_code],
             )
@@ -243,6 +268,7 @@ def seed_hierarchy(
                 code_field=plan.mapping.code_field,
                 name_field=plan.mapping.name_field,
                 name=mapping_name,
+                description=row.get("description"),
                 parent_field=plan.mapping.parent_field,
                 parent_obj=parent_obj,
             )

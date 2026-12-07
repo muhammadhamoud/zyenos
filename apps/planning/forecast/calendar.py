@@ -22,15 +22,18 @@ from datetime import timedelta
 import numpy as np
 import pandas as pd
 
-KNOWN_DAY_CATS = ('PUBLIC', 'RELIGIOUS', 'SCHOOL', 'SEASON')
-KNOWN_EVENT_CATS = ('EXHIBITION', 'SPORTS', 'CITY', 'OTHER')
+# Category codes of data/calendars.py; older long codes (PUBLIC, RELIGIOUS, ...) are read as these.
+KNOWN_DAY_CATS = ('PUB', 'REL', 'SCH', 'SEA')
+KNOWN_EVENT_CATS = ('EXH', 'SPT', 'CITY', 'OTH')
+HOLIDAY_CATS = ('PUB', 'REL')
 
 
 def _occurrences(model, props):
+    from apps.settings.mappings.data.calendars import canonical
     ids = {p.pk: p.resort.upper() for p in props}
     rows = (model.objects.filter(property_id__in=list(ids), is_active=True, effective_from__isnull=False, mapping__isnull=False)
             .values_list('property_id', 'effective_from', 'effective_to', 'mapping__code', 'mapping__group__code'))
-    return [(ids[p], f, t or f, (code or '').upper(), (cat or 'OTHER').upper()) for p, f, t, code, cat in rows]
+    return [(ids[p], f, t or f, canonical(code), canonical(cat or 'OTH', category=True)) for p, f, t, code, cat in rows]
 
 
 def calendar_frame(props, start, end) -> tuple[pd.DataFrame, list[str]]:
@@ -61,10 +64,10 @@ def calendar_frame(props, start, end) -> tuple[pd.DataFrame, list[str]]:
         for d in span(f, t):
             i = idx[(r, pd.Timestamp(d))]
             cols[f'sd_{cat}'][i] = 1
-            if not sd_code[i] or cat in ('PUBLIC', 'RELIGIOUS'):     # the holiday wins over a season / school break
+            if not sd_code[i] or cat in HOLIDAY_CATS:     # the holiday wins over a season / school break
                 sd_code[i] = codes[code]
             sd_pos[i] = max(sd_pos[i], (d - f).days + 1)
-            holiday[i] |= cat in ('PUBLIC', 'RELIGIOUS') and (t - f).days < 7   # a short holiday, not Ramadan
+            holiday[i] |= cat in HOLIDAY_CATS and (t - f).days < 7   # a short holiday, not Ramadan
     for r, f, t, code, cat in ev_occ:
         for d in span(f, t):
             i = idx[(r, pd.Timestamp(d))]

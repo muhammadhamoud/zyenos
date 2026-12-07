@@ -1,52 +1,56 @@
-from django.db import transaction
+"""
+Built-in guest country codes: region group -> region -> standard region code -> country (ISO 3166 code).
 
-from apps.settings.mappings.models import (
-    GuestCountryCategory,
-    GuestCountryDetail,
-    GuestCountryGroup,
-    GuestCountryMapping,
-)
+USALI reports guest nationality / country of residence as a statistic of the Rooms department,
+not a revenue line. The regions follow the source markets that matter for Gulf hotels (GCC,
+Rest of Arab Countries, ...). Country detail codes stay the ISO codes of Opera.
+"""
 
+from apps.settings.mappings.data import check_codes
 
 GROUPS = {
-    "EU": {"code": "EU", "name": "Europe"},
-    "ME": {"code": "ME", "name": "Middle East"},
-    "AF": {"code": "AF", "name": "Africa"},
-    "AP": {"code": "AP", "name": "Asia Pacific"},
-    "AM": {"code": "AM", "name": "Americas"},
-    "OC": {"code": "OC", "name": "Oceania"},
-    "OT": {"code": "OT", "name": "Other"},
-    "UN": {"code": "UN", "name": "Unknown"},
+    "EU": {"code": "EU", "name": "Europe", "description": "Guests from European countries."},
+    "ME": {"code": "ME", "name": "Middle East", "description": "Guests from the Middle East."},
+    "AF": {"code": "AF", "name": "Africa", "description": "Guests from African countries."},
+    "AP": {"code": "AP", "name": "Asia Pacific", "description": "Guests from Asia Pacific."},
+    "AM": {"code": "AM", "name": "Americas", "description": "Guests from North, Central and South America and the Caribbean."},
+    "OC": {"code": "OC", "name": "Oceania", "description": "Guests from Australia, New Zealand and the Pacific islands."},
+    "OT": {"code": "OT", "name": "Other", "description": "Territories that are not a source market, and retired codes."},
+    "UN": {"code": "UN", "name": "Unknown", "description": "Country not recorded on the profile."},
 }
 
 CATEGORIES = {
     "EASTERN_EUROPE": {
         "group_code": "EU",
-        "category_code": "EASTERN_EUROPE",
+        "category_code": "EEU",
         "category_name": "Eastern Europe",
         "mapping_code": "EEU",
         "mapping_name": "Eastern Europe",
+        "description": "Russia, Ukraine, Poland, the Caucasus and the other Eastern European countries.",
     },
     "NORTHERN_EUROPE": {
         "group_code": "EU",
-        "category_code": "NORTHERN_EUROPE",
+        "category_code": "NEU",
         "category_name": "Northern Europe",
         "mapping_code": "NEU",
         "mapping_name": "Northern Europe",
+        "description": "United Kingdom, Ireland, the Nordic and the Baltic countries.",
     },
     "SOUTHERN_EUROPE": {
         "group_code": "EU",
-        "category_code": "SOUTHERN_EUROPE",
+        "category_code": "SEU",
         "category_name": "Southern Europe",
         "mapping_code": "SEU",
         "mapping_name": "Southern Europe",
+        "description": "Italy, Spain, Portugal, Greece, Turkiye, Cyprus and the Balkans.",
     },
     "WESTERN_EUROPE": {
         "group_code": "EU",
-        "category_code": "WESTERN_EUROPE",
+        "category_code": "WEU",
         "category_name": "Western Europe",
         "mapping_code": "WEU",
         "mapping_name": "Western Europe",
+        "description": "Germany, France, the Benelux countries, Switzerland and Austria.",
     },
     "GCC": {
         "group_code": "ME",
@@ -54,120 +58,140 @@ CATEGORIES = {
         "category_name": "GCC",
         "mapping_code": "GCC",
         "mapping_name": "GCC",
+        "description": "Gulf Cooperation Council: UAE, Saudi Arabia, Qatar, Kuwait, Bahrain and Oman.",
     },
     "REST_ARAB": {
         "group_code": "ME",
-        "category_code": "REST_ARAB",
+        "category_code": "RAC",
         "category_name": "Rest of Arab Countries",
         "mapping_code": "RAC",
         "mapping_name": "Rest of Arab Countries",
+        "description": "Arab countries of the Levant, Iraq and Yemen, such as Jordan and Lebanon (North Africa is its own region).",
     },
     "MIDDLE_EAST_NON_ARAB": {
         "group_code": "ME",
-        "category_code": "MIDDLE_EAST_NON_ARAB",
+        "category_code": "MENA",
         "category_name": "Middle East Non-Arab",
         "mapping_code": "MENA",
         "mapping_name": "Middle East Non-Arab",
+        "description": "Non-Arab countries of the Middle East: Iran, Afghanistan and Israel.",
     },
     "NORTH_AFRICA": {
         "group_code": "AF",
-        "category_code": "NORTH_AFRICA",
+        "category_code": "NAF",
         "category_name": "North Africa",
         "mapping_code": "NAF",
         "mapping_name": "North Africa",
+        "description": "Egypt, Morocco, Algeria, Tunisia and Libya.",
     },
     "SUB_SAHARAN_AFRICA": {
         "group_code": "AF",
-        "category_code": "SUB_SAHARAN_AFRICA",
+        "category_code": "SSA",
         "category_name": "Sub-Saharan Africa",
         "mapping_code": "SSA",
         "mapping_name": "Sub-Saharan Africa",
+        "description": "African countries south of the Sahara.",
     },
     "NORTH_ASIA": {
         "group_code": "AP",
-        "category_code": "NORTH_ASIA",
+        "category_code": "NAS",
         "category_name": "North Asia",
         "mapping_code": "NAS",
         "mapping_name": "North Asia",
+        "description": "Japan, Korea and Mongolia.",
     },
     "SOUTH_ASIA": {
         "group_code": "AP",
-        "category_code": "SOUTH_ASIA",
+        "category_code": "SAS",
         "category_name": "South Asia",
         "mapping_code": "SAS",
         "mapping_name": "South Asia",
+        "description": "India, Pakistan, Bangladesh, Sri Lanka, Nepal, Bhutan and the Maldives.",
     },
     "SOUTHEAST_ASIA": {
         "group_code": "AP",
-        "category_code": "SOUTHEAST_ASIA",
+        "category_code": "SEA",
         "category_name": "Southeast Asia",
         "mapping_code": "SEA",
         "mapping_name": "Southeast Asia",
+        "description": "ASEAN countries, such as Singapore, Malaysia, Thailand, Indonesia and the Philippines.",
     },
     "EAST_ASIA": {
         "group_code": "AP",
-        "category_code": "EAST_ASIA",
+        "category_code": "EAS",
         "category_name": "East Asia",
         "mapping_code": "EAS",
         "mapping_name": "East Asia",
+        "description": "China, Hong Kong, Macao and Taiwan.",
     },
     "CENTRAL_ASIA": {
         "group_code": "AP",
-        "category_code": "CENTRAL_ASIA",
+        "category_code": "CAS",
         "category_name": "Central Asia",
         "mapping_code": "CAS",
         "mapping_name": "Central Asia",
+        "description": "Kazakhstan, Uzbekistan and the other Central Asian countries.",
     },
     "NORTH_AMERICA": {
         "group_code": "AM",
-        "category_code": "NORTH_AMERICA",
+        "category_code": "NAM",
         "category_name": "North America",
         "mapping_code": "NAM",
         "mapping_name": "North America",
+        "description": "United States and Canada.",
     },
     "CENTRAL_AMERICA": {
         "group_code": "AM",
-        "category_code": "CENTRAL_AMERICA",
+        "category_code": "CAM",
         "category_name": "Central America",
         "mapping_code": "CAM",
         "mapping_name": "Central America",
+        "description": "Mexico and Central America.",
     },
     "CARIBBEAN": {
         "group_code": "AM",
-        "category_code": "CARIBBEAN",
+        "category_code": "CAR",
         "category_name": "Caribbean",
         "mapping_code": "CAR",
         "mapping_name": "Caribbean",
+        "description": "Caribbean islands.",
     },
     "SOUTH_AMERICA": {
         "group_code": "AM",
-        "category_code": "SOUTH_AMERICA",
+        "category_code": "SAM",
         "category_name": "South America",
         "mapping_code": "SAM",
         "mapping_name": "South America",
+        "description": "South American countries.",
     },
     "OCEANIA": {
         "group_code": "OC",
-        "category_code": "OCEANIA",
+        "category_code": "OCE",
         "category_name": "Oceania",
         "mapping_code": "OCE",
         "mapping_name": "Oceania",
+        "description": "Australia, New Zealand and the Pacific islands.",
     },
     "OTHER": {
         "group_code": "OT",
-        "category_code": "OTHER",
+        "category_code": "OTH",
         "category_name": "Other",
         "mapping_code": "OTH",
         "mapping_name": "Other",
+        "description": "Small territories that are not a source market, and retired Opera codes.",
     },
     "UNKNOWN": {
         "group_code": "UN",
-        "category_code": "UNKNOWN",
+        "category_code": "UNK",
         "category_name": "Unknown",
         "mapping_code": "UNK",
         "mapping_name": "Unknown",
+        "description": "Country not recorded.",
     },
 }
+
+check_codes("Country groups", GROUPS)
+check_codes("Country regions", [c["category_code"] for c in CATEGORIES.values()])
 
 DEFAULT_COUNTRY_STRUCTURE = [
     {"country_code": "AF", "country_name": "Afghanistan"},
@@ -664,159 +688,3 @@ def get_country_category_key(country_name):
         return "OTHER"
 
     return "OTHER"
-
-
-@transaction.atomic
-def seed_default_countries_for_property(property_obj, actor=None):
-    group_cache = {}
-    category_cache = {}
-    mapping_cache = {}
-
-    unique_category_keys = []
-    seen = set()
-
-    for row in DEFAULT_COUNTRY_STRUCTURE:
-        category_key = get_country_category_key(row["country_name"])
-        if category_key not in seen:
-            seen.add(category_key)
-            unique_category_keys.append(category_key)
-
-    for index, category_key in enumerate(unique_category_keys, start=1):
-        category_config = CATEGORIES[category_key]
-        group_config = GROUPS[category_config["group_code"]]
-
-        group, _ = GuestCountryGroup.objects.get_or_create(
-            property=property_obj,
-            code=group_config["code"],
-            defaults={
-                "name": group_config["name"],
-                "sort_order": index,
-                "is_active": True,
-                "created_by": actor,
-                "updated_by": actor,
-            },
-        )
-
-        changed = False
-        if group.name != group_config["name"]:
-            group.name = group_config["name"]
-            changed = True
-        if not group.is_active:
-            group.is_active = True
-            changed = True
-        if actor and group.updated_by_id != actor.id:
-            group.updated_by = actor
-            changed = True
-        if changed:
-            group.save()
-
-        group_cache[group.code] = group
-
-        category, _ = GuestCountryCategory.objects.get_or_create(
-            property=property_obj,
-            code=category_config["category_code"],
-            defaults={
-                "name": category_config["category_name"],
-                "group": group,
-                "sort_order": index,
-                "is_active": True,
-                "created_by": actor,
-                "updated_by": actor,
-            },
-        )
-
-        changed = False
-        if category.name != category_config["category_name"]:
-            category.name = category_config["category_name"]
-            changed = True
-        if category.group_id != group.id:
-            category.group = group
-            changed = True
-        if category.sort_order != index:
-            category.sort_order = index
-            changed = True
-        if not category.is_active:
-            category.is_active = True
-            changed = True
-        if actor and category.updated_by_id != actor.id:
-            category.updated_by = actor
-            changed = True
-        if changed:
-            category.save()
-
-        category_cache[category.code] = category
-
-        mapping, _ = GuestCountryMapping.objects.get_or_create(
-            property=property_obj,
-            code=category_config["mapping_code"],
-            defaults={
-                "name": category_config["mapping_name"],
-                "category": category,
-                "sort_order": index,
-                "is_active": True,
-                "created_by": actor,
-                "updated_by": actor,
-            },
-        )
-
-        changed = False
-        if mapping.name != category_config["mapping_name"]:
-            mapping.name = category_config["mapping_name"]
-            changed = True
-        if mapping.category_id != category.id:
-            mapping.category = category
-            changed = True
-        if mapping.sort_order != index:
-            mapping.sort_order = index
-            changed = True
-        if not mapping.is_active:
-            mapping.is_active = True
-            changed = True
-        if actor and mapping.updated_by_id != actor.id:
-            mapping.updated_by = actor
-            changed = True
-        if changed:
-            mapping.save()
-
-        mapping_cache[mapping.code] = mapping
-
-    for detail_index, row in enumerate(DEFAULT_COUNTRY_STRUCTURE, start=1):
-        category_key = get_country_category_key(row["country_name"])
-        category_config = CATEGORIES[category_key]
-        mapping_obj = mapping_cache[category_config["mapping_code"]]
-
-        detail, _ = GuestCountryDetail.objects.get_or_create(
-            property=property_obj,
-            code=row["country_code"],
-            defaults={
-                "name": row["country_name"],
-                "mapping": mapping_obj,
-                "sort_order": detail_index,
-                "is_active": True,
-                "is_review_required": False,
-                "created_by": actor,
-                "updated_by": actor,
-            },
-        )
-
-        changed = False
-        if detail.name != row["country_name"]:
-            detail.name = row["country_name"]
-            changed = True
-        if detail.mapping_id != mapping_obj.id:
-            detail.mapping = mapping_obj
-            changed = True
-        if detail.sort_order != detail_index:
-            detail.sort_order = detail_index
-            changed = True
-        if not detail.is_active:
-            detail.is_active = True
-            changed = True
-        if hasattr(detail, "is_review_required") and detail.is_review_required:
-            detail.is_review_required = False
-            changed = True
-        if actor and detail.updated_by_id != actor.id:
-            detail.updated_by = actor
-            changed = True
-        if changed:
-            detail.save()

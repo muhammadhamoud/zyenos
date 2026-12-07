@@ -1,158 +1,73 @@
-# apps/settings/mappings/services/segment_defaults.py
+"""
+Built-in market segments (group -> category -> standard segment).
 
-from django.db import transaction
+USALI (11th edition) splits Rooms revenue into Transient, Group, Contract and Other rooms
+revenue. Transient is business of fewer than 10 rooms a night; Group is 10 or more rooms a night
+booked together under one contract. Complimentary and house-use rooms earn no revenue: USALI
+reports them separately and does not count them as rooms sold.
+"""
 
-from apps.settings.mappings.models import SegmentCategory, SegmentGroup, SegmentMapping
+from apps.settings.mappings.data import hierarchy
 
-DEFAULT_SEGMENT_STRUCTURE = [
-    {"segment_code": "GCO", "segment_name": "Group Corporate", "category_code": "GRP", "category_name": "Group", "group_code": "GRP", "group_name": "Group"},
-    {"segment_code": "GAS", "segment_name": "Group Association", "category_code": "GRP", "category_name": "Group", "group_code": "GRP", "group_name": "Group"},
-    {"segment_code": "GOT", "segment_name": "Group Other", "category_code": "GRP", "category_name": "Group", "group_code": "GRP", "group_name": "Group"},
-    {"segment_code": "GWH", "segment_name": "Group Tour series / Wholesale", "category_code": "GRP", "category_name": "Group", "group_code": "GRP", "group_name": "Group"},
-    {"segment_code": "GGO", "segment_name": "Group Government", "category_code": "GRP", "category_name": "Group", "group_code": "GRP", "group_name": "Group"},
-    {"segment_code": "GSP", "segment_name": "Group Sport", "category_code": "GRP", "category_name": "Group", "group_code": "GRP", "group_name": "Group"},
-    {"segment_code": "GMP", "segment_name": "Group Complimentary", "category_code": "COM", "category_name": "Complimentary", "group_code": "COM", "group_name": "Complimentary"},
-    {"segment_code": "CMP", "segment_name": "Complimentary", "category_code": "COM", "category_name": "Complimentary", "group_code": "COM", "group_name": "Complimentary"},
-    {"segment_code": "HUS", "segment_name": "House Use", "category_code": "COM", "category_name": "Complimentary", "group_code": "COM", "group_name": "Complimentary"},
-    {"segment_code": "CON", "segment_name": "Contract", "category_code": "CON", "category_name": "Contract", "group_code": "CON", "group_name": "Contract"},
-    {"segment_code": "DISD", "segment_name": "Discount Deep > 20%", "category_code": "RED", "category_name": "Retail Discount", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "DISM", "segment_name": "Discount Medium < 20%", "category_code": "RED", "category_name": "Retail Discount", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "PKG", "segment_name": "Value Added Packages", "category_code": "PKG", "category_name": "Packages", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "ADP", "segment_name": "Prepay", "category_code": "ADP", "category_name": "Prepay", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "BEN", "segment_name": "Best Flexible Rate", "category_code": "RET", "category_name": "Retail", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "GOV", "segment_name": "Government", "category_code": "GOV", "category_name": "Government", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "NEGL", "segment_name": "Negotiated Global (LRA)", "category_code": "NEG", "category_name": "Negotiated", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "NEGN", "segment_name": "Negotiated Global (NLRA)", "category_code": "NEG", "category_name": "Negotiated", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "NELL", "segment_name": "Negotiated Local (LRA)", "category_code": "NEG", "category_name": "Negotiated", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "NELN", "segment_name": "Negotiated Local (NLRA)", "category_code": "NEG", "category_name": "Negotiated", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "NECON", "segment_name": "Negotiated Long Stayer", "category_code": "NEG", "category_name": "Negotiated", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "WHD", "segment_name": "Wholesale Dynamic", "category_code": "WHO", "category_name": "Wholesale", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "WHO", "segment_name": "Wholesale Static", "category_code": "WHO", "category_name": "Wholesale", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "ODC", "segment_name": "Other Discount", "category_code": "OTH", "category_name": "Other Discount", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "EMP", "segment_name": "Employees/Friends/Family", "category_code": "OTH", "category_name": "Other Discount", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "LOY", "segment_name": "Loyalty Redemption", "category_code": "LOY", "category_name": "Loyalty Redemption", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "QUA", "segment_name": "Qualified Others", "category_code": "OTH", "category_name": "Other Discount", "group_code": "TRA", "group_name": "Transient"},
-    {"segment_code": "REB", "segment_name": "Rebates Revenue", "category_code": "ORV", "category_name": "Other Revenue", "group_code": "ORV", "group_name": "Other Revenue"},
-    {"segment_code": "ONR", "segment_name": "Other Non-Revenue", "category_code": "ORV", "category_name": "Other Revenue", "group_code": "ORV", "group_name": "Other Revenue"},
-    {"segment_code": "ORR", "segment_name": "Other Room Revenue", "category_code": "ORV", "category_name": "Other Revenue", "group_code": "ORV", "group_name": "Other Revenue"},
-    {"segment_code": "UKN", "segment_name": "Unknown", "category_code": "UKN", "category_name": "Unknown", "group_code": "UKN", "group_name": "Unknown"},
+GROUPS = {
+    'GRP': ('Group', 'USALI Group: 10 or more rooms a night booked together under one contract or block.'),
+    'COM': ('Complimentary', 'Rooms occupied with no room revenue. USALI: reported separately, not counted as rooms sold.'),
+    'CON': ('Contract', 'USALI Contract: rooms sold to one organisation for an extended period at a fixed rate, such as airline crew.'),
+    'TRA': ('Transient', 'USALI Transient: individuals and groups of fewer than 10 rooms a night.'),
+    'ORV': ('Other Revenue', 'USALI Other rooms revenue: room revenue not tied to a room night, such as no-shows, attrition and rebates.'),
+    'UKN': ('Unknown', 'Not yet classified. Map these codes to a segment so they are reported correctly.'),
+}
+
+CATEGORIES = {
+    'GRP': ('Group', 'GRP', 'All group business.'),
+    'COM': ('Complimentary', 'COM', 'Complimentary and house-use rooms.'),
+    'CON': ('Contract', 'CON', 'Long-term contracts.'),
+    'RED': ('Retail Discount', 'TRA', 'USALI Transient Discount: public rates below retail, with restrictions.'),
+    'PKG': ('Packages', 'TRA', 'Rates bundled with other services. USALI: only the room part stays in Rooms revenue.'),
+    'ADP': ('Prepay', 'TRA', 'Non-refundable advance purchase rates (USALI Transient Discount).'),
+    'RET': ('Retail', 'TRA', 'USALI Transient Retail: the best available or rack rate, unrestricted and open to the public.'),
+    'GOV': ('Government', 'TRA', 'USALI Transient Qualified: individual government and military travellers at government rates.'),
+    'NEG': ('Negotiated', 'TRA', 'USALI Transient Negotiated: rates agreed with a company or organisation for its travellers.'),
+    'WHO': ('Wholesale', 'TRA', 'USALI Transient Wholesale: rooms sold through wholesalers and tour operators, usually at net rates.'),
+    'OTH': ('Other Discount', 'TRA', 'USALI Transient Qualified: rates for people who qualify through an affiliation, such as staff or members.'),
+    'LOY': ('Loyalty Redemption', 'TRA', 'Rooms paid with loyalty points (USALI Transient Qualified).'),
+    'ORV': ('Other Revenue', 'ORV', 'USALI Other rooms revenue.'),
+    'UKN': ('Unknown', 'UKN', 'Not yet classified.'),
+}
+
+CODES = [
+    ('GCO', 'Group Corporate', 'GRP', 'USALI Group Corporate: groups from companies, such as meetings, training and incentives.'),
+    ('GAS', 'Group Association', 'GRP', 'USALI Group Association / Convention: groups from professional, trade and other associations.'),
+    ('GOT', 'Group Other', 'GRP', 'USALI Other Group, including SMERF (social, military, educational, religious, fraternal) and weddings.'),
+    ('GWH', 'Group Tour series / Wholesale', 'GRP', 'USALI Group Tour / Wholesalers: series and tour groups booked through tour operators and wholesalers.'),
+    ('GGO', 'Group Government', 'GRP', 'USALI Group Government: groups from government bodies at government rates.'),
+    ('GSP', 'Group Sport', 'GRP', 'Sports teams and event groups (USALI Other Group).'),
+    ('GMP', 'Group Complimentary', 'COM', 'Free rooms given to a group, such as one in 20. USALI: not counted as rooms sold.'),
+    ('CMP', 'Complimentary', 'COM', 'Free rooms given to guests for marketing or service recovery. USALI: not counted as rooms sold.'),
+    ('HUS', 'House Use', 'COM', 'Rooms used by the hotel itself, such as for staff or offices. USALI: not counted as rooms sold.'),
+    ('CON', 'Contract', 'CON', 'USALI Contract: rooms contracted to one organisation for an extended period, such as airline crew.'),
+    ('DISD', 'Discount Deep > 20%', 'RED', 'USALI Transient Discount: public discounted rates more than 20% below retail.'),
+    ('DISM', 'Discount Medium < 20%', 'RED', 'USALI Transient Discount: public discounted rates up to 20% below retail.'),
+    ('PKG', 'Value Added Packages', 'PKG', 'Transient rates bundled with meals or other services. USALI: the room part stays in Rooms revenue, the rest is allocated.'),
+    ('ADP', 'Prepay', 'ADP', 'Non-refundable rates paid in advance (USALI Transient Discount).'),
+    ('BEN', 'Best Flexible Rate', 'RET', 'USALI Transient Retail: best available rate, flexible and open to the public.'),
+    ('GOV', 'Government', 'GOV', 'USALI Transient Qualified: individual government and military travellers.'),
+    ('NEGL', 'Negotiated Global (LRA)', 'NEG', 'USALI Transient Negotiated: global corporate rates with last-room availability.'),
+    ('NEGN', 'Negotiated Global (NLRA)', 'NEG', 'USALI Transient Negotiated: global corporate rates without last-room availability.'),
+    ('NELL', 'Negotiated Local (LRA)', 'NEG', 'USALI Transient Negotiated: local corporate rates with last-room availability.'),
+    ('NELN', 'Negotiated Local (NLRA)', 'NEG', 'USALI Transient Negotiated: local corporate rates without last-room availability.'),
+    ('NLS', 'Negotiated Long Stayer', 'NEG', 'USALI Transient Negotiated: negotiated rates for long stays that are not a Contract.'),
+    ('WHD', 'Wholesale Dynamic', 'WHO', 'USALI Transient Wholesale: wholesale rates that move with the public rate.'),
+    ('WHO', 'Wholesale Static', 'WHO', 'USALI Transient Wholesale: fixed contracted net rates for a season.'),
+    ('ODC', 'Other Discount', 'OTH', 'USALI Transient Qualified: other qualified discounts, such as AAA or seniors.'),
+    ('EMP', 'Employees/Friends/Family', 'OTH', 'USALI Transient Qualified: employee, friends and family rates.'),
+    ('LOY', 'Loyalty Redemption', 'LOY', 'Rooms paid with loyalty points (USALI Transient Qualified).'),
+    ('QUA', 'Qualified Others', 'OTH', 'USALI Transient Qualified: other rates that need an affiliation or membership.'),
+    ('REB', 'Rebates Revenue', 'ORV', 'USALI Other rooms revenue: rebates and allowances on room revenue.'),
+    ('ONR', 'Other Non-Revenue', 'ORV', 'Room nights or adjustments with no room revenue.'),
+    ('ORR', 'Other Room Revenue', 'ORV', 'USALI Other rooms revenue: no-show, cancellation, attrition, day-use and late check-out fees.'),
+    ('UKN', 'Unknown', 'UKN', 'Market code not yet mapped. Map it to a segment.'),
 ]
 
-
-@transaction.atomic
-def seed_default_segments_for_property(property_obj, actor=None):
-    group_cache = {}
-    category_cache = {}
-
-    unique_groups = list(
-        dict.fromkeys((row["group_code"], row["group_name"]) for row in DEFAULT_SEGMENT_STRUCTURE)
-    )
-    for group_index, (group_code, group_name) in enumerate(unique_groups, start=1):
-        group, _ = SegmentGroup.objects.get_or_create(
-            property=property_obj,
-            code=group_code,
-            defaults={
-                "name": group_name,
-                "sort_order": group_index,
-                "is_active": True,
-                "created_by": actor,
-                "updated_by": actor,
-            },
-        )
-
-        changed = False
-        if group.name != group_name:
-            group.name = group_name
-            changed = True
-        if group.sort_order != group_index:
-            group.sort_order = group_index
-            changed = True
-        if not group.is_active:
-            group.is_active = True
-            changed = True
-        if actor and group.updated_by_id != actor.id:
-            group.updated_by = actor
-            changed = True
-
-        if changed:
-            group.save()
-
-        group_cache[group_code] = group
-
-    unique_categories = list(
-        dict.fromkeys(
-            (row["category_code"], row["category_name"], row["group_code"])
-            for row in DEFAULT_SEGMENT_STRUCTURE
-        )
-    )
-    for category_index, (category_code, category_name, group_code) in enumerate(unique_categories, start=1):
-        category_group = group_cache[group_code]
-        category, _ = SegmentCategory.objects.get_or_create(
-            property=property_obj,
-            code=category_code,
-            defaults={
-                "name": category_name,
-                "group": category_group,
-                "sort_order": category_index,
-                "is_active": True,
-                "created_by": actor,
-                "updated_by": actor,
-            },
-        )
-
-        changed = False
-        if category.name != category_name:
-            category.name = category_name
-            changed = True
-        if category.group_id != category_group.id:
-            category.group = category_group
-            changed = True
-        if category.sort_order != category_index:
-            category.sort_order = category_index
-            changed = True
-        if not category.is_active:
-            category.is_active = True
-            changed = True
-        if actor and category.updated_by_id != actor.id:
-            category.updated_by = actor
-            changed = True
-
-        if changed:
-            category.save()
-
-        category_cache[category_code] = category
-
-    for segment_index, row in enumerate(DEFAULT_SEGMENT_STRUCTURE, start=1):
-        segment_category = category_cache[row["category_code"]]
-        segment, _ = SegmentMapping.objects.get_or_create(
-            property=property_obj,
-            code=row["segment_code"],
-            defaults={
-                "name": row["segment_name"],
-                "category": segment_category,
-                "sort_order": segment_index,
-                "is_active": True,
-                "created_by": actor,
-                "updated_by": actor,
-            },
-        )
-
-        changed = False
-        if segment.name != row["segment_name"]:
-            segment.name = row["segment_name"]
-            changed = True
-        if segment.category_id != segment_category.id:
-            segment.category = segment_category
-            changed = True
-        if segment.sort_order != segment_index:
-            segment.sort_order = segment_index
-            changed = True
-        if not segment.is_active:
-            segment.is_active = True
-            changed = True
-        if actor and segment.updated_by_id != actor.id:
-            segment.updated_by = actor
-            changed = True
-
-        if changed:
-            segment.save()
+DEFAULT_SEGMENT_STRUCTURE = hierarchy(GROUPS, CATEGORIES, CODES, label='Segments',
+                                      code_key='segment_code', name_key='segment_name')

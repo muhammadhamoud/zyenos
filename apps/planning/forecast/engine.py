@@ -24,7 +24,7 @@ horizon bucket; each property uses, per bucket, the method with the lowest WAPE 
 could not be tested). Room nights never go below 0, and the property's total stays within its
 rooms (only the pickup is scaled back).
 
-Disruptions: dates of the Special days category DISRUPTION (closure, renovation, market disruption)
+Disruptions: dates of the Special days category DIS, DISRUPTION before the short codes (closure, renovation, market disruption)
 are left out of learning: no training rows, and they count as missing in last year and in the
 pickup and level windows. A future CLOSURE gets no pickup (the forecast is what is on the books).
 Months whose occupancy is far below the property's usual level are reported (`suspect_months`) so
@@ -105,17 +105,20 @@ class History:
 
 
 def _disruptions(props) -> dict[str, tuple[set, set]]:
-    """{RESORT: (disrupted dates, closure dates)} from the Special days category DISRUPTION."""
+    """{RESORT: (disrupted dates, closure dates)} from the Special days category DIS (DISRUPTION before the short codes)."""
+    from django.db.models import Q
+
+    from apps.settings.mappings.data.calendars import canonical
     from apps.settings.mappings.models import SpecialDayDetail
     ids = {p.pk: p.resort.upper() for p in props}
     out: dict[str, tuple[set, set]] = {}
-    for pid, f, t, code in (SpecialDayDetail.objects.filter(property_id__in=list(ids), is_active=True, effective_from__isnull=False,
-                                                           mapping__group__code__iexact='DISRUPTION')
+    is_dis = Q(mapping__group__code__iexact='DIS') | Q(mapping__group__code__iexact='DISRUPTION')
+    for pid, f, t, code in (SpecialDayDetail.objects.filter(is_dis, property_id__in=list(ids), is_active=True, effective_from__isnull=False)
                             .values_list('property_id', 'effective_from', 'effective_to', 'mapping__code')):
         days = set(pd.date_range(f, t or f, freq='D'))
         bad, closed = out.setdefault(ids[pid], (set(), set()))
         bad |= days
-        if (code or '').upper() == 'CLOSURE':
+        if canonical(code) == 'CLS':
             closed |= days
     return out
 

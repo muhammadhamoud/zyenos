@@ -70,16 +70,20 @@ def ensure_builtin_codes(domain_key: str, prop) -> int:
     if not d.mapping_model.objects.filter(property=prop).exists():
         return 0
     rows = data.get_default_special_day_structure() if domain_key == 'special-days' else data.get_default_special_event_structure()
-    cats = {c.code: c for c in d.group_model.objects.filter(property=prop)}
-    have = set(d.mapping_model.objects.filter(property=prop).values_list('code', flat=True))
+    # Matched on today's codes, so a property still on the long codes of earlier releases
+    # (RAMADAN, PUBLIC, ...) is not given a second copy (RAM, PUB, ...).
+    cats = {data.canonical(c.code, category=True): c for c in d.group_model.objects.filter(property=prop)}
+    have = {data.canonical(c) for c in d.mapping_model.objects.filter(property=prop).values_list('code', flat=True)}
     n = 0
     for r in rows:
         if r['mapping_code'] in have:
             continue
         cat = cats.get(r['group_code'])
         if cat is None:
-            cat = cats[r['group_code']] = d.group_model.objects.create(property=prop, code=r['group_code'], name=r['group_name'])
-        d.mapping_model.objects.create(property=prop, group=cat, code=r['mapping_code'], name=r['mapping_name'])
+            cat = cats[r['group_code']] = d.group_model.objects.create(
+                property=prop, code=r['group_code'], name=r['group_name'], description=r.get('group_description'))
+        d.mapping_model.objects.create(property=prop, group=cat, code=r['mapping_code'], name=r['mapping_name'],
+                                       description=r.get('description'))
         n += 1
     return n
 

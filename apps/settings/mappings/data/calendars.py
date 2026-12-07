@@ -14,59 +14,107 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 
-def _rows(structure):
+from apps.settings.mappings.data import check_codes
+
+
+def _rows(structure, label):
+    check_codes(f'{label} categories', [g[0] for g, _ in structure])
+    check_codes(f'{label} codes', [c[0] for _, codes in structure for c in codes])
     return [
-        {'group_code': group_code, 'group_name': group_name, 'mapping_code': code, 'mapping_name': name}
-        for (group_code, group_name), codes in structure
-        for code, name in codes
+        {'group_code': group_code, 'group_name': group_name, 'group_description': group_description,
+         'mapping_code': code, 'mapping_name': name, 'description': description}
+        for (group_code, group_name, group_description), codes in structure
+        for code, name, description in codes
     ]
 
 
+# The forecast reads these calendars: public and religious holidays win over seasons and school
+# breaks, and the DIS category (CLS above all) is left out of learning.
 SPECIAL_DAY_STRUCTURE = [
-    (('PUBLIC', 'Public holidays'), [
-        ('NEW_YEAR', "New Year's Day"), ('COMMEMORATION', 'Commemoration Day'), ('NATIONAL_DAY', 'National Day'),
+    (('PUB', 'Public holidays', 'Official public holidays: businesses close and leisure travel rises.'), [
+        ('NYD', "New Year's Day", 'New Year public holiday, 1 January.'),
+        ('COM', 'Commemoration Day', 'UAE Commemoration (Martyrs) Day, 1 December.'),
+        ('NAT', 'National Day', 'UAE National Day holiday, 2 to 3 December.'),
     ]),
-    (('RELIGIOUS', 'Religious'), [
-        ('RAMADAN', 'Ramadan'), ('EID_FITR', 'Eid al-Fitr'), ('ARAFAT', 'Arafat Day'), ('EID_ADHA', 'Eid al-Adha'),
-        ('HIJRI_NEW_YEAR', 'Islamic New Year'), ('PROPHET_BIRTHDAY', "Prophet's Birthday"), ('CHRISTMAS', 'Christmas'),
-        ('EASTER', 'Easter'),
+    (('REL', 'Religious', 'Religious holidays and periods. Islamic dates follow the moon sighting and are estimates.'), [
+        ('RAM', 'Ramadan', 'The holy month: lower corporate and leisure demand, later meal times.'),
+        ('EIDF', 'Eid al-Fitr', 'Holiday at the end of Ramadan: strong regional leisure demand.'),
+        ('ARF', 'Arafat Day', 'The day before Eid al-Adha, a public holiday.'),
+        ('EIDA', 'Eid al-Adha', 'Feast of the Sacrifice: strong regional leisure demand.'),
+        ('HNY', 'Islamic New Year', 'First day of Muharram, a public holiday.'),
+        ('PBD', "Prophet's Birthday", 'Mawlid, a public holiday.'),
+        ('XMS', 'Christmas', 'Christmas Day, 25 December: strong European leisure demand.'),
+        ('EST', 'Easter', 'Easter weekend, Good Friday to Easter Monday: European travel peak.'),
     ]),
-    (('SCHOOL', 'School holidays'), [
-        ('SCHOOL_WINTER', 'Winter school break'), ('SCHOOL_SPRING', 'Spring school break'), ('SCHOOL_SUMMER', 'Summer school break'),
+    (('SCH', 'School holidays', 'School breaks that drive family travel. Dates are estimates: check the local calendar.'), [
+        ('SWIN', 'Winter school break', 'Winter school holidays, mid-December to early January.'),
+        ('SSPR', 'Spring school break', 'Spring school holidays around Easter.'),
+        ('SSUM', 'Summer school break', 'Summer school holidays, July to August.'),
     ]),
-    (('SEASON', 'Seasons'), [
-        ('FESTIVE', 'Festive season (Christmas to New Year)'), ('SUMMER_LOW', 'Summer low season'),
+    (('SEA', 'Seasons', 'Demand seasons of the destination.'), [
+        ('FES', 'Festive season (Christmas to New Year)', 'Peak season from Christmas Eve to 2 January.'),
+        ('SLOW', 'Summer low season', 'Hot-weather low season, mid-June to mid-September.'),
     ]),
     # Not learned from: the forecast leaves these dates out of training, last year and the pickup windows.
-    # A future CLOSURE gets no pickup (the forecast stays at what is on the books).
-    (('DISRUPTION', 'Disruptions (left out of learning)'), [
-        ('CLOSURE', 'Closure / renovation'), ('DISRUPTION', 'Market disruption'),
+    # A future CLS gets no pickup (the forecast stays at what is on the books).
+    (('DIS', 'Disruptions (left out of learning)', 'Dates the forecast ignores when learning, because demand was not normal.'), [
+        ('CLS', 'Closure / renovation', 'The hotel or part of it was closed. No pickup is forecast for future closure dates.'),
+        ('MKD', 'Market disruption', 'Demand was disrupted by an outside event, such as a pandemic, flooding or a crisis.'),
     ]),
 ]
 
 SPECIAL_EVENT_STRUCTURE = [
-    (('EXHIBITION', 'Exhibitions & conferences'), [
-        ('GITEX', 'GITEX Global'), ('GULFOOD', 'Gulfood'), ('ARAB_HEALTH', 'Arab Health / World Health Expo'),
-        ('ATM', 'Arabian Travel Market'), ('BIG5', 'Big 5 Global'), ('AIRSHOW', 'Dubai Airshow'),
+    (('EXH', 'Exhibitions & conferences', 'Trade shows and conferences that fill the city with business travellers.'), [
+        ('GTX', 'GITEX Global', 'Technology exhibition, Dubai World Trade Centre, October.'),
+        ('GLF', 'Gulfood', 'Food and beverage trade show, Dubai, January / February.'),
+        ('ARH', 'Arab Health / World Health Expo', 'Healthcare exhibition, Dubai, January / February.'),
+        ('ATM', 'Arabian Travel Market', 'Travel trade show, Dubai, April / May.'),
+        ('BIG5', 'Big 5 Global', 'Construction exhibition, Dubai, November.'),
+        ('DAS', 'Dubai Airshow', 'Aerospace show, Dubai World Central, November of odd years.'),
     ]),
-    (('SPORTS', 'Sports'), [
-        ('WORLD_CUP_RACE', 'Dubai World Cup (racing)'), ('ABU_DHABI_GP', 'Abu Dhabi Grand Prix'), ('DUBAI_SEVENS', 'Dubai Sevens (rugby)'),
+    (('SPT', 'Sports', 'Sporting events that bring visitors to the destination.'), [
+        ('DWC', 'Dubai World Cup (racing)', 'Horse racing, Meydan, late March / early April.'),
+        ('ADGP', 'Abu Dhabi Grand Prix', 'Formula 1 race, Yas Marina, late November / December.'),
+        ('D7S', 'Dubai Sevens (rugby)', 'Rugby sevens tournament, Dubai, late November / early December.'),
     ]),
-    (('CITY', 'City events'), [
-        ('DSF', 'Dubai Shopping Festival'),
+    (('CITY', 'City events', 'Festivals organised by the city.'), [
+        ('DSF', 'Dubai Shopping Festival', 'City-wide shopping festival, December to January.'),
     ]),
-    (('OTHER', 'Other'), [
-        ('CONCERT', 'Concert / entertainment'), ('OTHER', 'Other event'),
+    (('OTH', 'Other', 'Other events that affect demand.'), [
+        ('CNC', 'Concert / entertainment', 'Concerts and entertainment events.'),
+        ('OTH', 'Other event', 'Any other event.'),
     ]),
 ]
 
+# Codes of earlier releases -> today's codes. Properties set up before the short codes keep their
+# old codes; the forecast and the calendar page read both, and nothing is added twice.
+LEGACY_CODES = {
+    'PUBLIC': 'PUB', 'RELIGIOUS': 'REL', 'SCHOOL': 'SCH', 'SEASON': 'SEA', 'DISRUPTION': 'DIS',
+    'EXHIBITION': 'EXH', 'SPORTS': 'SPT', 'OTHER': 'OTH',
+    'NEW_YEAR': 'NYD', 'COMMEMORATION': 'COM', 'NATIONAL_DAY': 'NAT', 'RAMADAN': 'RAM', 'EID_FITR': 'EIDF',
+    'ARAFAT': 'ARF', 'EID_ADHA': 'EIDA', 'HIJRI_NEW_YEAR': 'HNY', 'PROPHET_BIRTHDAY': 'PBD', 'CHRISTMAS': 'XMS',
+    'EASTER': 'EST', 'SCHOOL_WINTER': 'SWIN', 'SCHOOL_SPRING': 'SSPR', 'SCHOOL_SUMMER': 'SSUM', 'FESTIVE': 'FES',
+    'SUMMER_LOW': 'SLOW', 'CLOSURE': 'CLS',
+    'GTX': 'GTX', 'GLF': 'GLF', 'ARH': 'ARH', 'DAS': 'DAS', 'DWC': 'DWC',
+    'ADGP': 'ADGP', 'D7S': 'D7S', 'CONCERT': 'CNC',
+}
+# Market disruption was DISRUPTION (the same code as its category); categories and codes are
+# looked up separately, so the code is mapped here and the category above.
+LEGACY_DAY_CODES = {**LEGACY_CODES, 'DISRUPTION': 'MKD'}
+
+
+def canonical(code: str | None, *, category: bool = False) -> str:
+    """Today's code for a calendar category (category=True) or standard day / event code."""
+    code = (code or '').upper()
+    return (LEGACY_CODES if category else LEGACY_DAY_CODES).get(code, code)
+
 
 def get_default_special_day_structure():
-    return _rows(SPECIAL_DAY_STRUCTURE)
+    return _rows(SPECIAL_DAY_STRUCTURE, 'Special days')
 
 
 def get_default_special_event_structure():
-    return _rows(SPECIAL_EVENT_STRUCTURE)
+    return _rows(SPECIAL_EVENT_STRUCTURE, 'Special events')
 
 
 D = date
@@ -83,21 +131,21 @@ _EASTER = {2024: D(2024, 3, 31), 2025: D(2025, 4, 20), 2026: D(2026, 4, 5), 2027
 
 # events: {code: {year: (first day, last day)}}; years not listed repeat the last known week (estimated)
 _EVENTS = {
-    'GITEX': {2024: (D(2024, 10, 14), D(2024, 10, 18)), 2025: (D(2025, 10, 13), D(2025, 10, 17))},
-    'GULFOOD': {2024: (D(2024, 2, 19), D(2024, 2, 23)), 2025: (D(2025, 2, 17), D(2025, 2, 21)), 2026: (D(2026, 1, 26), D(2026, 1, 30))},
-    'ARAB_HEALTH': {2024: (D(2024, 1, 29), D(2024, 2, 1)), 2025: (D(2025, 1, 27), D(2025, 1, 30)), 2026: (D(2026, 2, 9), D(2026, 2, 12))},
+    'GTX': {2024: (D(2024, 10, 14), D(2024, 10, 18)), 2025: (D(2025, 10, 13), D(2025, 10, 17))},
+    'GLF': {2024: (D(2024, 2, 19), D(2024, 2, 23)), 2025: (D(2025, 2, 17), D(2025, 2, 21)), 2026: (D(2026, 1, 26), D(2026, 1, 30))},
+    'ARH': {2024: (D(2024, 1, 29), D(2024, 2, 1)), 2025: (D(2025, 1, 27), D(2025, 1, 30)), 2026: (D(2026, 2, 9), D(2026, 2, 12))},
     'ATM': {2024: (D(2024, 5, 6), D(2024, 5, 9)), 2025: (D(2025, 4, 28), D(2025, 5, 1))},
     'BIG5': {2024: (D(2024, 11, 26), D(2024, 11, 29)), 2025: (D(2025, 11, 24), D(2025, 11, 27))},
-    'AIRSHOW': {2025: (D(2025, 11, 17), D(2025, 11, 21)), 2027: (D(2027, 11, 15), D(2027, 11, 19))},   # odd years
-    'WORLD_CUP_RACE': {2024: (D(2024, 3, 30), D(2024, 3, 30)), 2025: (D(2025, 4, 5), D(2025, 4, 5))},
-    'ABU_DHABI_GP': {2024: (D(2024, 12, 6), D(2024, 12, 8)), 2025: (D(2025, 12, 5), D(2025, 12, 7))},
-    'DUBAI_SEVENS': {2024: (D(2024, 11, 30), D(2024, 12, 1)), 2025: (D(2025, 11, 29), D(2025, 11, 30))},
+    'DAS': {2025: (D(2025, 11, 17), D(2025, 11, 21)), 2027: (D(2027, 11, 15), D(2027, 11, 19))},   # odd years
+    'DWC': {2024: (D(2024, 3, 30), D(2024, 3, 30)), 2025: (D(2025, 4, 5), D(2025, 4, 5))},
+    'ADGP': {2024: (D(2024, 12, 6), D(2024, 12, 8)), 2025: (D(2025, 12, 5), D(2025, 12, 7))},
+    'D7S': {2024: (D(2024, 11, 30), D(2024, 12, 1)), 2025: (D(2025, 11, 29), D(2025, 11, 30))},
     'DSF': {2024: (D(2023, 12, 8), D(2024, 1, 14)), 2025: (D(2024, 12, 6), D(2025, 1, 12)), 2026: (D(2025, 12, 5), D(2026, 1, 11))},
 }
 _KNOWN = {  # dates published by the organizers at the time of writing; the others are estimates
-    ('GITEX', 2024), ('GITEX', 2025), ('GULFOOD', 2024), ('GULFOOD', 2025), ('ARAB_HEALTH', 2024), ('ARAB_HEALTH', 2025),
-    ('ATM', 2024), ('ATM', 2025), ('BIG5', 2024), ('AIRSHOW', 2025), ('WORLD_CUP_RACE', 2024), ('WORLD_CUP_RACE', 2025),
-    ('ABU_DHABI_GP', 2024), ('ABU_DHABI_GP', 2025), ('DUBAI_SEVENS', 2024), ('DSF', 2024), ('DSF', 2025),
+    ('GTX', 2024), ('GTX', 2025), ('GLF', 2024), ('GLF', 2025), ('ARH', 2024), ('ARH', 2025),
+    ('ATM', 2024), ('ATM', 2025), ('BIG5', 2024), ('DAS', 2025), ('DWC', 2024), ('DWC', 2025),
+    ('ADGP', 2024), ('ADGP', 2025), ('D7S', 2024), ('DSF', 2024), ('DSF', 2025),
 }
 YEARS = range(2024, 2029)
 
@@ -118,25 +166,25 @@ def special_day_occurrences() -> list[dict]:
     out = []
     for y in YEARS:
         out += [
-            _occ('NEW_YEAR', y, D(y, 1, 1), D(y, 1, 1), False),
-            _occ('COMMEMORATION', y, D(y, 12, 1), D(y, 12, 1), False),
-            _occ('NATIONAL_DAY', y, D(y, 12, 2), D(y, 12, 3), False),
-            _occ('CHRISTMAS', y, D(y, 12, 25), D(y, 12, 25), False),
-            _occ('EASTER', y, _EASTER[y] - timedelta(days=2), _EASTER[y] + timedelta(days=1), False),
-            _occ('FESTIVE', y, D(y, 12, 24), D(y + 1, 1, 2), False),
-            _occ('SUMMER_LOW', y, D(y, 6, 15), D(y, 9, 15), False),
-            _occ('SCHOOL_WINTER', y, D(y, 12, 15), D(y + 1, 1, 4), True),
-            _occ('SCHOOL_SUMMER', y, D(y, 7, 1), D(y, 8, 25), True),
-            _occ('SCHOOL_SPRING', y, _EASTER[y] - timedelta(days=9), _EASTER[y] + timedelta(days=7), True),
+            _occ('NYD', y, D(y, 1, 1), D(y, 1, 1), False),
+            _occ('COM', y, D(y, 12, 1), D(y, 12, 1), False),
+            _occ('NAT', y, D(y, 12, 2), D(y, 12, 3), False),
+            _occ('XMS', y, D(y, 12, 25), D(y, 12, 25), False),
+            _occ('EST', y, _EASTER[y] - timedelta(days=2), _EASTER[y] + timedelta(days=1), False),
+            _occ('FES', y, D(y, 12, 24), D(y + 1, 1, 2), False),
+            _occ('SLOW', y, D(y, 6, 15), D(y, 9, 15), False),
+            _occ('SWIN', y, D(y, 12, 15), D(y + 1, 1, 4), True),
+            _occ('SSUM', y, D(y, 7, 1), D(y, 8, 25), True),
+            _occ('SSPR', y, _EASTER[y] - timedelta(days=9), _EASTER[y] + timedelta(days=7), True),
         ]
         ramadan, fitr, adha, hijri, prophet = _ISLAMIC[y]
         out += [
-            _occ('RAMADAN', y, ramadan, fitr - timedelta(days=1), True),
-            _occ('EID_FITR', y, fitr, fitr + timedelta(days=2), True),
-            _occ('ARAFAT', y, adha - timedelta(days=1), adha - timedelta(days=1), True),
-            _occ('EID_ADHA', y, adha, adha + timedelta(days=2), True),
-            _occ('HIJRI_NEW_YEAR', y, hijri, hijri, True),
-            _occ('PROPHET_BIRTHDAY', y, prophet, prophet, True),
+            _occ('RAM', y, ramadan, fitr - timedelta(days=1), True),
+            _occ('EIDF', y, fitr, fitr + timedelta(days=2), True),
+            _occ('ARF', y, adha - timedelta(days=1), adha - timedelta(days=1), True),
+            _occ('EIDA', y, adha, adha + timedelta(days=2), True),
+            _occ('HNY', y, hijri, hijri, True),
+            _occ('PBD', y, prophet, prophet, True),
         ]
     return out
 
@@ -145,7 +193,7 @@ def special_event_occurrences() -> list[dict]:
     out = []
     for code, known in _EVENTS.items():
         for y in YEARS:
-            if code == 'AIRSHOW' and y % 2 == 0:
+            if code == 'DAS' and y % 2 == 0:
                 continue
             if y in known:
                 first, last = known[y]

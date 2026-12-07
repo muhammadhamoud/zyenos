@@ -17,6 +17,7 @@ from apps.core.common.access import can_manage_mappings
 from apps.core.common.http import parse_int
 from apps.core.common.mixins import BreadcrumbMixin
 from apps.properties.core.scope import get_scope
+from apps.settings.mappings.data.calendars import canonical
 from apps.settings.mappings.models import SpecialDayDetail, SpecialEventDetail
 from apps.settings.mappings.views.common import MappingAccessMixin
 
@@ -26,10 +27,11 @@ DOMAINS = (
 )
 
 # Category colours (code of the category -> colour); anything else falls back by domain.
+# Older long codes (PUBLIC, DISRUPTION, ...) are read through canonical().
 COLORS = {
-    'PUBLIC': '#0d9488', 'RELIGIOUS': '#059669', 'SCHOOL': '#0284c7', 'SEASON': '#64748b',
-    'DISRUPTION': '#dc2626',
-    'EXHIBITION': '#7c3aed', 'SPORTS': '#ea580c', 'CITY': '#db2777', 'OTHER': '#a16207',
+    'PUB': '#0d9488', 'REL': '#059669', 'SCH': '#0284c7', 'SEA': '#64748b',
+    'DIS': '#dc2626',
+    'EXH': '#7c3aed', 'SPT': '#ea580c', 'CITY': '#db2777', 'OTH': '#a16207',
 }
 FALLBACK = {'special-days': '#0f766e', 'special-events': '#6d28d9'}
 SHOW = {'all': None, 'days': 'special-days', 'events': 'special-events'}
@@ -57,9 +59,9 @@ def _occurrences(prop, start, end, show):
                 'days': (last - d.effective_from).days + 1,
                 'standard': m.name if m else 'Not mapped', 'standard_code': m.code if m else '',
                 'category': g.name if g else 'No category', 'category_code': g.code if g else '',
-                'color': (g and COLORS.get((g.code or '').upper())) or FALLBACK[key],
+                'color': (g and COLORS.get(canonical(g.code, category=True))) or FALLBACK[key],
                 'estimated': bool((d.metadata or {}).get('estimated')),
-                'disruption': bool(g and (g.code or '').upper() == 'DISRUPTION'),
+                'disruption': bool(g and canonical(g.code, category=True) == 'DIS'),
             })
     return items
 

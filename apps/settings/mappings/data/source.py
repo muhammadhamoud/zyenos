@@ -1,234 +1,68 @@
-# apps/settings/mappings/data/source.py
-#
-# Built-in standard hierarchy shared by the Source domain (source profiles on reservations,
-# Opera SOURCE_ID) and the Travel Agent domain (TRAVEL_AGENT_ID): in Opera both are the same kinds
-# of companies (tour operators, DMCs, wholesalers, bed banks, OTAs, TMCs, ...), so both domains use
-# this one list and report alike. travel_agency.py takes its list from here: edit it only here.
-#
-# Seeded through DEFAULT_SEED_REGISTRY["source"] and ["travel_agency"] (services/default_registry.py):
-#   python manage.py seed_mapping_defaults --property-code STANDARD --domain source travel_agency
+"""
+Built-in source (travel agent / intermediary profile) codes (group -> category -> standard code).
+The Travel agents domain uses the same hierarchy (data/travel_agency.py): edit it here.
 
-DEFAULT_SOURCE_STRUCTURE = [
-    # Leisure distribution
-    {
-        "mapping_code": "TOUR_OP",
-        "mapping_name": "Tour Operator",
-        "category_code": "TOP",
-        "category_name": "Tour Operators",
-        "group_code": "LEI",
-        "group_name": "Leisure Travel",
-    },
-    {
-        "mapping_code": "INBOUND_TO",
-        "mapping_name": "Inbound Tour Operator",
-        "category_code": "TOP",
-        "category_name": "Tour Operators",
-        "group_code": "LEI",
-        "group_name": "Leisure Travel",
-    },
-    {
-        "mapping_code": "PKG_OP",
-        "mapping_name": "Package Holiday Operator",
-        "category_code": "TOP",
-        "category_name": "Tour Operators",
-        "group_code": "LEI",
-        "group_name": "Leisure Travel",
-    },
-    {
-        "mapping_code": "RETAIL_TA",
-        "mapping_name": "Retail Travel Agency",
-        "category_code": "RET",
-        "category_name": "Retail Travel Agencies",
-        "group_code": "LEI",
-        "group_name": "Leisure Travel",
-    },
-    {
-        "mapping_code": "DMC",
-        "mapping_name": "Destination Management Company",
-        "category_code": "DMC",
-        "category_name": "Destination Services",
-        "group_code": "LEI",
-        "group_name": "Leisure Travel",
-    },
-    {
-        "mapping_code": "GROUND",
-        "mapping_name": "Ground Handler / Transfer Company",
-        "category_code": "DMC",
-        "category_name": "Destination Services",
-        "group_code": "LEI",
-        "group_name": "Leisure Travel",
-    },
+USALI: commissions paid to these intermediaries are a Rooms department expense
+(Commissions), and wholesale business is reported in the Transient Wholesale or Group
+Tour / Wholesalers segments.
+"""
 
-    # Wholesale distribution
-    {
-        "mapping_code": "WHOLESALE_TA",
-        "mapping_name": "Wholesale Travel Agency",
-        "category_code": "WHO",
-        "category_name": "Wholesalers",
-        "group_code": "WHL",
-        "group_name": "Wholesale Distribution",
-    },
-    {
-        "mapping_code": "WHO_STATIC",
-        "mapping_name": "Static Wholesaler (contracted rates)",
-        "category_code": "WHO",
-        "category_name": "Wholesalers",
-        "group_code": "WHL",
-        "group_name": "Wholesale Distribution",
-    },
-    {
-        "mapping_code": "WHO_DYN",
-        "mapping_name": "Dynamic Wholesaler (dynamic rates)",
-        "category_code": "WHO",
-        "category_name": "Wholesalers",
-        "group_code": "WHL",
-        "group_name": "Wholesale Distribution",
-    },
-    {
-        "mapping_code": "BEDBANK",
-        "mapping_name": "Bed Bank",
-        "category_code": "B2B",
-        "category_name": "Bed Banks & B2B Platforms",
-        "group_code": "WHL",
-        "group_name": "Wholesale Distribution",
-    },
-    {
-        "mapping_code": "B2B",
-        "mapping_name": "B2B Booking Platform",
-        "category_code": "B2B",
-        "category_name": "Bed Banks & B2B Platforms",
-        "group_code": "WHL",
-        "group_name": "Wholesale Distribution",
-    },
-    {
-        "mapping_code": "CONSOL",
-        "mapping_name": "Consolidator",
-        "category_code": "B2B",
-        "category_name": "Bed Banks & B2B Platforms",
-        "group_code": "WHL",
-        "group_name": "Wholesale Distribution",
-    },
+from apps.settings.mappings.data import hierarchy
 
-    # Online
-    {
-        "mapping_code": "OTA",
-        "mapping_name": "Online Travel Agency",
-        "category_code": "OTA",
-        "category_name": "Online Travel Agencies",
-        "group_code": "DIG",
-        "group_name": "Digital Travel Channels",
-    },
-    {
-        "mapping_code": "META",
-        "mapping_name": "Metasearch Travel Platform",
-        "category_code": "OTA",
-        "category_name": "Online Travel Agencies",
-        "group_code": "DIG",
-        "group_name": "Digital Travel Channels",
-    },
+GROUPS = {
+    'LEI': ('Leisure Travel', 'Intermediaries selling leisure holidays and travel services.'),
+    'WHL': ('Wholesale Distribution', 'Intermediaries buying rooms at net rates to resell (USALI Wholesale segments).'),
+    'DIG': ('Digital Travel Channels', 'Online intermediaries (USALI Indirect - OTA).'),
+    'BUS': ('Business Travel', 'Intermediaries managing corporate travel, meetings and events.'),
+    'SPC': ('Specialized Travel Services', 'Niche travel agents and transport partners.'),
+    'OTH': ('Other Sources', 'Internal and unclassified sources.'),
+}
 
-    # Business travel
-    {
-        "mapping_code": "TMC",
-        "mapping_name": "Travel Management Company",
-        "category_code": "CORP",
-        "category_name": "Corporate Travel",
-        "group_code": "BUS",
-        "group_name": "Business Travel",
-    },
-    {
-        "mapping_code": "CORP_TA",
-        "mapping_name": "Corporate Travel Agency",
-        "category_code": "CORP",
-        "category_name": "Corporate Travel",
-        "group_code": "BUS",
-        "group_name": "Business Travel",
-    },
-    {
-        "mapping_code": "MICE",
-        "mapping_name": "MICE / Event Agency",
-        "category_code": "MICE",
-        "category_name": "Meetings & Events",
-        "group_code": "BUS",
-        "group_name": "Business Travel",
-    },
-    {
-        "mapping_code": "PCO",
-        "mapping_name": "Professional Congress Organiser",
-        "category_code": "MICE",
-        "category_name": "Meetings & Events",
-        "group_code": "BUS",
-        "group_name": "Business Travel",
-    },
+CATEGORIES = {
+    'TOP': ('Tour Operators', 'LEI', 'Tour operators packaging rooms with travel.'),
+    'RET': ('Retail Travel Agencies', 'LEI', 'High-street and online retail agents paid by commission.'),
+    'DMC': ('Destination Services', 'LEI', 'Destination management and ground handling.'),
+    'WHO': ('Wholesalers', 'WHL', 'Wholesalers on static or dynamic net rates.'),
+    'B2B': ('Bed Banks & B2B Platforms', 'WHL', 'Bed banks, B2B platforms and consolidators.'),
+    'OTA': ('Online Travel Agencies', 'DIG', 'Online travel agencies and metasearch.'),
+    'CORP': ('Corporate Travel', 'BUS', 'Travel management companies and corporate agents.'),
+    'MICE': ('Meetings & Events', 'BUS', 'Meeting, incentive, conference and event agencies.'),
+    'SPEC': ('Specialized Travel', 'SPC', 'Luxury, religious and sports travel agents.'),
+    'TRN': ('Transport Partners', 'SPC', 'Airlines and cruise lines.'),
+    'INT': ('Internal', 'OTH', 'The hotel or company itself.'),
+    'OTH': ('Other', 'OTH', 'Other and unknown sources.'),
+}
 
-    # Specialized and partners
-    {
-        "mapping_code": "LUX_TA",
-        "mapping_name": "Luxury Travel Agency",
-        "category_code": "SPEC",
-        "category_name": "Specialized Travel",
-        "group_code": "SPC",
-        "group_name": "Specialized Travel Services",
-    },
-    {
-        "mapping_code": "UMRAH",
-        "mapping_name": "Religious Travel Agency",
-        "category_code": "SPEC",
-        "category_name": "Specialized Travel",
-        "group_code": "SPC",
-        "group_name": "Specialized Travel Services",
-    },
-    {
-        "mapping_code": "SPORT",
-        "mapping_name": "Sports Travel Agency",
-        "category_code": "SPEC",
-        "category_name": "Specialized Travel",
-        "group_code": "SPC",
-        "group_name": "Specialized Travel Services",
-    },
-    {
-        "mapping_code": "AIRLINE",
-        "mapping_name": "Airline (crew and passengers)",
-        "category_code": "TRN",
-        "category_name": "Transport Partners",
-        "group_code": "SPC",
-        "group_name": "Specialized Travel Services",
-    },
-    {
-        "mapping_code": "CRUISE",
-        "mapping_name": "Cruise Line",
-        "category_code": "TRN",
-        "category_name": "Transport Partners",
-        "group_code": "SPC",
-        "group_name": "Specialized Travel Services",
-    },
-
-    # Internal and other
-    {
-        "mapping_code": "INTERNAL",
-        "mapping_name": "Internal / House Source",
-        "category_code": "INT",
-        "category_name": "Internal",
-        "group_code": "OTH",
-        "group_name": "Other Sources",
-    },
-    {
-        "mapping_code": "OTH_SRC",
-        "mapping_name": "Other Source",
-        "category_code": "OTH",
-        "category_name": "Other",
-        "group_code": "OTH",
-        "group_name": "Other Sources",
-    },
-    {
-        "mapping_code": "UKN",
-        "mapping_name": "Unknown Source",
-        "category_code": "OTH",
-        "category_name": "Other",
-        "group_code": "OTH",
-        "group_name": "Other Sources",
-    },
+CODES = [
+    ('TO', 'Tour Operator', 'TOP', 'Company that packages rooms with flights and services and sells them as holidays.'),
+    ('ITO', 'Inbound Tour Operator', 'TOP', 'Tour operator based in the destination serving foreign partners.'),
+    ('PKO', 'Package Holiday Operator', 'TOP', 'Operator selling fixed package holidays.'),
+    ('RTA', 'Retail Travel Agency', 'RET', 'Agent selling to travellers at public rates for a commission (USALI Rooms - Commissions).'),
+    ('DMC', 'Destination Management Company', 'DMC', 'Local company organising groups, events and services in the destination.'),
+    ('GRH', 'Ground Handler / Transfer Company', 'DMC', 'Company handling transfers and ground services.'),
+    ('WTA', 'Wholesale Travel Agency', 'WHO', 'Agency buying rooms at net rates for resale (USALI Wholesale).'),
+    ('WHS', 'Static Wholesaler (contracted rates)', 'WHO', 'Wholesaler on fixed seasonal contract rates (USALI Transient Wholesale).'),
+    ('WHD', 'Dynamic Wholesaler (dynamic rates)', 'WHO', 'Wholesaler on rates linked to the public rate (USALI Transient Wholesale).'),
+    ('BBK', 'Bed Bank', 'B2B', 'Online wholesaler selling rooms to agents and operators (USALI Wholesale).'),
+    ('B2B', 'B2B Booking Platform', 'B2B', 'Trade-only booking platform for agents.'),
+    ('CNS', 'Consolidator', 'B2B', 'Company pooling demand from many agents.'),
+    ('OTA', 'Online Travel Agency', 'OTA', 'Online travel agency, merchant or agency model (USALI Indirect - OTA).'),
+    ('META', 'Metasearch Travel Platform', 'OTA', 'Price comparison site sending bookings to the hotel or an agent.'),
+    ('TMC', 'Travel Management Company', 'CORP', 'Agency managing business travel for companies (USALI Transient Negotiated).'),
+    ('CTA', 'Corporate Travel Agency', 'CORP', 'Agency booking business travel.'),
+    ('MICE', 'MICE / Event Agency', 'MICE', 'Agency organising meetings, incentives, conferences and events (USALI Group).'),
+    ('PCO', 'Professional Congress Organiser', 'MICE', 'Organiser of congresses and conventions (USALI Group Association / Convention).'),
+    ('LTA', 'Luxury Travel Agency', 'SPEC', 'Agency specialised in luxury travel.'),
+    ('REL', 'Religious Travel Agency', 'SPEC', 'Agency specialised in religious travel, such as Umrah and Hajj.'),
+    ('SPT', 'Sports Travel Agency', 'SPEC', 'Agency specialised in sports teams and events.'),
+    ('AIR', 'Airline (crew and passengers)', 'TRN', 'Airline booking crew (often USALI Contract) or distressed passengers.'),
+    ('CRU', 'Cruise Line', 'TRN', 'Cruise line booking passengers or crew.'),
+    ('INT', 'Internal / House Source', 'INT', 'Bookings made by the hotel or company itself.'),
+    ('OTH', 'Other Source', 'OTH', 'Other intermediaries.'),
+    ('UKN', 'Unknown Source', 'OTH', 'Source not known. Map it to a source type.'),
 ]
+
+DEFAULT_SOURCE_STRUCTURE = hierarchy(GROUPS, CATEGORIES, CODES, label='Sources')
 
 
 def get_default_source_structure():

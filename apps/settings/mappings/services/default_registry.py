@@ -111,8 +111,11 @@ def build_country_structure(module) -> list[dict]:
             {
                 "group_code": group_config["code"],
                 "group_name": group_config["name"],
+                "group_description": group_config.get("description"),
                 "category_code": category_config["category_code"],
                 "category_name": category_config["category_name"],
+                "category_description": category_config.get("description"),
+                "description": category_config.get("description"),
                 "mapping_code": category_config["mapping_code"],
                 "mapping_name": category_config["mapping_name"],
                 "detail_code": row["country_code"],
