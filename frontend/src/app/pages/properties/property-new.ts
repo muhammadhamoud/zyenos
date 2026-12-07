@@ -5,14 +5,17 @@ import { GoLink } from '../../shared/go-link';
 import { DjangoField, FormField, FormValues, formValues } from '../../shared/django-field';
 import { NewProperty, PropertyAdminApi, openTarget } from './admin.api';
 import { Snackbar } from '../../shared/snackbar';
+import { OrgSetup } from './org-setup';
 
 /** A new property (templates/properties/property_form.html), site owner only. Two tabs: *One property* (step 1:
  *  choose a PMS resort not set up yet, or create one by hand) and *Several properties from Excel* (?add=excel: the
  *  property list import and the full setup workbook). Step 2: the details (PMS fields locked) and where its
- *  mappings come from. Saving opens the property page at step 3 (attributes). */
+ *  mappings come from. Saving opens the property page at step 3 (attributes). A third tab, *New organization*
+ *  (?add=organization, org-setup.ts), is the first-time setup: the organization, its clusters, then its properties;
+ *  a property opened from there (&from=org) comes back to it after saving. */
 @Component({
   selector: 'app-property-new',
-  imports: [RouterLink, GoLink, DjangoField],
+  imports: [RouterLink, GoLink, DjangoField, OrgSetup],
   template: `
     @let d = data();
     <div class="mx-auto max-w-5xl">
@@ -20,12 +23,15 @@ import { Snackbar } from '../../shared/snackbar';
       @if (d) {
         @if (d.step === 1 && d.can_create_manually) {
           <nav class="dm-tabs mb-5" aria-label="How to add properties">
-            <a [routerLink]="[]" [queryParams]="{ add: null }" queryParamsHandling="merge" [class.is-on]="!excel()"><i class="fas fa-hotel text-xs"></i> One property</a>
-            <a [routerLink]="[]" [queryParams]="{ add: 'excel' }" queryParamsHandling="merge" [class.is-on]="excel()"><i class="fas fa-file-excel text-xs"></i> Several properties from Excel</a>
+            <a [routerLink]="[]" [queryParams]="{ add: null, org: null, step: null }" queryParamsHandling="merge" [class.is-on]="!excel() && !orgSetup()"><i class="fas fa-hotel text-xs"></i> One property</a>
+            <a [routerLink]="[]" [queryParams]="{ add: 'excel', org: null, step: null }" queryParamsHandling="merge" [class.is-on]="excel()"><i class="fas fa-file-excel text-xs"></i> Several properties from Excel</a>
+            <a [routerLink]="[]" [queryParams]="{ add: 'organization', org: null, step: null }" [class.is-on]="orgSetup()" title="First time: create the organization, its clusters, then its properties"><i class="fas fa-building text-xs"></i> New organization</a>
           </nav>
         }
 
-        @if (d.step === 1 && excel()) {
+        @if (d.step === 1 && orgSetup()) {
+          <app-org-setup [orgId]="org()" [step]="setupStep()" [resorts]="d.resorts ?? []" [importLink]="d.import ?? null" />
+        } @else if (d.step === 1 && excel()) {
           <div class="grid gap-4 md:grid-cols-2">
             <div class="card flex flex-col">
               <div class="card-body flex-1">
@@ -147,7 +153,9 @@ import { Snackbar } from '../../shared/snackbar';
               </div>
             }
             <div class="flex justify-end gap-2 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
-              <a routerLink="/properties/new" class="btn btn-secondary">Back</a>
+              @if (fromSetup()) {
+                <a routerLink="/properties/new" [queryParams]="setupBack()" class="btn btn-secondary">Back</a>
+              } @else { <a routerLink="/properties/new" class="btn btn-secondary">Back</a> }
               <button type="submit" class="btn btn-primary" [disabled]="busy()">Save and continue <i class="fas fa-arrow-right text-xs"></i></button>
             </div>
           </form>
@@ -163,6 +171,14 @@ export class PropertyNewPage {
   readonly organization = input<string>(); readonly cluster = input<string>();
   readonly add = input<string>();
   readonly excel = computed(() => this.add() === 'excel');
+  /** *New organization*: the first-time setup (org-setup.ts), with &org= and &step= of its own. */
+  readonly orgSetup = computed(() => this.add() === 'organization' && !this.resort() && !this.manual());
+  readonly org = input<string>(); readonly step = input<string>();
+  readonly setupStep = computed(() => this.step());
+  /** &from=org: the property form was opened from that setup; saving and Back return to its Properties step. */
+  readonly from = input<string>();
+  readonly fromSetup = computed(() => this.from() === 'org' && !!this.organization());
+  readonly setupBack = computed(() => ({ add: 'organization', org: this.organization(), step: 'properties' }));
   readonly data = signal<NewProperty | null>(null);
   readonly values = signal<FormValues>({});
   readonly busy = signal(false);
@@ -194,7 +210,15 @@ export class PropertyNewPage {
     const q = this.query(), keep: Record<string, string> = {};
     for (const k of ['resort', 'manual']) if (q[k]) keep[k] = q[k];
     this.api.createProperty(this.values(), keep).subscribe({
-      next: r => { this.busy.set(false); openTarget(this.router, r.next, r.message); },
+      next: r => {
+        this.busy.set(false);
+        if (this.fromSetup()) {
+          // back to the setup for the next property, in the organization the property was saved in
+          const org = String(this.values()['organization'] || this.organization());
+          this.snack.success(r.message);
+          this.router.navigate(['/properties/new'], { queryParams: { ...this.setupBack(), org } });
+        } else openTarget(this.router, r.next, r.message);
+      },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
         if (err.error?.form) { const v = this.values(); this.data.set(err.error); this.values.set(v); }
