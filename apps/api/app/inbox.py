@@ -23,6 +23,8 @@ from apps.core.common.access import user_is_site_owner
 
 class NotificationsView(AppAPIView):
     def get(self, request):
+        from apps.jobs import files
+        files.sweep()                  # job files older than 24 hours (at most every 30 minutes)
         from apps.notifications.inbox.models import Notification
         manage = user_is_site_owner(request.user)
         qs = Notification.objects.select_related('recipient').order_by('-created_at')
@@ -52,13 +54,18 @@ class NotificationReadView(AppAPIView):
         if not n.read_at:
             n.read_at = timezone.now()
             n.save(update_fields=['read_at'])
+        from apps.jobs import files
+        files.discard_for_notifications([n])          # an export or template it links to is no longer needed
         return Response({'counts': _counts(request.user)})
 
 
 class NotificationReadAllView(AppAPIView):
     def post(self, request):
         from apps.notifications.inbox.models import Notification
-        Notification.objects.filter(recipient=request.user, read_at__isnull=True).update(read_at=timezone.now())
+        from apps.jobs import files
+        unread = Notification.objects.filter(recipient=request.user, read_at__isnull=True)
+        files.discard_for_notifications(unread.exclude(link_url='').only('link_url'))
+        unread.update(read_at=timezone.now())
         return Response({'counts': _counts(request.user)})
 
 

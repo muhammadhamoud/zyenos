@@ -13,6 +13,9 @@ from django.db import close_old_connections
 from apps.jobs.runner import mark_stale, run_pending
 
 
+from apps.jobs import files
+
+
 class Command(BaseCommand):
     help = 'Run queued background jobs (sync codes, standard mappings, ...).'
 
@@ -32,6 +35,7 @@ class Command(BaseCommand):
             while True:
                 close_old_connections()
                 mark_stale()
+                files.sweep()          # job files older than 24 hours (at most every 30 minutes)
                 n = run_pending()
                 if n:
                     self.stdout.write(f'Ran {n} job(s).')

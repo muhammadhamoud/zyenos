@@ -159,6 +159,8 @@ def run(job: BackgroundJob) -> BackgroundJob:
 
 def run_pending(limit: int | None = None) -> int:
     """Claim and run queued jobs until none is left (or `limit` ran). Returns how many ran."""
+    from apps.jobs import files
+    files.sweep()                      # job files older than 24 hours (at most every 30 minutes)
     n = 0
     while limit is None or n < limit:
         job = claim()

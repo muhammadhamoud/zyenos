@@ -9,15 +9,13 @@ Files are kept under MEDIA_ROOT/exports/templates/<job id>/ for KEEP_HOURS, then
 from __future__ import annotations
 
 import re
-import shutil
-import time
 from pathlib import Path
 
 from django.conf import settings
 from django.urls import reverse
 
 KIND = 'plan_template'
-KEEP_HOURS = 24
+from apps.jobs.files import KEEP_HOURS  # noqa: E402  (one rule for every job file: apps/jobs/files.py)
 
 
 def export_dir() -> Path:
@@ -42,17 +40,9 @@ def file_path(job) -> Path | None:
 
 
 def cleanup():
-    """Remove template files older than KEEP_HOURS."""
-    root = export_dir()
-    if not root.is_dir():
-        return
-    cutoff = time.time() - KEEP_HOURS * 3600
-    for d in root.iterdir():
-        try:
-            if d.is_dir() and d.stat().st_mtime < cutoff:
-                shutil.rmtree(d, ignore_errors=True)
-        except OSError:
-            pass
+    """Remove job files older than KEEP_HOURS (apps/jobs/files.py)."""
+    from apps.jobs import files
+    files.sweep(force=True)
 
 
 def run(ctx, props) -> dict:
@@ -87,5 +77,5 @@ def run(ctx, props) -> dict:
     ctx.job.link_url = link          # the bell notification (sent when the job ends) links to the download
     BackgroundJob.objects.filter(pk=ctx.job.pk).update(link_url=link)
     ctx.progress(total, total, 'Ready', force=True)
-    return {'summary': f'{name} is ready: click to download (kept for {KEEP_HOURS} hours).',
+    return {'summary': f'{name} is ready: click to download (deleted once you mark this read, or after {KEEP_HOURS} hours).',
             'filename': name, 'bytes': len(data)}

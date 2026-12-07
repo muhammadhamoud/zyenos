@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import re
 import shutil
-import time
 import uuid
 from datetime import timedelta
 from pathlib import Path
@@ -25,7 +24,7 @@ from django.utils.text import get_valid_filename
 
 KIND_EXPORT = 'mappings_export'
 KIND_IMPORT = 'mappings_import'
-KEEP_HOURS = 24
+from apps.jobs.files import KEEP_HOURS  # noqa: E402  (one rule for every job file: apps/jobs/files.py)
 SHOW_MINUTES = 30
 MAX_LINES = 300
 
@@ -35,16 +34,9 @@ def _root(*parts) -> Path:
 
 
 def _cleanup(folder: Path):
-    """Remove export folders older than KEEP_HOURS."""
-    if not folder.is_dir():
-        return
-    cutoff = time.time() - KEEP_HOURS * 3600
-    for d in folder.iterdir():
-        try:
-            if d.is_dir() and d.stat().st_mtime < cutoff:
-                shutil.rmtree(d, ignore_errors=True)
-        except OSError:
-            pass
+    """Remove job files older than KEEP_HOURS (apps/jobs/files.py)."""
+    from apps.jobs import files
+    files.sweep(force=True)
 
 
 ONE_PROPERTY = 'Choose one property: exporting several at once is for the site owner only.'
@@ -124,7 +116,7 @@ def run_export(ctx, props, user) -> dict:
     from apps.properties.core.setup_workbook import code_filter_text
     only = code_filter_text(p.get('code_filter'))
     return {'summary': f'{name} is ready: {len(props)} propert{"y" if len(props) == 1 else "ies"}'
-                       f'{", " + only if only else ""} (kept for {KEEP_HOURS} hours).',
+                       f'{", " + only if only else ""} (deleted once you mark this read, or after {KEEP_HOURS} hours).',
             'file': str((folder / name).relative_to(settings.MEDIA_ROOT)), 'filename': name, 'bytes': len(data)}
 
 

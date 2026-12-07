@@ -137,10 +137,10 @@ class JobFileView(LoginRequiredMixin, View):
     """Download what a job produced (e.g. a mappings export): only for whoever started it."""
 
     def get(self, request, pk):
-        from django.http import FileResponse
         job = get_object_or_404(BackgroundJob, pk=pk, created_by=request.user)
         path = job_file(job)
         if not path:
-            messages.error(request, 'That file is no longer there (exports are kept for 24 hours) or not ready yet. Export it again.')
+            messages.error(request, 'That file is no longer there (it is deleted once its notification is read, and after 24 hours at the latest) or not ready yet. Export it again.')
             return redirect('jobs:detail', pk=job.pk)
-        return FileResponse(open(path, 'rb'), as_attachment=True, filename=(job.result or {}).get('filename') or path.name)
+        from apps.jobs import files
+        return files.serve_once(path, (job.result or {}).get('filename') or path.name, job.pk, request.user)

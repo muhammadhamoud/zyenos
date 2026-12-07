@@ -5,7 +5,7 @@ from datetime import date
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count, Q, Sum
-from django.http import FileResponse, HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -284,11 +284,11 @@ class TemplateFileView(PlanMixin, LoginRequiredMixin, View):
         job = _template_job(request, pk)
         path = template_job.file_path(job)
         if not path:
-            messages.error(request, 'That template is no longer there (they are kept for '
-                                    f'{template_job.KEEP_HOURS} hours) or not ready yet. Download it again.')
+            messages.error(request, 'That template is no longer there (it is deleted once its notification is read, and '
+                                    f'after {template_job.KEEP_HOURS} hours at the latest) or not ready yet. Download it again.')
             return redirect(self.home() + '#step-import')
-        return FileResponse(open(path, 'rb'), as_attachment=True, filename=path.name,
-                            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        from apps.jobs import files
+        return files.serve_once(path, path.name, job.pk, request.user)
 
 
 class VersionCreateView(PlanMixin, LoginRequiredMixin, View):

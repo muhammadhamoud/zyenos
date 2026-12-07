@@ -20,6 +20,8 @@ class NotificationListView(LoginRequiredMixin, BreadcrumbMixin, ListView):
     paginate_by = 25
 
     def get_queryset(self):
+        from apps.jobs import files
+        files.sweep()                  # job files older than 24 hours (at most every 30 minutes)
         queryset = Notification.objects.select_related('recipient').order_by('-created_at')
         if user_is_site_owner(self.request.user):
             return queryset
@@ -82,6 +84,8 @@ class NotificationMarkReadView(LoginRequiredMixin, View):
         if not notification.read_at:
             notification.read_at = timezone.now()
             notification.save(update_fields=['read_at'])
+        from apps.jobs import files
+        files.discard_for_notifications([notification])
         return redirect(safe_next_url(request, 'notifications:list', use_referer=False))
 
 
@@ -102,6 +106,9 @@ class NotificationOpenView(LoginRequiredMixin, View):
 
 class NotificationMarkAllReadView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
-        Notification.objects.filter(recipient=request.user, read_at__isnull=True).update(read_at=timezone.now())
+        from apps.jobs import files
+        unread = Notification.objects.filter(recipient=request.user, read_at__isnull=True)
+        files.discard_for_notifications(unread.exclude(link_url='').only('link_url'))
+        unread.update(read_at=timezone.now())
         messages.success(request, 'All notifications marked as read.')
         return redirect(safe_next_url(request, 'notifications:list', use_referer=False))
