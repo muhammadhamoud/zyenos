@@ -1,3 +1,4 @@
+import { CardGuideText } from '../../shared/card-guide';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Link } from '../../core/models';
@@ -6,7 +7,7 @@ import { DjangoForm, FormValues } from '../../shared/django-field';
 export interface ImportResult { ok: boolean; check_only: boolean; file: string; updated: number; unchanged: number;
                                 error_count: number; errors: string[]; lines: string[]; }
 export interface ImportStatus { running: number[]; result: ImportResult | null; }
-export interface MappingDomain { key: string; label: string; description: string; icon: string; bar: string; icon_bg: string; icon_text: string;
+export interface MappingDomain { key: string; label: string; description: string; icon: string; bar: string; progress_bar: string; guide: CardGuideText; icon_bg: string; icon_text: string;
   source: string; last_synced: string | null; total: number; mapped: number; unmapped: number; review: number; pct: number | null;
   syncable: boolean; list: Link; hierarchy: Link; }
 export interface MappingsOverview {
@@ -14,6 +15,7 @@ export interface MappingsOverview {
   totals: { mapped: number; unmapped: number; review: number; inactive: number };
   domains: MappingDomain[];
   exchange: { count: number; latest: string | null; currencies: number };
+  guides: { exchange: CardGuideText; copy: CardGuideText };
   excel_domains: { key: string; label: string; default: boolean }[];
   excel_export: ExcelExportChoice;
   can_manage: boolean;

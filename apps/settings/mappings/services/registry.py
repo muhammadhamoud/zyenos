@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from apps.settings.mappings.services.guides import guide_for
+
 from apps.settings.mappings.forms.hierarchy import (
     DayOfWeekGroupForm,
     DayOfWeekMappingForm,
@@ -103,6 +105,8 @@ class MappingDomain:
             'card_border_class': f'hover:border-{c}-300 dark:hover:border-{c}-700',
             'card_ring_class': f'hover:ring-{c}-200 dark:hover:ring-{c}-800',
             'top_bar_class': f'bg-{c}-500',
+            'progress_bar_class': f'bg-{c}-300 dark:bg-{c}-400',   # lighter than the accent line
+            'guide': guide_for(self.key, self.label, self.description, manual=self.opera_source is None),   # the (?) on its card
             'icon_bg_class': f'bg-{c}-100 dark:bg-{c}-500/10',
             'icon_text_class': f'text-{c}-600 dark:text-{c}-400',
             'title_hover_class': f'group-hover:text-{c}-700 dark:group-hover:text-{c}-400',

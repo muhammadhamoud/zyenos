@@ -12,8 +12,8 @@ from apps.core.common.access import filter_queryset_for_user
 from apps.settings.mappings.services.registry import DOMAINS
 
 PRESENTATION_KEYS = (
-    'card_border_class', 'card_ring_class', 'top_bar_class', 'icon_bg_class', 'icon_text_class',
-    'title_hover_class', 'arrow_hover_class', 'button_class', 'button_hover_class',
+    'card_border_class', 'card_ring_class', 'top_bar_class', 'progress_bar_class', 'icon_bg_class', 'icon_text_class',
+    'title_hover_class', 'arrow_hover_class', 'button_class', 'button_hover_class', 'guide',
 )
 
 

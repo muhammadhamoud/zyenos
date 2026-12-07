@@ -10,7 +10,8 @@
 
 /* Mapping type colours (apps/settings/mappings/services/registry.py builds these classes from each type's colour). */
 @source inline("{bg-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-{100,500},text-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-600}");
-@source inline("dark:{bg-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-500/10,text-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-400}");
+@source inline("bg-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-300");   /* progress bars */
+@source inline("dark:{bg-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-400,bg-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-500/10,text-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-400}");
 
 @import "../../static/css/theme.css" layer(components);
 @import "../../static/css/app.css" layer(components);

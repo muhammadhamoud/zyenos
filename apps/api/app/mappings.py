@@ -48,6 +48,7 @@ def _import_status(user) -> dict:
 class MappingsOverviewView(MappingsAPIView):
     def get(self, request):
         from apps.planning.exchange.services import currency_usage, tables_for_scope
+        from apps.settings.mappings.services import guides
         from apps.properties.core.selectors import get_accessible_properties
         from apps.properties.core.setup_workbook import domain_choices
         user = request.user
@@ -56,10 +57,10 @@ class MappingsOverviewView(MappingsAPIView):
         rates = tables_for_scope(user, scope).aggregate(count=Count('id'), latest=Max('as_of'))
         domains = [{
             'key': d['key'], 'label': d['label'], 'description': d['description'], 'icon': d['icon'],
-            'bar': d['top_bar_class'], 'icon_bg': d['icon_bg_class'], 'icon_text': d['icon_text_class'],
+            'bar': d['top_bar_class'], 'progress_bar': d['progress_bar_class'], 'icon_bg': d['icon_bg_class'], 'icon_text': d['icon_text_class'],
             'source': d['source_label'].replace('PMS ', '').capitalize(), 'last_synced': d['last_synced'],
             'total': d['total'], 'mapped': d['mapped'], 'unmapped': d['unmapped'], 'review': d['review'], 'pct': d['pct'],
-            'syncable': d['syncable'],
+            'syncable': d['syncable'], 'guide': d['guide'],
             'list': link(d['list_url_name'], domain=d['slug']),
             'hierarchy': link('settings_mappings:domain-hierarchy-tree', domain=d['slug']),
         } for d in m['domains']]
@@ -69,6 +70,7 @@ class MappingsOverviewView(MappingsAPIView):
             'totals': {k: m[f'total_{k}'] for k in ('mapped', 'unmapped', 'review', 'inactive')},
             'domains': domains,
             'exchange': {**rates, 'currencies': len(currency_usage(scope.properties)) if scope else 0},
+            'guides': {'exchange': guides.EXCHANGE_GUIDE, 'copy': guides.COPY_GUIDE},   # the (?) on the two other cards
             'excel_export': export_choice(request._request),
             'excel_domains': [{'key': k, 'label': label, 'default': on} for k, label, on in domain_choices()],
             'can_manage': manage,

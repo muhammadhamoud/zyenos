@@ -8,6 +8,7 @@ import { TimeAgoPipe } from '../../shared/time-ago';
 import { MappingsApi, MappingsOverview } from './mappings.api';
 import { ImportWatch, MappingExcelTools, MappingImportResult } from './excel-tools';
 import { Snackbar } from '../../shared/snackbar';
+import { CardGuide } from '../../shared/card-guide';
 
 const compactFmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
@@ -15,7 +16,7 @@ const compactFmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFra
  *  with its coverage, sync from the database, Excel export / import (with the import's result), exchange rates. */
 @Component({
   selector: 'app-mappings-overview',
-  imports: [DatePipe, RouterLink, GoLink, TimeAgoPipe, MappingExcelTools, MappingImportResult],
+  imports: [DatePipe, RouterLink, GoLink, TimeAgoPipe, MappingExcelTools, MappingImportResult, CardGuide],
   template: `
     @let d = data();
     <div class="space-y-4">
@@ -52,12 +53,13 @@ const compactFmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFra
 
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           @for (m of d.domains; track m.key) {
-            <div class="group lift-card relative flex flex-col overflow-hidden">
+            <div class="group lift-card relative flex flex-col">
               <div class="card-accent" [class]="m.bar"></div>
+              <app-card-guide [guide]="m.guide" [title]="m.label" />
               <a [appGo]="m.list" class="flex flex-1 flex-col p-4">
                 <div class="flex items-start gap-3">
                   <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl" [class]="m.icon_bg + ' ' + m.icon_text"><i [class]="m.icon"></i></div>
-                  <div class="min-w-0">
+                  <div class="min-w-0 pr-6">
                     <h2 class="text-lg font-semibold">{{ m.label }}</h2>
                     <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">{{ m.description }}</p>
                   </div>
@@ -68,7 +70,7 @@ const compactFmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFra
                     <span>{{ compact(m.mapped) }} of {{ compact(m.total) }} mapped</span>
                     <span class="font-semibold">{{ m.pct !== null ? m.pct + '%' : '—' }}</span>
                   </div>
-                  <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-full" [class]="m.bar" [style.width.%]="m.pct ?? 0"></div></div>
+                  <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-full" [class]="m.progress_bar" [style.width.%]="m.pct ?? 0"></div></div>
                 </div>
               </a>
               <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-3 dark:border-slate-800">
@@ -87,12 +89,13 @@ const compactFmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFra
             </div>
           }
 
-          <div class="group lift-card relative flex flex-col overflow-hidden">
+          <div class="group lift-card relative flex flex-col">
             <div class="card-accent bg-teal-500"></div>
+            <app-card-guide [guide]="d.guides.exchange" title="Exchange rates" />
             <a routerLink="/exchange" class="flex flex-1 flex-col p-4">
               <div class="flex items-start gap-3">
                 <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-xl text-teal-700 dark:bg-teal-500/10 dark:text-teal-400"><i class="fas fa-coins"></i></div>
-                <div class="min-w-0">
+                <div class="min-w-0 pr-6">
                   <h2 class="text-lg font-semibold">Exchange rates</h2>
                   <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Convert each property's currency into USD, EUR, constant USD or any other currency, month by month, per portfolio.</p>
                 </div>
@@ -110,11 +113,14 @@ const compactFmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFra
           </div>
 
           @if (d.multiple_properties && d.can_manage) {
-            <a [appGo]="d.links.bulk_copy" class="flex flex-col justify-center rounded-xl border border-dashed border-slate-300 p-4 text-center transition hover:border-blue-400 hover:bg-blue-50/40 dark:border-slate-700 dark:hover:bg-blue-500/5">
-              <i class="fas fa-copy text-2xl text-blue-500"></i>
-              <span class="mt-2 font-semibold">Copy mappings between properties</span>
-              <span class="mt-1 text-sm text-slate-500">Reuse one property's standard codes and mappings for another.</span>
-            </a>
+            <div class="relative flex">
+              <app-card-guide [guide]="d.guides.copy" title="Copy mappings" />
+              <a [appGo]="d.links.bulk_copy" class="flex flex-1 flex-col justify-center rounded-xl border border-dashed border-slate-300 p-4 text-center transition hover:border-blue-400 hover:bg-blue-50/40 dark:border-slate-700 dark:hover:bg-blue-500/5">
+                <i class="fas fa-copy text-2xl text-blue-500"></i>
+                <span class="mt-2 font-semibold">Copy mappings between properties</span>
+                <span class="mt-1 text-sm text-slate-500">Reuse one property's standard codes and mappings for another.</span>
+              </a>
+            </div>
           }
         </div>
       }

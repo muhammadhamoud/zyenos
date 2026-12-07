@@ -5,6 +5,10 @@
 @source "../../templates/**/*.html";
 @source "../../apps/**/*.py";
 @source "../js/**/*.js";
+/* Mapping type colours: apps/settings/mappings/services/registry.py builds these classes from each type's colour,
+   so they are not in the source as whole words. Card accent line (-500) and its lighter progress bar (-300 / dark -400). */
+@source inline("bg-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-{300,500}");
+@source inline("dark:bg-{amber,blue,cyan,emerald,indigo,orange,pink,red,rose,sky,teal,violet}-400");
 
 
 /* Buttons and links are defined once in static/css/components.css (plain CSS, works with the

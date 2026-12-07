@@ -1,0 +1,18 @@
+{% comment %}The (?) quick guide in a card's top-right corner, the same as the Angular app's app-card-guide
+(styles: .card-guide in static/css/design.css). include with guide ({what, how, todo}), title and gid (unique id).
+Put it in a card with position: relative, outside the card's link.{% endcomment %}
+{% if guide %}
+<span class="card-guide">
+  <button type="button" class="card-guide-btn" aria-label="Quick guide: {{ title }}" aria-describedby="card-guide-{{ gid }}">
+    <i class="fas fa-question-circle" aria-hidden="true"></i>
+  </button>
+  <span class="card-guide-pop" role="tooltip" id="card-guide-{{ gid }}">
+    <span class="card-guide-title block">Quick guide · {{ title }}</span>
+    <dl>
+      <dt>What it does</dt><dd>{{ guide.what }}</dd>
+      <dt>How it is used</dt><dd>{{ guide.how }}</dd>
+      <dt>What you need to do</dt><dd>{{ guide.todo }}</dd>
+    </dl>
+  </span>
+</span>
+{% endif %}
