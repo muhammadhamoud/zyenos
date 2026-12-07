@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { SessionStore } from '../../core/session.store';
@@ -35,10 +35,15 @@ const BASE = '/api/app/report-admin';
       </div>
     </div>
 
+    <!-- the editor is a modal dialog (Esc or Cancel closes it; a click outside does not, so typing isn't lost) -->
+    <dialog #dlg class="cf-dialog w-[min(56rem,calc(100vw-2rem))]" aria-labelledby="ra-title" (close)="draft.set(null)">
     @if (draft(); as dr) {
-      <form class="card mt-4 space-y-4 p-5" (submit)="save($event)">
-        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">
-          {{ dr.value.id ? 'Edit' : 'New' }} {{ dr.kind === 'group' ? 'report group' : 'report' }}</h2>
+      <form class="space-y-4 p-5" (submit)="save($event)">
+        <div class="flex items-start justify-between gap-3">
+          <h2 id="ra-title" class="text-base font-semibold text-slate-900 dark:text-white">
+            {{ dr.value.id ? 'Edit' : 'New' }} {{ dr.kind === 'group' ? 'report group' : 'report' }}</h2>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" title="Close" (click)="draft.set(null)"><i class="fas fa-times"></i></button>
+        </div>
         @if (errors()['__all__']) { <div class="dm-note">{{ errors()['__all__'].join(' ') }}</div> }
         @if (dr.kind === 'group') {
           <div class="grid gap-4 md:grid-cols-3">
@@ -92,6 +97,7 @@ const BASE = '/api/app/report-admin';
         </div>
       </form>
     }
+    </dialog>
 
     @for (g of d?.groups ?? []; track g.id) {
       <div class="card mt-4" [class.opacity-60]="!g.is_active">
@@ -111,14 +117,16 @@ const BASE = '/api/app/report-admin';
         </div>
         @if (g.reports.length) {
           <div class="table-wrap">
-            <table class="data-table">
+            <!-- fixed layout and widths: every group's table lines up with the others -->
+            <table class="data-table table-fixed min-w-[56rem]">
+              <colgroup><col><col class="w-80"><col class="w-44"><col class="w-20"><col class="w-24"></colgroup>
               <thead><tr><th>Report</th><th>Power BI ids</th><th>Roles</th><th class="text-right">Order</th><th></th></tr></thead>
               <tbody>
                 @for (r of g.reports; track r.id) {
                   <tr [class.opacity-60]="!r.is_active">
-                    <td><span class="font-medium">{{ r.name }}</span> @if (!r.is_active) { <span class="badge badge-warning">Inactive</span> }<br><span class="text-xs text-slate-500">{{ r.slug }}</span></td>
+                    <td class="break-words"><span class="font-medium">{{ r.name }}</span> @if (!r.is_active) { <span class="badge badge-warning">Inactive</span> }<br><span class="text-xs text-slate-500">{{ r.slug }}</span></td>
                     <td class="font-mono text-xs text-slate-500">@if (r.powerbi_report_id && r.workspace_id) { {{ r.powerbi_report_id }}<br>{{ r.workspace_id }} } @else { <span class="badge badge-info font-sans">Power BI to connect</span> }</td>
-                    <td class="text-sm">{{ r.allowed_roles || 'Everyone' }}</td>
+                    <td class="break-words text-sm">{{ r.allowed_roles || 'Everyone' }}</td>
                     <td class="text-right">{{ r.sort_order }}</td>
                     <td class="whitespace-nowrap text-right">
                       <button type="button" class="btn btn-ghost btn-sm btn-icon" title="Edit report" (click)="edit({ kind: 'report', value: r })"><i class="fas fa-pen"></i></button>
@@ -144,7 +152,16 @@ export class ReportAdminPage {
   readonly errors = signal<Record<string, string[]>>({});
   readonly busy = signal(false);
 
-  constructor() { this.load(); }
+  private dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
+
+  constructor() {
+    this.load();
+    effect(() => {   // the dialog follows the draft: open while there is one
+      const d = this.dlg().nativeElement, open = !!this.draft();
+      if (open && !d.open) d.showModal();
+      else if (!open && d.open) d.close();
+    });
+  }
 
   load() { this.http.get<AdminData>(`${BASE}/`).subscribe(d => this.data.set(d)); }
 
@@ -163,7 +180,6 @@ export class ReportAdminPage {
   edit(d: Draft) {
     this.errors.set({});
     this.draft.set({ kind: d.kind, value: { ...d.value } } as Draft);
-    scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   set(key: string, value: unknown) {
