@@ -34,6 +34,7 @@ import datetime
 import io
 from collections import defaultdict
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -138,6 +139,9 @@ RATE_COLS = [
     Col('name', 'Name', 'opt', '', 30),
     Col('market_code', 'Market code', 'opt', 'A Segmentation source code of the same property.', 14),
     Col('origin_code', 'Origin code', 'opt', 'An Origin source code of the same property.', 14),
+    Col('commission_code', 'Commission code', 'opt', 'From the PMS; change it if needed.', 14),
+    Col('commissionable', 'Commissionable', 'opt', 'Y or N (from the PMS).', 13, 'yn'),
+    Col('commission_percent', 'Commission %', 'opt', 'Commission paid on this rate, 0 to 100. Empty keeps it.', 13),
 ]
 
 
@@ -247,7 +251,9 @@ def code_rows(d, prop, code_filter=None) -> list[dict]:
 def rate_rows(d, prop, code_filter=None) -> list[dict]:
     qs = _filtered(d.detail_model.objects.filter(property=prop), code_filter).select_related('mapping', 'origin').order_by('code')
     return [{'code': x.code, 'name': x.name or '', 'market_code': x.mapping.code if x.mapping_id else '',
-             'origin_code': x.origin.code if x.origin_id else ''} for x in qs]
+             'origin_code': x.origin.code if x.origin_id else '', 'commission_code': x.commission_code or '',
+             'commissionable': x.commissionable or '',
+             'commission_percent': f'{x.commission_percent.normalize():f}' if x.commission_percent is not None else ''} for x in qs]
 
 
 class _Rollback(Exception):
@@ -1137,8 +1143,24 @@ def _check_rates(spec, rows, report, plan):
                 pools[k] = _existing_codes(by_key[dkey].detail_model, p['instance']) | {x['code'] for x in plan.codes[dkey].get(ref, [])}
             if val not in pools[k]:
                 report.error(title, n, f'{ref} has no {"market" if dkey == "segmentations" else "origin"} code {val}.')
+        raw = r.get('commission_percent')
+        pct = '' if raw is None else str(raw).strip().rstrip('%').replace(',', '.')   # 0 is a value, empty keeps
+        if pct:
+            try:
+                pct = Decimal(pct).quantize(Decimal('0.01'))
+                if not 0 <= pct <= 100:
+                    raise InvalidOperation
+            except InvalidOperation:
+                report.error(title, n, f'{ref} {code}: commission % must be a number from 0 to 100, not {r.get("commission_percent")}.')
+                continue
+        yn = _upper(str(r.get('commissionable') or ''))[:1]
+        if yn and yn not in ('Y', 'N'):
+            report.error(title, n, f'{ref} {code}: commissionable must be Y or N.')
+            continue
         plan.rates[ref].append({'code': code, 'name': (r.get('name') or '')[:160],
-                                'market': _upper(r.get('market_code')), 'origin': _upper(r.get('origin_code'))})
+                                'market': _upper(r.get('market_code')), 'origin': _upper(r.get('origin_code')),
+                                'commission_code': _upper(str(r.get('commission_code') or ''))[:20], 'commissionable': yn,
+                                'commission_percent': pct if pct != '' else None})
 
 
 # ----- saving
@@ -1263,6 +1285,11 @@ def _save_rates(d, prop, rows, user, tally):
             obj.mapping_id, changed = seg.get(r['market']), True
         if r['origin'] and obj.origin_id != ori.get(r['origin']):
             obj.origin_id, changed = ori.get(r['origin']), True
+        for field in ('commission_code', 'commissionable', 'commission_percent'):   # empty keeps what is stored
+            value = r.get(field)
+            if value not in (None, '') and getattr(obj, field) != value:
+                setattr(obj, field, value)
+                changed = True
         if changed:
             obj.updated_by = user
             obj.save()

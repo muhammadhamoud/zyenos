@@ -106,7 +106,7 @@ def _rows(level, config, domain, objects, query):
     headers, rows = ['Property', 'Code', 'Name'], []
     if level == 'detail':
         if domain == 'rate-codes':
-            headers += ['Market segment', 'Origin']
+            headers += ['Market segment', 'Origin', 'Commission %']
         else:
             if config.get('has_category') or config.get('two_level'):
                 headers.append('Category')
@@ -123,7 +123,9 @@ def _rows(level, config, domain, objects, query):
         if level == 'detail':
             cells.append({'type': 'name', 'field': 'name', 'value': o.name or ''})
             if domain == 'rate-codes':
-                cells += [rel('mapping', o, choice_label(o.mapping)), rel('origin', o, choice_label(o.origin))]
+                cells += [rel('mapping', o, choice_label(o.mapping)), rel('origin', o, choice_label(o.origin)),
+                          text(f"{o.commission_percent.normalize():f}%" if o.commission_percent is not None else
+                               ('Commissionable' if o.commissionable == 'Y' else ''))]
             else:
                 if config.get('has_category') or config.get('two_level'):
                     m = o.mapping

@@ -980,6 +980,32 @@ class AppMappingFormApiTests(TestCase):
         self.assertEqual(c.delete(f'/api/app/mappings/room-types/mapping/{self.std.pk}/').status_code, 200)
         self.assertEqual(c.delete(f'/api/app/mappings/room-types/detail/{self.d1.pk}/').status_code, 404)  # codes come from the PMS
 
+    def test_rate_code_commission(self):
+        """Rate codes carry the PMS commission code and flag, and a commission % the user enters (0 to 100)."""
+        from apps.properties.core.setup_workbook import rate_rows
+        from apps.settings.mappings.models import RateCodeDetail
+        from apps.settings.mappings.services.registry import DOMAINS
+        rate = RateCodeDetail.objects.create(property=self.p1, code='BAR', name='Best available', commission_code='CEN',
+                                             commissionable='Y')
+        c = self.login(self.admin)
+        url = f'/api/app/mappings/rate-codes/detail/{rate.pk}/edit/'
+        fields = {x['name']: x for x in c.get(url).json()['form']['fields']}
+        self.assertTrue({'commission_code', 'commissionable', 'commission_percent'} <= set(fields))
+        self.assertEqual((fields['commission_code']['value'], fields['commission_percent']['kind']), ('CEN', 'number'))
+        base = {'property': self.p1.pk, 'code': 'BAR', 'name': 'Best available', 'commission_code': 'CEN',
+                'commissionable': 'Y', 'sort_order': 0, 'is_active': True}
+        self.assertEqual(c.post(url, {**base, 'commission_percent': '150'}, content_type='application/json').status_code, 400)
+        r = c.post(url, {**base, 'commission_percent': '12.5'}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        rate.refresh_from_db()
+        self.assertEqual(str(rate.commission_percent), '12.50')
+        listing = c.get(f'/api/app/mappings/rate-codes/detail/?property={self.p1.pk}').json()
+        self.assertIn('Commission %', listing['headers'])
+        self.assertIn('12.5%', str(listing['rows']))
+        d = next(x for x in DOMAINS if x.key == 'rate-codes')
+        self.assertEqual({k: rate_rows(d, self.p1)[0][k] for k in ('commission_code', 'commissionable', 'commission_percent')},
+                         {'commission_code': 'CEN', 'commissionable': 'Y', 'commission_percent': '12.5'})   # the Excel sheet
+
     def test_copy_and_standard(self):
         c = self.login(self.admin)
         self.assertIn('source_property', [x['name'] for x in c.get('/api/app/mappings/copy/').json()['form']['fields']])

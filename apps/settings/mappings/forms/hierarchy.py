@@ -71,7 +71,7 @@ class RateCodeDetailForm(BaseHierarchyDetailForm):
 
     class Meta:
         model = RateCodeDetail
-        fields = DETAIL_FIELDS[:2] + ['origin'] + DETAIL_FIELDS[2:]
+        fields = DETAIL_FIELDS[:2] + ['origin', 'commission_code', 'commissionable', 'commission_percent'] + DETAIL_FIELDS[2:]
 
     def clean_origin(self):
         return self.validate_property_scoped_relation('origin', 'Selected origin must belong to the selected property.')

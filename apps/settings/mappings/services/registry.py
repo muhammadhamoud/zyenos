@@ -191,7 +191,8 @@ DOMAINS: list[MappingDomain] = [
         color='violet', icon='fas fa-tags',
         detail_model=RateCodeDetail, detail_form=RateCodeDetailForm,
         opera_source=OperaSource('config.rate_header', 'rate_code', 'description', label='PMS rate codes',
-                                 extra={'market_code': 'market_code', 'source_code': 'source_code', 'rate_category': 'rate_category'}),
+                                 extra={'market_code': 'market_code', 'source_code': 'source_code', 'rate_category': 'rate_category',
+                                        'commission_code': 'commission_code', 'commissionable': 'upper(commission_yn)'}),
     ),
     standard_domain(
         'origins', 'Origin', 'Origins of booking mapped to standard origins.',
