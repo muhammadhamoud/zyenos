@@ -148,6 +148,16 @@ the redirects off for everyone, `?classic=1` on any page for your session (`?cla
 - **Speed (measured locally):** the whole app downloads 115 KB compressed, once (a Django page: 640–700 KB with its
   libraries, each visit). Dashboard: first open 0.8–1.4 s including sign-in data; changing the period 0.1 s and the
   scope 0.05–0.5 s, without a page load; the Dashboard API answers in 70–80 ms once its figures are cached.
+- **Install as an app (PWA):** the app installs on phones, tablets and computers. On the first visit a banner offers
+  it (Chrome, Edge and Samsung Internet: *Install* opens the browser's install dialog; iPhone and iPad: the steps
+  *Share > Add to Home Screen*); *Not now* or *Install* hides it for good on that device, and the account menu keeps
+  *Install app*. Pieces: `frontend/public/manifest.webmanifest` (Django serves it under the site's name from *Site
+  information*, `spa.manifest`), the icons in `frontend/public/icons/` (blue tile with the white mark: desktop 192/512,
+  Android maskable 192/512, Apple touch 180; the tab icon `favicon.ico` stays the blue mark), the Angular service worker
+  (`ngsw-config.json`, `src/app/shared/install.ts`). The worker caches the build so the app starts fast; pages still
+  come from the network first, so the sign-in redirect works as before. A new build loads at the next page change.
+  `ngsw-worker.js`, `ngsw.json`, the manifest and the icons are served `no-cache` (only hashed files are cached a year).
+  Needs HTTPS (or localhost). If the tile colour should follow a new `--theme-primary`, regenerate the icons.
 
 **Roadmap** (status of each section in the Angular app):
 
@@ -169,6 +179,7 @@ the redirects off for everyone, `?classic=1` on any page for your session (`?cla
 | 11c | Mappings: the create and edit forms, the code pages, hierarchy, copy between properties, standard mappings, special days calendar | the other `settings_mappings:*` (the Excel download and upload stay Django URLs) | Done |
 | 12 | Budget and Forecast (versions, editor grid, approval, phasing, system forecast) | `budget:*`, `forecast:*` (the grid, the chart's days and the template file stay Django URLs, called by the app) | Done |
 | 13 | Sign in, password reset and signed out in the Angular app; `/` opens the app; the Django user menu's *New app (preview)* became *Back to the app* | `login`, `password_reset*` (Django's logout stays for the Django menu; the Django templates stay as the backup) | Done |
+| 14 | Install as an app (PWA): manifest, icons for desktop, Android and Apple, service worker, first-visit install banner, *Install app* in the account menu | none (new) | Done |
 
 ## Power BI configuration
 
@@ -908,3 +919,4 @@ touch ~/zyenos.com/tmp/restart.txt                             # or Restart in "
 ```
 
 `DJANGO_SETTINGS_MODULE=config.settings.prod` must be set (in the app's environment variables) so these commands use the production database. A new static file without `collectstatic` gives a 500 on every page (WhiteNoise manifest).
+| 2026-12-07 | **The app installs on phones, tablets and computers (PWA).** Manifest under the site's name, icons from the logo mark in the theme colour #01579B (desktop and Android maskable 192/512 px, Apple touch 180 px; `favicon.ico` 16 to 256 px), Angular service worker (`@angular/service-worker`, navigations network-first), a first-visit install banner (install dialog on Chrome / Edge / Android, *Share > Add to Home Screen* steps on iPhone / iPad) and *Install app* in the account menu. `spa.py` now caches only content-hashed files for a year (before, any name with a dash, which would have pinned `ngsw-worker.js` and the icons). Verified: 2 new tests (62 API tests pass); headless Edge reports no manifest or installability errors, the worker is active at `/app/`, a signed-out `/app/dashboard` still goes to `/app/login?next=…` with the worker in control, the banner opens the install dialog and stays hidden on the next visit, the iPhone banner shows the Share steps, no page errors. |

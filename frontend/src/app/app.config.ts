@@ -1,4 +1,5 @@
-import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideServiceWorker } from '@angular/service-worker';
 import { provideHttpClient, withFetch, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
@@ -20,6 +21,9 @@ export const appConfig: ApplicationConfig = {
       withXsrfConfiguration({ cookieName: 'csrftoken', headerName: 'X-CSRFToken' }),
       withInterceptors([progressInterceptor, authInterceptor]),
     ),
+    // Installable app: the service worker (ngsw-config.json) caches the build so the app starts fast and opens
+    // offline; pages still come from the network first, so Django's sign-in redirect keeps working.
+    provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:30000' }),
     // Load the user, menus and scope once, before the first page shows (not on the sign-in pages: no session yet).
     provideAppInitializer(async () => {
       if (PUBLIC_PATHS.test(location.pathname)) return;

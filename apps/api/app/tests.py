@@ -1380,3 +1380,42 @@ class AppPropertyImportApiTests(TestCase):
                          {'brand_z': 'Ciel', 'opened_z': '2025-11-15'})
         bad = self.upload(s, 'Resort code,Colour\nX1,red\n'.encode(), 'check', name='p.csv', organization=self.org.pk)
         self.assertIn('column "Colour"', bad.json()['report']['errors'][0])
+
+
+class InstallableAppTests(TestCase):
+    """Installing the app (PWA): manifest, service worker and icons open without a session, with the right caching."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from apps.api.app import spa
+        self.dist = Path(tempfile.mkdtemp())
+        (self.dist / 'icons').mkdir()
+        (self.dist / 'index.html').write_text('<html></html>')
+        (self.dist / 'manifest.webmanifest').write_text('{"name": "Build name", "short_name": "Build name", "start_url": "/app/"}')
+        for name in ('ngsw-worker.js', 'ngsw.json', 'main-OMHYWGQK.js', 'chunk-BRfHxb-H.js', 'icons/icon-192.png'):
+            (self.dist / name).write_bytes(b'x')
+        patcher = mock.patch.object(spa, 'DIST', self.dist)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_manifest_carries_the_site_name(self):
+        from apps.core.siteinfo.services import get_site_info
+        r = Client().get('/app/manifest.webmanifest')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['Content-Type'], 'application/manifest+json')
+        self.assertEqual(r['Cache-Control'], 'no-cache')
+        data = r.json()
+        self.assertEqual(data['name'], get_site_info().site_name)
+        self.assertEqual(data['short_name'], data['name'])
+        self.assertEqual(data['start_url'], '/app/')
+
+    def test_worker_and_icons_revalidate_hashed_files_cache(self):
+        c = Client()   # signed out: the browser fetches these without a session
+        for path in ('ngsw-worker.js', 'ngsw.json', 'icons/icon-192.png'):
+            r = c.get('/app/' + path)
+            self.assertEqual(r.status_code, 200, path)
+            self.assertEqual(r['Cache-Control'], 'no-cache', path)
+        for path in ('main-OMHYWGQK.js', 'chunk-BRfHxb-H.js'):
+            self.assertIn('immutable', c.get('/app/' + path)['Cache-Control'], path)

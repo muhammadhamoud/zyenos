@@ -10,6 +10,7 @@ any other page sends them to /app/login?next=<that page> and back after signing 
 /app/login goes straight on to `next`.
 """
 
+import json
 import mimetypes
 import re
 from pathlib import Path
@@ -22,23 +23,45 @@ from django.views.decorators.http import require_GET
 DIST = Path(getattr(settings, 'FRONTEND_DIST', settings.BASE_DIR / 'frontend' / 'dist' / 'zyenos-app' / 'browser'))
 YEAR = 60 * 60 * 24 * 365
 # The Angular routes that open without a session (app.routes.ts, the `public` group).
+# Build files whose name carries a content hash (main-OMHYWGQK.js, chunk-BRfHxb-H.js): cached for a year. Anything
+# else, notably the service worker (ngsw-worker.js, ngsw.json), the manifest and the icons, is revalidated each time,
+# so a new build reaches installed apps.
+HASHED = re.compile(r'-[A-Za-z0-9_-]{8}$')
+UNHASHED = ('ngsw', 'safety-worker', 'worker-basic')
+mimetypes.add_type('application/manifest+json', '.webmanifest')
 PUBLIC = re.compile(r'^(login|signed-out|password-reset(/sent)?|reset/complete|reset/[^/]+/[^/]+)/?$')
 
 
 @require_GET
 def asset(request, path):
-    """A file of the build (main-ABC123.js, styles-…css, fonts, favicon). 404 if it isn't one."""
+    """A file of the build (main-ABC123.js, styles-…css, fonts, favicon, manifest, icons, service worker). 404 if it
+    isn't one. Signed-out visitors get these too: the browser fetches the manifest and the worker without a session."""
     file = (DIST / path).resolve()
     if DIST.resolve() not in file.parents or not file.is_file():
         raise Http404
     response = FileResponse(open(file, 'rb'), content_type=mimetypes.guess_type(file.name)[0] or 'application/octet-stream')
-    hashed = '-' in file.stem and file.suffix in ('.js', '.css', '.woff2', '.woff', '.svg', '.png')
+    hashed = (bool(HASHED.search(file.stem)) and not file.stem.startswith(UNHASHED)
+              and file.suffix in ('.js', '.css', '.woff2', '.woff', '.svg', '.png'))
     response['Cache-Control'] = f'public, max-age={YEAR}, immutable' if hashed else 'no-cache'
+    return response
+
+
+def manifest(file: Path) -> HttpResponse:
+    """The web app manifest (installing the app) under the site's own name from Django admin > Site information.
+    Not in the service worker's cache (ngsw-config.json), which would refuse a file that differs from the build."""
+    from apps.core.siteinfo.services import get_site_info
+    data = json.loads(file.read_text(encoding='utf-8'))
+    name = get_site_info().site_name or data.get('name')
+    data['name'] = data['short_name'] = name
+    response = HttpResponse(json.dumps(data, indent=2), content_type='application/manifest+json')
+    response['Cache-Control'] = 'no-cache'
     return response
 
 
 @require_GET
 def index(request, path=''):
+    if path == 'manifest.webmanifest' and (DIST / path).is_file():
+        return manifest(DIST / path)
     if path and (DIST / path).is_file():
         return asset(request, path)
     public = bool(PUBLIC.match(path))

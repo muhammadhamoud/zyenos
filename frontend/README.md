@@ -28,6 +28,18 @@ npm run build        # writes dist/zyenos-app/browser, which Django serves at /a
 The build is committed because the server only runs `git pull` and `collectstatic`. Each build replaces the hashed
 files, so stage it with `git add -A frontend/dist` (old files removed, new ones added).
 
+## Installable app (PWA)
+
+| File | What |
+|---|---|
+| `public/manifest.webmanifest` | Name, start URL `/app/`, scope `/` (Django pages stay in the app window), colours, icons. Django replaces the name with the site's (`apps/api/app/spa.py`) |
+| `public/icons/` | `icon-192/512.png` (desktop, rounded tile), `icon-maskable-192/512.png` (Android, logo inside the safe circle), `apple-touch-icon.png` (180, opaque) |
+| `ngsw-config.json` | Angular service worker: the start files are prefetched, lazy chunks and images cached when used, navigations network-first. The manifest is left out on purpose (Django changes it, the worker would refuse the hash) |
+| `src/app/shared/install.ts` | `InstallService` (install offer, iPhone detection), `InstallBanner` (first visit only), `AppUpdates` (a new build loads at the next page change) |
+
+The service worker is only in the production build (`ng build`), not in `ng serve`. To try it locally, build and open
+`http://localhost:8000/app/` (localhost counts as secure; elsewhere it needs HTTPS).
+
 ## Layout
 
 | Path | What |
@@ -35,7 +47,7 @@ files, so stage it with `git add -A frontend/dist` (old files removed, new ones 
 | `src/app/core/` | API client, session store (user, menus, scope: loaded once), theme, progress, auth and CSRF handling |
 | `src/app/layout/` | The shell: sidebar, header, scope picker, Reports menu, user menu |
 | `src/app/pages/` | One folder per section (the route is in `app.routes.ts`) |
-| `src/app/shared/` | Small reusable pieces (logo, click-outside) |
+| `src/app/shared/` | Small reusable pieces (logo, click-outside, install banner) |
 
 ## Porting a section
 

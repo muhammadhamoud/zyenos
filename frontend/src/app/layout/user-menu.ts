@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SessionStore } from '../core/session.store';
 import { ClickOutside } from '../shared/click-outside';
+import { InstallService } from '../shared/install';
 
 interface MenuRow { label: string; icon: string; tone: string; link: string; show: boolean; }
 
@@ -47,6 +48,12 @@ interface MenuRow { label: string; icon: string; tone: string; link: string; sho
                 }
               }
             }
+            @if (install.available()) {
+              <button type="button" (click)="open.set(false); install.install()" class="app-bar-menu-link flex w-full items-center rounded-xl text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white">
+                <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400"><i class="fas fa-download"></i></span>
+                <span>Install app</span>
+              </button>
+            }
             <div class="my-2 border-t border-slate-200 dark:border-slate-700"></div>
             <button type="button" (click)="session.logout()" class="app-bar-menu-link flex w-full items-center rounded-xl text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
               <span class="app-bar-menu-icon flex items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"><i class="fas fa-sign-out-alt"></i></span>
@@ -59,6 +66,7 @@ interface MenuRow { label: string; icon: string; tone: string; link: string; sho
 })
 export class UserMenu {
   readonly session = inject(SessionStore);
+  readonly install = inject(InstallService);
   readonly open = signal(false);
   readonly avatarFailed = signal(false);
   readonly links = this.session.links;

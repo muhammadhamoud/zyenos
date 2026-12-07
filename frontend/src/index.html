@@ -7,6 +7,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <!-- Installable app (PWA): manifest, home-screen icons (public/icons) and the window / status bar colour. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#01579B" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#011E36" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <!-- The same font and icon files as the Django pages (static/vendor, served by Django). -->
   <link rel="preload" href="/static/vendor/inter/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/vendor/inter/inter.css" data-beasties-skip>
@@ -21,6 +29,13 @@
       var s = localStorage.getItem('sidebarExpanded');
       document.documentElement.classList.add(s === null || JSON.parse(s) ? 'sidebar-expanded' : 'sidebar-collapsed');
     })();
+    /* The browser offers installation (Chrome / Edge / Android) often before Angular has started: keep the offer
+       for the install banner (src/app/shared/install.ts) instead of the browser's own mini bar. */
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__installPrompt = e;
+      window.dispatchEvent(new Event('installpromptready'));
+    });
   </script>
 </head>
 <body class="h-full bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
