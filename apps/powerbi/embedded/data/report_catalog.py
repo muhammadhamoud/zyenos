@@ -184,6 +184,8 @@ GROUPS = [
              'Reach, engagement and the traffic each social channel sends to your website, per hotel. See which content travels.'),
             ('marketing-attribution', 'Marketing Attribution',
              'The path from first click to stay across channels and campaigns, so every booking is credited to what really won it.'),
+            ('strategies-activities', 'Strategies & Activities',
+             'Every strategy and activity your team puts in, from campaigns and offers to sales trips and events, with its dates, owner and the business that followed. See what effort turns into results.'),
         ],
     },
     {
