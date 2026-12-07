@@ -148,6 +148,44 @@ GROUPS = [
         ],
     },
     {
+        # Cost lines come from the finance system (P&L, cost centres) with the Power BI setup; the PMS gives the
+        # revenue and the drivers (occupied rooms, guests, covers) every cost is measured against.
+        'slug': 'profitability-cost', 'name': 'Profitability & Cost', 'icon': 'fa-coins', 'color': 'emerald',
+        'description': 'Revenue is only half the story. See what each hotel, department and guest really leaves on the bottom line.',
+        'reports': [
+            ('gop-flow-through', 'GOP & Flow-Through',
+             'How much of every extra dollar reaches gross operating profit, month by month and hotel by hotel. Growth that pays, separated from growth that costs.'),
+            ('departmental-pl', 'Departmental P&L',
+             'Each department\'s revenue, cost and margin side by side with budget and last year, so every head of department owns one clear number.'),
+            ('cost-per-occupied-room', 'Cost per Occupied Room',
+             'What it costs to sell, clean and service one occupied room, trended and compared across the portfolio. Spot the hotel that runs leaner, and copy it.'),
+            ('channel-net-revenue', 'Net Revenue by Channel',
+             'Revenue after commissions, booking fees and loyalty costs, channel by channel. Know which bookings are worth chasing and which only look good.'),
+            ('segment-profitability', 'Segment Profitability',
+             'The true margin of each segment and account once acquisition costs and extras are counted. Price the business you want more of.'),
+            ('cost-variance', 'Cost Variance Watch',
+             'Costs that run ahead of budget or out of line with occupancy, flagged early, so you act this month and not at year-end.'),
+        ],
+    },
+    {
+        # Ledger and payment data come from the finance and PMS cash systems with the Power BI setup; deposits,
+        # guarantees and payment methods per booking are already in the PMS extract.
+        'slug': 'finance-receivables', 'name': 'Finance & Receivables', 'icon': 'fa-file-invoice-dollar', 'color': 'blue',
+        'description': 'Turn revenue into cash: who owes you, how long they take and where money is at risk.',
+        'reports': [
+            ('ar-ageing', 'Receivables Ageing',
+             'Every open city-ledger balance by account and age, with the overdue ones on top. Collections start with the right call.'),
+            ('days-sales-outstanding', 'Days to Cash',
+             'How many days it takes each hotel, segment and account to pay, and whether it is getting better. Cash flow you can plan on.'),
+            ('deposits-prepayments', 'Deposits & Prepayments',
+             'Deposits held, due and missing for future stays and groups. Secure the revenue before the guest arrives.'),
+            ('payment-mix', 'Payment Mix',
+             'How guests pay, by card type, cash, direct bill and virtual card, with the cost of each. Steer payments to the cheapest route.'),
+            ('credit-exposure', 'Credit Exposure',
+             'Accounts trading on credit against their limits and their payment record, so sales and finance agree on who gets terms.'),
+        ],
+    },
+    {
         'slug': 'segmentation', 'name': 'Business Mix', 'icon': 'fa-layer-group', 'color': 'violet',
         'description': 'The mix behind the numbers: who is staying, at what price, and what that mix is really worth.',
         'reports': [
@@ -262,6 +300,22 @@ GROUPS = [
         ],
     },
     {
+        # Energy, water, waste and carbon readings come from meters and utility bills with the Power BI setup; the PMS
+        # gives the occupied rooms and guest nights each one is measured per.
+        'slug': 'sustainability-esg', 'name': 'Sustainability & ESG', 'icon': 'fa-leaf', 'color': 'teal',
+        'description': 'Prove your progress to owners, brands and guests: the footprint of every stay, measured and falling.',
+        'reports': [
+            ('energy-per-occupied-room', 'Energy per Occupied Room',
+             'Electricity, gas and cooling per occupied room, hotel by hotel and month by month. The hotels that waste energy stand out at once.'),
+            ('water-waste', 'Water & Waste',
+             'Water used and waste produced per guest night, with recycling rates. Targets your teams can see and beat.'),
+            ('carbon-footprint', 'Carbon Footprint',
+             'Emissions per stay and per event, ready for the brand, owner and corporate client reports that now ask for them.'),
+            ('esg-scorecard', 'ESG Scorecard',
+             'Every sustainability target in one place, against plan and against last year, for the owner meeting and the annual report.'),
+        ],
+    },
+    {
         'slug': 'geo-source-market-mix', 'name': 'Source Markets', 'icon': 'fa-globe', 'color': 'sky',
         'description': 'Know where your guests come from today and where the next ones will.',
         'reports': [
@@ -297,6 +351,40 @@ GROUPS = [
              'Rooms out of service night by night and what they cost in lost sales, by room type. Schedule maintenance in the quiet weeks.'),
             ('day-use', 'Day Use',
              'Day-use rooms by date and segment: extra value from rooms that would otherwise sit empty between check-out and check-in.'),
+        ],
+    },
+    {
+        # Out-of-order rooms, arrivals, departures, stay-overs and room types are in the PMS extract today; room
+        # status, inspection and maintenance tickets come from the housekeeping and engineering systems later.
+        'slug': 'operations-housekeeping', 'name': 'Operations & Housekeeping', 'icon': 'fa-broom', 'color': 'cyan',
+        'description': 'Run tomorrow before it starts: the workload ahead, the rooms you cannot sell and how fast they come back.',
+        'reports': [
+            ('daily-workload', 'Daily Workload Planner',
+             'Arrivals, departures and stay-overs for every day ahead, by floor and room type. Staff the front desk and housekeeping to the real day.'),
+            ('out-of-order-rooms', 'Out-of-Order Rooms',
+             'Rooms out of order and out of service, why, for how long and what they cost in lost nights. Get the right rooms back first.'),
+            ('room-turnaround', 'Room Turnaround',
+             'How quickly departures become clean, inspected rooms ready to sell, by hour and by team, so early arrivals stop waiting.'),
+            ('maintenance-impact', 'Maintenance Impact',
+             'Repairs and renovations against the nights they blocked, so works are planned for the dates that cost the least.'),
+            ('early-late-checks', 'Early Arrivals & Late Departures',
+             'When guests really arrive and leave, against the standard times. Sell early check-in and late check-out where demand already exists.'),
+        ],
+    },
+    {
+        # Hours and payroll come from the rostering and payroll systems with the Power BI setup; the PMS gives the
+        # workload drivers (occupied rooms, arrivals, departures, covers) each hour is set against.
+        'slug': 'labour-productivity', 'name': 'Labour & Productivity', 'icon': 'fa-user-clock', 'color': 'orange',
+        'description': 'Match every shift to the business on the books. The right team for the day, with no money left on the table.',
+        'reports': [
+            ('labour-cost-ratio', 'Labour Cost Ratio',
+             'Payroll as a share of revenue by department and hotel, against budget and last year. See where labour runs ahead of the business.'),
+            ('hours-per-occupied-room', 'Hours per Occupied Room',
+             'Paid hours per occupied room, cover or arrival, trended and compared across the portfolio. The productivity standard for every team.'),
+            ('staffing-vs-demand', 'Staffing vs Demand',
+             'Scheduled shifts set against the arrivals, departures and occupancy on the books for the weeks ahead. Fix the roster before the day arrives.'),
+            ('overtime-agency', 'Overtime & Agency Use',
+             'Overtime and agency hours, where they happen and what they cost. Plan the peaks before they need emergency cover.'),
         ],
     },
     {
