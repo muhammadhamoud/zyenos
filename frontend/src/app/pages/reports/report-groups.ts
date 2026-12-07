@@ -27,6 +27,10 @@ import { ReportTile } from './card';
             @for (b of data()?.ribbon ?? []; track b.slug) {
               <a [routerLink]="['/reports/groups', b.slug]" class="btn btn-secondary"><i class="fas" [class]="b.icon"></i> {{ b.name }}</a>
             }
+            @if (session.user()?.is_site_owner) {
+              <a routerLink="/report-admin" class="btn btn-secondary" title="Create and edit report groups and reports"><i class="fas fa-folder-open"></i> Reports &amp; groups</a>
+              <a routerLink="/subscriptions" class="btn btn-secondary" title="Which properties see which report groups"><i class="fas fa-key"></i> Subscriptions</a>
+            }
           </div>
         </form>
         @if (data()?.q && data()!.reports.length) {
@@ -54,7 +58,7 @@ import { ReportTile } from './card';
 export class ReportGroupsPage {
   private api = inject(ApiService);
   private router = inject(Router);
-  private session = inject(SessionStore);
+  readonly session = inject(SessionStore);
   readonly q = input<string>();          // ?q= (router input binding)
   readonly term = signal('');
   readonly data = signal<ReportGroupsData | null>(null);
