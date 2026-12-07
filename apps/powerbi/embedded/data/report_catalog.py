@@ -165,6 +165,28 @@ GROUPS = [
         ],
     },
     {
+        'slug': 'marketing-digital', 'name': 'Marketing & Digital', 'icon': 'fa-bullhorn', 'color': 'violet',
+        'description': 'Prove what marketing earns: which campaigns, offers and digital channels turn attention into stays.',
+        'reports': [
+            ('brand-website-performance', 'Website & Booking Engine',
+             'Visits, searches, abandoned bookings and conversion on your own website, joined to the stays they produced. Fix the leaks in your best channel.'),
+            ('digital-campaign-roi', 'Campaign Return',
+             'Every campaign with its spend, bookings and value, side by side. Put the budget behind the campaigns that pay for themselves.'),
+            ('paid-search-metasearch', 'Search & Metasearch',
+             'Paid search and metasearch spend against the direct bookings it brought, per market and device. Bid where guests convert.'),
+            ('offers-promotions-performance', 'Offers & Promotions',
+             'Every promotional rate and offer with its bookings, extra nights and price given away. Keep the offers that create demand, drop the ones that only discount it.'),
+            ('email-crm-campaigns', 'Email & CRM Campaigns',
+             'Opens, clicks and the stays each email campaign brought back, by audience. Learn which messages your guests answer.'),
+            ('audience-builder', 'Audience Builder',
+             'Ready-made guest audiences from your own data: lapsed guests, top spenders, families, loyal markets. Target the next campaign in minutes.'),
+            ('social-media-performance', 'Social Media',
+             'Reach, engagement and the traffic each social channel sends to your website, per hotel. See which content travels.'),
+            ('marketing-attribution', 'Marketing Attribution',
+             'The path from first click to stay across channels and campaigns, so every booking is credited to what really won it.'),
+        ],
+    },
+    {
         'slug': 'account-management', 'name': 'Accounts & Partners', 'icon': 'fa-briefcase', 'color': 'indigo',
         'description': 'Turn account data into negotiating power: who produces, who is slipping and who deserves a better deal.',
         'reports': [
