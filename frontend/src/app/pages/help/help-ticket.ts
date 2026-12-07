@@ -8,12 +8,13 @@ import { AppLink } from '../../shared/app-link';
 import { HelpApi } from './help.api';
 import { HelpTicket } from './help.models';
 import { HelpTabs } from './help-tabs';
+import { FilePick } from '../../shared/file-pick';
 
 /** One ticket (templates/helpcenter/ticket.html): the conversation, a reply box, the details; for the support team
  *  also status, assignment, priority and internal notes. */
 @Component({
   selector: 'app-help-ticket',
-  imports: [DatePipe, RouterLink, AppLink, HelpTabs],
+  imports: [FilePick, DatePipe, RouterLink, AppLink, HelpTabs],
   templateUrl: './help-ticket.html',
 })
 export class HelpTicketPage {

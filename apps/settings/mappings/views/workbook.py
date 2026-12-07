@@ -25,6 +25,9 @@ class MappingExportView(MappingAccessMixin, View):
         known = {k: label for k, label, _ in domain_choices()}
         keys = [k for k in request.POST.getlist('domain') if k in known]
         props = [p for p in get_scope(request).properties if p.resort]
+        only = request.POST.get('property')   # a code list filtered to one property: only that one (if in scope)
+        if only:
+            props = [p for p in props if str(p.pk) == only]
         back = safe_next_url(request, 'settings_mappings:overview')
 
         def refuse(text):
@@ -34,7 +37,7 @@ class MappingExportView(MappingAccessMixin, View):
             return redirect(back)
 
         if not props:
-            return refuse('No property with a resort code in your working scope.')
+            return refuse('That property is not in your working scope.' if only else 'No property with a resort code in your working scope.')
         if request.POST.getlist('domain') and not keys:
             return refuse('Choose at least one mapping type.')
         default = {k for k, _, on in domain_choices() if on}

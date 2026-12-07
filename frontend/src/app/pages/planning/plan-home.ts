@@ -6,6 +6,7 @@ import { SessionStore } from '../../core/session.store';
 import { GoLink } from '../../shared/go-link';
 import { askConfirm } from '../../shared/confirm';
 import { Outcome, PlanHome, PlanKind, PlanningApi, Version, downloadTemplate, follow, outcomeOf } from './planning.api';
+import { FilePick } from '../../shared/file-pick';
 
 export interface Flash { level: string; text: string; }
 export function flashClass(level: string) { return level === 'error' ? 'dm-alert' : level === 'success' ? 'dm-ok' : 'dm-note'; }
@@ -16,7 +17,7 @@ export function flashClass(level: string) { return level === 'error' ? 'dm-alert
  *  script as the Django page, run on the same markup. */
 @Component({
   selector: 'app-plan-home',
-  imports: [RouterLink, GoLink, DecimalPipe, DatePipe],
+  imports: [FilePick, RouterLink, GoLink, DecimalPipe, DatePipe],
   template: `
     @let d = data();
     @if (d) {

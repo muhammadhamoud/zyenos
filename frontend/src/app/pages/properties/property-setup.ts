@@ -3,12 +3,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { GoLink } from '../../shared/go-link';
 import { DjangoField, FormField, FormValues, formValues } from '../../shared/django-field';
 import { PropertyAdminApi, SetupPage } from './admin.api';
+import { FilePick } from '../../shared/file-pick';
 
 /** Load properties from Excel (templates/properties/property_setup.html), site owner only: 1. generate the locked
  *  setup workbook for existing and new properties; 2. check or load the filled workbook (all or nothing). */
 @Component({
   selector: 'app-property-setup',
-  imports: [GoLink, DjangoField],
+  imports: [FilePick, GoLink, DjangoField],
   template: `
     @let d = data();
     <div class="mx-auto max-w-5xl space-y-4">

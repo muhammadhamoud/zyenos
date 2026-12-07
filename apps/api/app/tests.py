@@ -815,6 +815,35 @@ class AppMappingListApiTests(TestCase):
         self.assertEqual(c.get('/api/app/mappings/nonsense/detail/').status_code, 404)
         self.assertEqual(c.get('/api/app/mappings/room-types/other/').status_code, 404)
 
+    def test_excel_from_the_list(self):
+        """Export to Excel on a code list: that mapping type, the working scope or only the property it is filtered to."""
+        import io
+        from openpyxl import load_workbook
+        c = self.login(self.viewer)
+        c.post('/api/app/scope/', {'value': 'all'}, content_type='application/json')
+        url = c.get('/api/app/mappings/room-types/detail/').json()['domain']['export']
+
+        def resorts(**extra):
+            r = c.post(url, {'domain': 'room-types', **extra}, HTTP_ACCEPT='application/json, */*')
+            self.assertEqual(r.status_code, 200, r.content[:200])
+            cells = {v for ws in load_workbook(io.BytesIO(r.content), read_only=True).worksheets
+                     for row in ws.iter_rows(values_only=True) for v in row}
+            return sorted(x for x in ('MLH1', 'MLH2', 'ML1', 'ML2') if x in cells)
+
+        both, one = resorts(), resorts(property=self.p1.pk)
+        self.assertTrue(both and len(one) * 2 == len(both), (both, one))     # the code (or resort) of each property
+        self.assertTrue(all(x.endswith('1') for x in one), one)
+        r = c.post(url, {'domain': 'room-types', 'property': 999999}, HTTP_ACCEPT='application/json')
+        self.assertEqual((r.status_code, r.json()['error']), (400, 'That property is not in your working scope.'))
+
+    def test_import_comes_back_to_the_list(self):
+        from unittest import mock
+        c = self.login(self.admin)
+        with mock.patch('apps.settings.mappings.services.workbook.start_import', return_value=('success', 'Queued.')) as start:
+            c.post('/api/app/mappings/import/', {'next': '/app/mappings/room-types/detail?property=1'})
+            c.post('/api/app/mappings/import/', {'next': 'https://evil.example/'})
+        self.assertEqual([call.args[3] for call in start.call_args_list], ['/app/mappings/room-types/detail?property=1', '/app/mappings'])
+
     def test_inline_and_bulk(self):
         url = f'/api/app/mappings/room-types/detail/{self.d1.pk}/mapping/'
         self.assertEqual(self.login(self.viewer).post(url, {'value': self.std[self.p1.pk].pk}, content_type='application/json').status_code, 403)

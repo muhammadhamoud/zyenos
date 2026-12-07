@@ -8,7 +8,7 @@ mappings and calendar in mapping_forms.py.
     GET  /api/app/mappings/                   overview: totals, one card per mapping type, exchange rates, Excel choices
     GET  /api/app/mappings/audit/             coverage per property and mapping type
     POST /api/app/mappings/sync/              {"domain": key or ""}: pull new codes from Opera (background job)
-    POST /api/app/mappings/import/            multipart file, check_only: queue an Excel import (background job)
+    POST /api/app/mappings/import/            multipart file, check_only, next: queue an Excel import (background job)
     GET  /api/app/mappings/import/status/     running imports, and the last result (once)
 """
 
@@ -122,7 +122,9 @@ class MappingsImportView(MappingsAPIView):
         from apps.settings.mappings.services import workbook
         self.require_manage(request)
         check_only = str(request.data.get('check_only', '')).lower() in ('1', 'true', 'on')
-        level, message = workbook.start_import(request.user, request.FILES.get('file'), check_only, '/app/mappings')
+        back = str(request.data.get('next') or '')   # the page the import was started from (a mapping list)
+        back = back if back.startswith('/app/mappings') and '//' not in back else '/app/mappings'
+        level, message = workbook.start_import(request.user, request.FILES.get('file'), check_only, back)
         return Response({'level': level, 'message': message, **_import_status(request.user)},
                         status=200 if level != 'error' else 400)
 

@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { PageHeading } from '../../core/page-heading';
@@ -6,6 +6,7 @@ import { SessionStore } from '../../core/session.store';
 import { GoLink } from '../../shared/go-link';
 import { Pager } from '../../shared/pager';
 import { ListCell, ListRow, MappingList, MappingListApi } from './mappings.api';
+import { ImportWatch, MappingExcelTools, MappingImportResult } from './excel-tools';
 
 type Filters = MappingList['filters'];
 const EMPTY: Filters = { q: '', property: '', is_active: '', review_required: '', unmapped: '' };
@@ -15,11 +16,12 @@ const EMPTY: Filters = { q: '', property: '', is_active: '', review_required: ''
  *  The server runs the Django list view, so the rows, scope and choices are the same as on the Django page. */
 @Component({
   selector: 'app-mapping-list',
-  imports: [RouterLink, GoLink, Pager],
+  imports: [RouterLink, GoLink, Pager, MappingExcelTools, MappingImportResult],
   template: `
     @let d = data();
     <div class="space-y-4">
       @if (notice()) { <div class="dm-note"><i class="fas fa-info-circle text-sky-500"></i> {{ notice() }}</div> }
+      <app-mapping-import-result />
       @if (d) {
         <div class="card p-4">
           <div class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
@@ -36,7 +38,8 @@ const EMPTY: Filters = { q: '', property: '', is_active: '', review_required: ''
               <a routerLink="/mappings" class="btn btn-ghost btn-sm"><i class="fas fa-arrow-left text-xs"></i> Mappings</a>
               @if (d.domain.calendar) { <a [appGo]="d.domain.calendar" class="btn btn-secondary btn-sm"><i class="fas fa-calendar-alt text-xs"></i> Calendar</a> }
               <a [appGo]="d.domain.hierarchy" class="btn btn-secondary btn-sm"><i class="fas fa-sitemap text-xs"></i> Hierarchy</a>
-              <a [href]="d.export.href" class="btn btn-secondary btn-sm" title="These rows as CSV"><i class="fas fa-file-csv text-xs"></i> CSV</a>
+              <app-mapping-excel-tools [exportUrl]="d.domain.export" [domain]="d.domain.key" [domainLabel]="d.domain.label"
+                                       [canImport]="d.can_manage" [property]="filteredProperty()" [small]="true" />
               @if (d.can_manage && (d.domain.create.route || d.domain.create.href)) { <a [appGo]="d.domain.create" class="btn btn-primary btn-sm"><i class="fas fa-plus text-xs"></i> {{ d.domain.create.label }}</a> }
             </div>
           </div>
@@ -168,6 +171,12 @@ export class MappingListPage {
   readonly selectable = computed(() => { const d = this.data(); return !!d && d.level === 'detail' && d.can_manage && d.bulk.enabled; });
   readonly allSelected = computed(() => { const d = this.data(); return !!d?.rows.length && d.rows.every(r => this.selected().has(r.id)); });
   readonly filtered = computed(() => Object.values(this.f()).some(Boolean));
+  /** The property the list shows (its filter, as loaded), for the Excel export. */
+  readonly filteredProperty = computed(() => {
+    const d = this.data(), id = this.property();
+    return (id && d?.properties.find(p => String(p.id) === id)) || null;
+  });
+  private watch = inject(ImportWatch);
 
   constructor() {
     effect(() => {
@@ -178,6 +187,9 @@ export class MappingListPage {
       const page = this.page() ?? '';
       untracked(() => { this.f.set(filters); this.load(domain, level, { ...filters, page }); });
     });
+    // An import started here ended: the codes may have changed.
+    this.watch.onFinished(() => { const d = this.data(); if (d) this.load(d.domain.key, d.level, { ...this.f(), page: String(d.page.page) }); });
+    inject(DestroyRef).onDestroy(() => this.watch.stop());
   }
 
   private load(domain: string, level: string, query: Record<string, string>) {

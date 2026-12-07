@@ -5,12 +5,13 @@ import { SessionStore } from '../../core/session.store';
 import { HelpApi } from './help.api';
 import { HelpTicketNew } from './help.models';
 import { HelpTabs } from './help-tabs';
+import { FilePick } from '../../shared/file-pick';
 
 /** New support ticket (templates/helpcenter/ticket_form.html). The server's TicketForm validates it; its errors
  *  show under the fields. */
 @Component({
   selector: 'app-help-ticket-new',
-  imports: [RouterLink, HelpTabs],
+  imports: [FilePick, RouterLink, HelpTabs],
   templateUrl: './help-ticket-new.html',
 })
 export class HelpTicketNewPage {

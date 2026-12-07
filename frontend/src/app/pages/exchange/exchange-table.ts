@@ -8,12 +8,13 @@ import { DataOpsTabs } from '../dataops/dataops-tabs';
 import { ExchangeApi } from './exchange.api';
 import { ExchangeTable, SaveResult } from './exchange.models';
 import { askConfirm } from '../../shared/confirm';
+import { FilePick } from '../../shared/file-pick';
 
 /** One exchange rate table (templates/planning/exchange/table.html): currencies × months of a year (one column for a
  *  constant table), Import/Export, new version or constant copy, details, remove a currency. */
 @Component({
   selector: 'app-exchange-table',
-  imports: [DatePipe, ClickOutside, DataOpsTabs],
+  imports: [FilePick, DatePipe, ClickOutside, DataOpsTabs],
   templateUrl: './exchange-table.html',
 })
 export class ExchangeTablePage {

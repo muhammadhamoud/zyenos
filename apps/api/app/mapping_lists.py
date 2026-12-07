@@ -11,6 +11,7 @@ code pages and hierarchy are in mapping_forms.py.
     POST /api/app/mappings/<domain>/bulk/                   {"mapping_id", "detail_ids": [..]}  (Owner/Admin)
 """
 
+from django.urls import reverse
 from django.core.paginator import InvalidPage
 from django.http import Http404
 from rest_framework import status as http
@@ -75,6 +76,8 @@ def _domain_json(domain, config, level, query):
         'hierarchy': link('settings_mappings:domain-hierarchy-tree', domain=domain),
         'calendar': {'route': '/mappings/calendar?show=' + ('days' if domain == 'special-days' else 'events'), 'href': None}
                     if domain in ('special-days', 'special-events') else None,
+        # Export to Excel / Import from Excel for this mapping type (the Django view; the import is api mappings/import/).
+        'export': reverse('settings_mappings:excel-export'),
     }
 
 

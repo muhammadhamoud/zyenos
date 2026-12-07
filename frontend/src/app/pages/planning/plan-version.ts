@@ -6,12 +6,13 @@ import { GoLink } from '../../shared/go-link';
 import { ConfirmOptions, askConfirm } from '../../shared/confirm';
 import { Flash, flashClass } from './plan-home';
 import { Outcome, PlanKind, PlanningApi, VersionPage, downloadTemplate, follow, outcomeOf } from './planning.api';
+import { FilePick } from '../../shared/file-pick';
 
 /** One version (templates/planning/budget/version.html), in the order of the process: figures (editor or a file),
  *  daily phasing, approval & activation, database. Every button posts the Django action (VersionActionView). */
 @Component({
   selector: 'app-plan-version',
-  imports: [GoLink, DatePipe, DecimalPipe],
+  imports: [FilePick, GoLink, DatePipe, DecimalPipe],
   template: `
     @let d = data();
     @if (d) {
@@ -358,7 +359,7 @@ export class PlanVersionPage {
     form.append('file', file.files[0]);
     this.busy.set(true);
     this.api.upload(this.kind(), +this.id(), form).subscribe({
-      next: o => { this.busy.set(false); file.value = ''; if (o.message) this.say(o); this.load(); },
+      next: o => { this.busy.set(false); file.form?.reset(); if (o.message) this.say(o); this.load(); },
       error: err => { this.busy.set(false); this.say(outcomeOf(err)); },
     });
   }
