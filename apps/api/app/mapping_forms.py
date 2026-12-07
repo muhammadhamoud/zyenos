@@ -144,7 +144,7 @@ def _path(config, level, o) -> list:
             seg = mapping.mapping if mapping is not None else None
             category = getattr(seg, 'category', None)
             out = [('Segment group', getattr(category, 'group', None)), ('Segment category', category),
-                   ('Standard segment', seg), ('Market segment', mapping), ('Origin', o.origin)]
+                   ('Standard segment', seg), ('Market segment', mapping), ('Booking source', o.origin)]
         else:
             group, category = parent_of(mapping)
             if config.get('has_group'):

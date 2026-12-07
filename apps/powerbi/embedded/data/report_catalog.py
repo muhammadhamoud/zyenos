@@ -212,7 +212,7 @@ GROUPS = [
             ('channel-cost-of-acquisition', 'Net Value After Commission',
              'What each booking really leaves you once commission is paid, by channel, agent and source, from the commissions actually paid.'),
             ('booking-source-origin', 'Source & Origin',
-             'From website to phone line to walk-in: every source and origin rolled up to your own standard codes, across all hotels.'),
+             'From website to phone line to walk-in: every booking source and origin rolled up to your own standard codes, across all hotels.'),
             ('channel-shift', 'Channel Shift',
              'Guests moving between channels year on year, spotted before the commission bill does.'),
         ],

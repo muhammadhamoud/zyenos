@@ -1,5 +1,6 @@
 """
-Built-in origin (booking channel) codes (group -> category -> standard code).
+Built-in standard codes of the Booking Source list (shown as Booking Source; PMS origins of booking:
+GDS, web, phone, ...), group -> category -> standard code.
 
 USALI (11th edition) reports rooms revenue by channel: Direct (property, voice / CRO,
 brand website, group sales) and Indirect (OTAs, GDS, wholesale). Channel costs such as
@@ -53,7 +54,7 @@ CODES = [
     ('EML', 'Email', 'WHL', 'Wholesale bookings received by e-mail (USALI Indirect - wholesale).'),
 ]
 
-DEFAULT_ORIGIN_STRUCTURE = hierarchy(GROUPS, CATEGORIES, CODES, label='Origins')
+DEFAULT_ORIGIN_STRUCTURE = hierarchy(GROUPS, CATEGORIES, CODES, label='Booking sources')
 
 
 def get_default_origin_structure():

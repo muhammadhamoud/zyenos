@@ -3,7 +3,7 @@ from django.db import models
 from apps.settings.mappings.models.base import MappingCategoryBase, MappingGroupBase, SourceMappingBase, StandardCodeBase
 
 # Source profiles on reservations (Opera RESERVATION_DAILY_ELEMENT_NAME.SOURCE_ID, NAME_TYPE 'S'),
-# e.g. wholesalers booked as the reservation's source. Not the same as Booking source (channels).
+# e.g. wholesalers booked as the reservation's source. Not the same as Booking Source (origins of booking) or Origin (channel codes).
 
 
 class SourceGroup(MappingGroupBase):

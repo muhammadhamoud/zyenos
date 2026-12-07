@@ -187,23 +187,27 @@ DOMAINS: list[MappingDomain] = [
     ),
     MappingDomain(
         key='rate-codes', label='Rate Code',
-        description='Rate codes linked to their market segment and origin.',
+        description='Rate codes linked to their market segment and booking source.',
         color='violet', icon='fas fa-tags',
         detail_model=RateCodeDetail, detail_form=RateCodeDetailForm,
         opera_source=OperaSource('config.rate_header', 'rate_code', 'description', label='PMS rate codes',
                                  extra={'market_code': 'market_code', 'source_code': 'source_code', 'rate_category': 'rate_category',
                                         'commission_code': 'commission_code', 'commissionable': 'upper(commission_yn)'}),
     ),
+    # Names follow the PMS screens: Origin = the PMS channel codes (the sales office or team that brought the
+    # booking), Booking Source = the PMS origins of booking (source codes: GDS, web, phone, walk-in, ...). The domain
+    # keys and models keep their first names (booking-sources / BookingSource* hold the channel codes, origins /
+    # Origin* the source codes), so URLs, tables and saved mappings are unchanged.
     standard_domain(
-        'origins', 'Origin', 'Origins of booking mapped to standard origins.',
+        'booking-sources', 'Origin', 'PMS channel codes (the sales office or team that brought the booking) mapped to standard origins.',
+        'rose', 'fas fa-network-wired', (BookingSourceGroup, BookingSourceCategory, BookingSourceMapping, BookingSourceDetail),
+        opera_source=OperaSource('config.channel_codes', 'channel_code', 'description', label='PMS channel codes'),
+    ),
+    standard_domain(
+        'origins', 'Booking Source', 'PMS origins of booking (source codes: GDS, web, phone, walk-in, ...) mapped to standard booking sources.',
         'teal', 'fas fa-route', (OriginGroup, OriginCategory, OriginMapping, OriginDetail),
         opera_source=OperaSource('config.origins_of_booking', 'source_code', 'description', label='PMS origins of booking',
                                  extra={'parent_source_code': 'parent_source_code'}),
-    ),
-    standard_domain(
-        'booking-sources', 'Booking Source', 'Booking channels mapped to standard booking sources.',
-        'rose', 'fas fa-network-wired', (BookingSourceGroup, BookingSourceCategory, BookingSourceMapping, BookingSourceDetail),
-        opera_source=OperaSource('config.channel_codes', 'channel_code', 'description', label='PMS channel codes'),
     ),
     standard_domain(
         'guest-countries', 'Guest Country', 'Guest countries grouped into standard regions and markets.',

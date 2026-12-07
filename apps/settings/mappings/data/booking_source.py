@@ -1,5 +1,6 @@
 """
-Built-in booking source codes: the sales office or team that sourced the booking
+Built-in standard codes of the Origin list (shown as Origin; PMS channel codes): the sales office or team
+that sourced the booking
 (group -> category -> standard code).
 
 USALI reports sales and marketing costs in the Sales & Marketing undistributed department.
@@ -76,7 +77,7 @@ CODES = [
     ('MIL', 'MI LEADS', 'SCH', 'Leads from MI Leads.'),
 ]
 
-DEFAULT_BOOKING_SOURCE_STRUCTURE = hierarchy(GROUPS, CATEGORIES, CODES, label='Booking sources')
+DEFAULT_BOOKING_SOURCE_STRUCTURE = hierarchy(GROUPS, CATEGORIES, CODES, label='Origins')
 
 
 def get_default_booking_source_structure():

@@ -2,11 +2,14 @@ from django.db import models
 
 from apps.settings.mappings.models.base import MappingCategoryBase, MappingGroupBase, SourceMappingBase, StandardCodeBase
 
+# Shown as *Booking Source*: the PMS origins of booking (config.origins_of_booking.source_code). The models keep
+# their first name (Origin*) so tables and saved mappings stay; see services/registry.py.
+
 
 class OriginGroup(MappingGroupBase):
     class Meta(MappingGroupBase.Meta):
         db_table = 'settings_origins_groups'
-        verbose_name = 'Origin group'
+        verbose_name = 'Booking Source group'
 
 
 class OriginCategory(MappingCategoryBase):
@@ -14,8 +17,8 @@ class OriginCategory(MappingCategoryBase):
 
     class Meta(MappingCategoryBase.Meta):
         db_table = 'settings_origins_categories'
-        verbose_name = 'Origin category'
-        verbose_name_plural = 'Origin categories'
+        verbose_name = 'Booking Source category'
+        verbose_name_plural = 'Booking Source categories'
 
 
 class OriginMapping(StandardCodeBase):
@@ -23,7 +26,7 @@ class OriginMapping(StandardCodeBase):
 
     class Meta(StandardCodeBase.Meta):
         db_table = 'settings_origins_mappings'
-        verbose_name = 'Origin mapping'
+        verbose_name = 'Booking Source mapping'
 
 
 class OriginDetail(SourceMappingBase):
@@ -31,4 +34,4 @@ class OriginDetail(SourceMappingBase):
 
     class Meta(SourceMappingBase.Meta):
         db_table = 'settings_origin_details'
-        verbose_name = 'Origin detail'
+        verbose_name = 'Booking Source detail'

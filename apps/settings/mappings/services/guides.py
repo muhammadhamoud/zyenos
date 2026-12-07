@@ -28,18 +28,18 @@ GUIDES: dict[str, dict[str, str]] = {
         'todo': _SYNCED + ' Export to Excel is handy to map many packages at once.',
     },
     'rate-codes': {
-        'what': 'Links every rate code to its market segment and origin, and to a standard rate code.',
+        'what': 'Links every rate code to its market segment and booking source, and to a standard rate code.',
         'how': 'Rate-level reports and the segment of a booking without a market code use these links. A property has thousands of rate codes, so the Excel export leaves them out unless you tick them.',
         'todo': _SYNCED + ' Check that each rate code points at the right segment.',
     },
-    'origins': {
-        'what': 'Maps the PMS origins of booking (how the guest reached the hotel) to standard origins.',
-        'how': 'Channel and origin reports compare hotels on the standard origin.',
+    'booking-sources': {
+        'what': 'Origin: maps the PMS channel codes (the sales office or team that brought the booking: property sales, global sales, national sales offices, reservations, ...) to standard origins.',
+        'how': 'Sales reports compare the business each sales team brings in with what it costs (USALI Sales & Marketing).',
         'todo': _SYNCED,
     },
-    'booking-sources': {
-        'what': 'Maps the PMS channel codes (GDS, booking engine, OTA, ...) to standard booking sources.',
-        'how': 'Distribution reports (production by channel, channel mix and cost) use the standard booking source.',
+    'origins': {
+        'what': 'Booking Source: maps the PMS origins of booking (source codes: GDS, brand website, OTA, phone, walk-in, ...) to standard booking sources. Rate codes point at one.',
+        'how': 'Distribution reports (production by source, direct vs indirect mix and channel cost) use the standard booking source.',
         'todo': _SYNCED,
     },
     'guest-countries': {

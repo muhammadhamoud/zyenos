@@ -44,9 +44,9 @@ INLINE = {
     ('detail', 'commission_percent'): (v.DomainDetailInlineCommissionUpdateView, lambda c, k: k == 'rate-codes'),
 }
 
-# Rate codes take their standard codes from their market segment and origin: their list links to those lists, so
+# Rate codes take their standard codes from their market segment and booking source: their list links to those lists, so
 # they can be remapped first. Same property filter as the rate code list.
-RATE_CODE_SOURCES = (('segmentations', 'Segmentation', 'fas fa-layer-group'), ('origins', 'Origins', 'fas fa-route'))
+RATE_CODE_SOURCES = (('segmentations', 'Segmentation', 'fas fa-layer-group'), ('origins', 'Booking sources', 'fas fa-route'))
 
 
 def _commission(o):
@@ -134,7 +134,7 @@ def _rows(level, config, domain, objects, query):
     headers, rows = ['Property', 'Code', 'Name'], []
     if level == 'detail':
         if domain == 'rate-codes':
-            headers += ['Market segment', 'Origin', 'Commission %']
+            headers += ['Market segment', 'Booking source', 'Commission %']
         else:
             if config.get('has_category') or config.get('two_level'):
                 headers.append('Category')

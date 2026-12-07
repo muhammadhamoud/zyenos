@@ -63,7 +63,7 @@ def build_two_level_forms(category_model, mapping_model, detail_model):
 
 
 class RateCodeDetailForm(BaseHierarchyDetailForm):
-    """A rate code points at its market segment (SegmentDetail) and origin (OriginDetail)."""
+    """A rate code points at its market segment (SegmentDetail) and booking source (OriginDetail, shown as Booking Source)."""
 
     relation_select_related = ('mapping', 'mapping__category', 'mapping__category__group')
     relation_ordering = ()  # mapped segments first, then new ones (see setup_mapping_choices)
@@ -74,7 +74,7 @@ class RateCodeDetailForm(BaseHierarchyDetailForm):
         fields = DETAIL_FIELDS[:2] + ['origin', 'commission_code', 'commissionable', 'commission_percent'] + DETAIL_FIELDS[2:]
 
     def clean_origin(self):
-        return self.validate_property_scoped_relation('origin', 'Selected origin must belong to the selected property.')
+        return self.validate_property_scoped_relation('origin', 'The booking source must belong to the selected property.')
 
 
 class DayOfWeekGroupForm(BaseGroupForm):

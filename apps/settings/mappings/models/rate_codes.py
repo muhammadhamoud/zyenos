@@ -9,8 +9,8 @@ from apps.settings.mappings.models.segmentations import SegmentDetail
 class RateCodeDetail(SourceMappingBase):
     """
     Opera rate code. It has no hierarchy of its own: it points at its market segment
-    (SegmentDetail, from rate_header.market_code) and origin (OriginDetail, from
-    rate_header.source_code) and inherits their standard codes.
+    (SegmentDetail, from rate_header.market_code) and booking source (OriginDetail, shown as
+    Booking Source, from rate_header.source_code) and inherits their standard codes.
     """
 
     mapping = models.ForeignKey(
@@ -19,6 +19,7 @@ class RateCodeDetail(SourceMappingBase):
     )
     origin = models.ForeignKey(
         OriginDetail, on_delete=models.SET_NULL, null=True, blank=True, related_name='rate_code_details',
+        verbose_name='booking source', help_text='The PMS origin of booking (source code) of this rate code.',
     )
     # Commission: code and flag come from the PMS (rate_header.commission_code / commission_yn, filled by the code
     # sync only while empty, so a user's change stays); the percentage is entered by the user (the PMS extract does

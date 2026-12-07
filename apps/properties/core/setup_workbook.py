@@ -18,7 +18,7 @@ Sheets (in this order):
   standard code (a row with no code is a group or category on its own).
 - per mapping domain *<Domain> codes*: Ref, source code, name, the standard name it maps to (drop-down of the
   property's names on the standards sheet), the standard code looked up from that name (a locked formula), needs
-  review. The loader goes by the name; files made before the name column go by the code. *Rate codes*: Ref, rate code, name, market code, origin code.
+  review. The loader goes by the name; files made before the name column go by the code. *Rate codes*: Ref, rate code, name, market code, booking source code.
 - *Lists* (hidden): the drop-down lists, and the marker that tells the loader the file is ours.
 
 Rules when loading: all or nothing (any error and nothing is saved); an empty cell keeps what is
@@ -142,7 +142,7 @@ RATE_COLS = [
     Col('code', 'Rate code', 'req', '', 16),
     Col('name', 'Name', 'opt', '', 30),
     Col('market_code', 'Market code', 'opt', 'A Segmentation source code of the same property.', 14),
-    Col('origin_code', 'Origin code', 'opt', 'An Origin source code of the same property.', 14),
+    Col('origin_code', 'Booking source code', 'opt', 'A Booking Source code (PMS origin of booking) of the same property.', 14),
     Col('commission_code', 'Commission code', 'opt', 'From the PMS; change it if needed.', 14),
     Col('commissionable', 'Commissionable', 'opt', 'Y or N (from the PMS).', 13, 'yn'),
     Col('commission_percent', 'Commission %', 'opt', 'Commission paid on this rate, 0 to 100. Empty keeps it.', 13),
@@ -170,10 +170,17 @@ def _has_codes(d):
     return d.detail_model is not None and d.mapping_model is not None and 'mapping' in {f.name for f in d.detail_model._meta.fields}
 
 
+# Sheet names of the two lists whose names were swapped on 2026-12-08 (Origin = PMS channel codes, Booking Source =
+# PMS origins of booking): new names, so a file made before is never read into the other list. Files with the old
+# sheet names are refused (OLD_SHEETS).
+SHEET_LABELS = {'booking-sources': 'Origin (channel)', 'origins': 'Booking Source (source)'}
+OLD_SHEETS = ('Origin', 'Origin codes', 'Booking Source', 'Booking Source codes')
+
+
 def sheet_specs(domain_keys=None, setup=True) -> list[SheetSpec]:
     specs = [SheetSpec('Properties', 'properties', PROPERTY_COLS), SheetSpec('Attributes', 'attributes', ATTRIBUTE_COLS)] if setup else []
     for d in _domains(domain_keys):
-        label = d.label.strip()
+        label = SHEET_LABELS.get(d.key, d.label.strip())
         if d.key == 'rate-codes':
             specs.append(SheetSpec('Rate codes', 'rates', RATE_COLS, d))
             continue
@@ -551,7 +558,7 @@ SHEET_GUIDE = {
               'The codes the PMS sends for the property, and the standard code each one is mapped to. '
               'This is what puts a reservation in the right segment, room type, channel … in the reports.'),
     'rates': ('One row per rate code.',
-              'PMS rate codes with the market code and origin code they belong to.'),
+              'PMS rate codes with the market code and booking source code they belong to.'),
 }
 
 # Longer explanations than the header notes, per (sheet kind, column key).
@@ -600,7 +607,7 @@ COLUMN_GUIDE = {
     ('rates', 'code'): 'The rate code as the PMS sends it.',
     ('rates', 'name'): 'The description of the rate code.',
     ('rates', 'market_code'): 'A market code from the Segmentation codes sheet of the same property.',
-    ('rates', 'origin_code'): 'An origin code from the Origin codes sheet of the same property.',
+    ('rates', 'origin_code'): 'A code from the Booking Source (source) codes sheet of the same property.',
 }
 
 COMMON_PROBLEMS = [
@@ -1189,7 +1196,7 @@ def _check_rates(spec, rows, report, plan):
             if k not in pools:
                 pools[k] = _existing_codes(by_key[dkey].detail_model, p['instance']) | {x['code'] for x in plan.codes[dkey].get(ref, [])}
             if val not in pools[k]:
-                report.error(title, n, f'{ref} has no {"market" if dkey == "segmentations" else "origin"} code {val}.')
+                report.error(title, n, f'{ref} has no {"market" if dkey == "segmentations" else "booking source"} code {val}.')
         raw = r.get('commission_percent')
         pct = '' if raw is None else str(raw).strip().rstrip('%').replace(',', '.')   # 0 is a value, empty keeps
         if pct:
@@ -1370,6 +1377,11 @@ def load_workbook_file(file, user, *, check_only=False, fill_gaps=True, expect='
     setup = mode == 'setup'
     if progress:
         progress(0, 1, 'Reading the file')
+    old = [t for t in OLD_SHEETS if t in wb.sheetnames]
+    if old:
+        raise SetupError(f'This file was made before Origin and Booking Source were renamed (sheet {old[0]!r}): Origin is '
+                         'now the PMS channel codes and Booking Source the PMS origins of booking. Export a new file and '
+                         'copy your changes into it.')
     present = [s for s in sheet_specs(None, setup=setup) if s.title in wb.sheetnames]
     rows = {s.title: _read(wb, s, report) for s in present}
     if report.errors:

@@ -1008,7 +1008,8 @@ class AppMappingFormApiTests(TestCase):
         # The list: the commission cell is edited in place, and links lead to the lists rate codes take their mappings from.
         cell = next(x for x in listing['rows'][0]['cells'] if x.get('field') == 'commission_percent')
         self.assertEqual((cell['type'], cell['value'], cell['display'], cell['hint']), ('percent', '12.5', '12.5%', 'Commissionable'))
-        self.assertEqual([x['label'] for x in listing['related']], ['Segmentation', 'Origins'])
+        self.assertEqual([x['label'] for x in listing['related']], ['Segmentation', 'Booking sources'])
+        self.assertIn('Booking source', listing['headers'])
         self.assertTrue(all(f'property={self.p1.pk}' in (x['route'] or x['href']) for x in listing['related']))
         save = f'/api/app/mappings/rate-codes/detail/{rate.pk}/commission_percent/'
         r = c.post(save, {'value': '7.25'}, content_type='application/json')
@@ -1023,6 +1024,26 @@ class AppMappingFormApiTests(TestCase):
         self.assertEqual(self.login(self.viewer).post(save, {'value': '5'}, content_type='application/json').status_code, 403)
         other = c.get(f'/api/app/mappings/{self.c["key"]}/detail/').json()
         self.assertEqual(other['related'], [])
+
+    def test_origin_and_booking_source_names(self):
+        """Origin = the PMS channel codes, Booking Source = the PMS origins of booking; Excel files made before the
+        names were swapped are refused, so their codes never land in the other list."""
+        import io
+        from openpyxl import Workbook
+        from apps.properties.core import setup_workbook as sw
+        from apps.settings.mappings.services.registry import MAPPING_DOMAIN_REGISTRY as R
+        self.assertEqual((R['booking-sources']['label'], R['booking-sources']['opera_source'].table), ('Origin', 'config.channel_codes'))
+        self.assertEqual((R['origins']['label'], R['origins']['opera_source'].table), ('Booking Source', 'config.origins_of_booking'))
+        titles = [x.title for x in sw.sheet_specs(['origins', 'booking-sources'], setup=False)]
+        self.assertEqual(sorted(titles), ['Booking Source (source)', 'Booking Source (source) codes', 'Origin (channel)', 'Origin (channel) codes'])
+        wb = Workbook()
+        wb.active.title = 'Origin codes'
+        wb.create_sheet(sw.LISTS)['Z1'] = sw.MARKER_MAPPINGS
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        with self.assertRaisesMessage(sw.SetupError, 'made before Origin and Booking Source were renamed'):
+            sw.load_workbook_file(buf, self.admin, check_only=True, expect='mappings', allowed_ids=[self.p1.pk])
 
     def test_copy_and_standard(self):
         c = self.login(self.admin)
