@@ -1,7 +1,7 @@
 """
 Properties for the Angular app (the Django pages properties:profile-list, portfolio-*, organization-list/detail).
-Same queries, forms and rules as apps/properties/core/views.py. The admin forms (attributes, organization and cluster
-edit, property setup from Opera, the full profile form) stay on the Django pages for now.
+Same queries, forms and rules as apps/properties/core/views.py. Attributes and the organization and cluster forms are
+in property_admin.py; property setup from Opera and the full profile form stay on the Django pages for now.
 
     GET  /api/app/properties/profiles/?q=&f_<key>=&status=inactive&page=   properties of the scope with their attributes
     POST /api/app/properties/profiles/<id>/cell/<attribute_id>/             {"value": "..."} one attribute value (Owner/Admin)
@@ -24,6 +24,7 @@ from rest_framework import status as http
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 
+from apps.api.app.navigation import link, link_for_url
 from apps.api.app.paging import page_of
 from apps.api.app.views import AppAPIView
 from apps.core.common.access import can_manage_mappings, get_accessible_properties, user_is_site_owner
@@ -234,10 +235,10 @@ class OrganizationsView(AppAPIView):
             n_properties=Count('properties', filter=Q(properties__is_active=True), distinct=True),
             n_clusters=Count('clusters', filter=Q(clusters__is_active=True), distinct=True)).order_by('name')
         return Response({
-            'can_add': user_is_site_owner(user), 'new_url': reverse('properties:organization-create'),
+            'can_add': user_is_site_owner(user), 'new': link('properties:organization-create'),
             'items': [{'id': o.pk, 'name': o.name, 'code': o.code, 'is_active': o.is_active, 'properties': o.n_properties,
                        'clusters': o.n_clusters, 'can_edit': o.pk in manageable,
-                       'edit_url': reverse('properties:organization-update', args=[o.pk])} for o in orgs],
+                       'edit': link('properties:organization-update', pk=o.pk)} for o in orgs],
         })
 
 
@@ -266,15 +267,15 @@ class OrganizationView(AppAPIView):
                              'business_type': org.get_business_type_display() if hasattr(org, 'get_business_type_display') else '',
                              **{f: getattr(org, f, '') or '' for f in fields}},
             'clusters': [{'id': c.pk, 'code': c.code, 'name': c.name, 'description': c.description, 'is_active': c.is_active,
-                          'properties': c.n, 'edit_url': reverse('properties:cluster-update', args=[c.pk])}
+                          'properties': c.n, 'edit': link('properties:cluster-update', pk=c.pk)}
                          for c in org.clusters.annotate(n=Count('properties', filter=Q(properties__is_active=True))).order_by('name')],
             'properties': [{'id': p.pk, 'name': p.name, 'resort': p.resort or '', 'is_active': p.is_active,
                             'cluster': p.cluster.name if p.cluster_id else None,
-                            'url': reverse('properties:profile-update', args=[p.pk])} for p in properties],
+                            'open': link('properties:profile-update', pk=p.pk)} for p in properties],
             'people': [{'name': u.get_full_name() or u.email, 'email': u.email, 'role': u.primary_role or '',
                         'manages': any(g.name in ('Owner', 'Admin') for g in u.groups.all())} for u in people],
             'can_edit': can_edit, 'can_add_users': can_manage_mappings(user),
-            'links': {'edit': reverse('properties:organization-update', args=[org.pk]),
-                      'cluster_new': reverse('properties:cluster-create') + f'?organization={org.pk}',
-                      'user_new': reverse('users:create')},
+            'links': {'edit': link('properties:organization-update', pk=org.pk),
+                      'cluster_new': link_for_url(reverse('properties:cluster-create') + f'?organization={org.pk}'),
+                      'user_new': link('users:create')},
         })

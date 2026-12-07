@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import dataops, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, profile, properties, users, views
+from apps.api.app import dataops, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, profile, properties, property_admin, users, views
 
 app_name = 'api-app'
 
@@ -53,6 +53,10 @@ urlpatterns = [
     path('portfolios/<int:pk>/delete/', properties.PortfolioDeleteView.as_view(), name='portfolio-delete'),
     path('organizations/', properties.OrganizationsView.as_view(), name='organizations'),
     path('organizations/<int:pk>/', properties.OrganizationView.as_view(), name='organization'),
+    path('attributes/', property_admin.AttributesView.as_view(), name='attributes'),
+    path('attributes/delete/', property_admin.AttributesDeleteView.as_view(), name='attributes-delete'),
+    path('entity/<str:kind>/new/', property_admin.EntityFormView.as_view(), name='entity-create'),
+    path('entity/<str:kind>/<int:pk>/', property_admin.EntityFormView.as_view(), name='entity-update'),
     path('profile/', profile.ProfileView.as_view(), name='profile'),
     path('profile/password/', profile.ProfilePasswordView.as_view(), name='profile-password'),
     path('users/', users.UsersView.as_view(), name='users'),

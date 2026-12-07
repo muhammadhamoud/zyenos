@@ -1,12 +1,14 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PageHeading } from '../../core/page-heading';
+import { GoLink } from '../../shared/go-link';
 import { PropertiesApi } from './properties.api';
 import { OrgDetail } from './properties.models';
 
 /** One organization (templates/properties/organization_detail.html): details, clusters, properties, people. */
 @Component({
   selector: 'app-organization',
+  imports: [GoLink],
   template: `
     @if (missing()) { <div class="dm-note"><i class="fas fa-info-circle"></i> This organization isn't available to you.</div> }
     @if (data(); as d) {
@@ -19,7 +21,7 @@ import { OrgDetail } from './properties.models';
                 <h1 class="text-lg font-semibold">{{ o.name }} <code class="text-sm font-normal text-slate-500">{{ o.code }}</code>@if (!o.is_active) { <span class="badge badge-warning">Inactive</span> }</h1>
                 @if (o['legal_name']) { <p class="text-sm text-slate-500">{{ o['legal_name'] }}</p> }
               </div>
-              @if (d.can_edit) { <a class="btn btn-secondary btn-sm" [href]="d.links['edit']"><i class="fas fa-pen text-xs"></i> Edit</a> }
+              @if (d.can_edit) { <a class="btn btn-secondary btn-sm" [appGo]="d.links['edit']"><i class="fas fa-pen text-xs"></i> Edit</a> }
             </div>
             <dl class="org-facts">
               <div><dt>Owner</dt><dd>{{ o['owner_name'] || '—' }}</dd></div>
@@ -36,7 +38,7 @@ import { OrgDetail } from './properties.models';
             @if (o['description']) { <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">{{ o['description'] }}</p> }
           </div></div>
           <div class="card">
-            <div class="card-header"><h2 class="section-title">Clusters</h2>@if (d.can_edit) { <a class="btn btn-secondary btn-sm" [href]="d.links['cluster_new']"><i class="fas fa-plus text-xs"></i> Add cluster</a> }</div>
+            <div class="card-header"><h2 class="section-title">Clusters</h2>@if (d.can_edit) { <a class="btn btn-secondary btn-sm" [appGo]="d.links['cluster_new']"><i class="fas fa-plus text-xs"></i> Add cluster</a> }</div>
             <div class="table-wrap"><table class="data-table">
               <thead><tr><th>ID</th><th>Cluster</th><th>Properties</th><th class="col-actions"></th></tr></thead>
               <tbody>
@@ -44,7 +46,7 @@ import { OrgDetail } from './properties.models';
                   <tr [class.opacity-50]="!c.is_active"><td><code class="text-xs">{{ c.code }}</code></td>
                     <td class="font-medium">{{ c.name }}@if (c.description) { <div class="text-xs font-normal text-slate-500">{{ c.description }}</div> }</td>
                     <td>{{ c.properties }}</td>
-                    <td class="col-actions">@if (d.can_edit) { <a class="btn btn-ghost btn-sm btn-icon" title="Edit" [href]="c.edit_url"><i class="fas fa-pen text-xs"></i></a> }</td></tr>
+                    <td class="col-actions">@if (d.can_edit) { <a class="btn btn-ghost btn-sm btn-icon" title="Edit" [appGo]="c.edit"><i class="fas fa-pen text-xs"></i></a> }</td></tr>
                 } @empty { <tr><td colspan="4" class="py-6 text-center text-slate-500">No cluster yet.</td></tr> }
               </tbody>
             </table></div>
@@ -56,7 +58,7 @@ import { OrgDetail } from './properties.models';
               <tbody>
                 @for (p of d.properties; track p.id) {
                   <tr [class.opacity-50]="!p.is_active"><td class="font-medium">{{ p.name }}</td><td><code class="text-xs">{{ p.resort }}</code></td><td>{{ p.cluster || '—' }}</td>
-                    <td class="col-actions"><a class="btn btn-ghost btn-sm btn-icon" title="Open" [href]="p.url"><i class="fas fa-arrow-right text-xs"></i></a></td></tr>
+                    <td class="col-actions"><a class="btn btn-ghost btn-sm btn-icon" title="Open" [appGo]="p.open"><i class="fas fa-arrow-right text-xs"></i></a></td></tr>
                 } @empty { <tr><td colspan="4" class="py-6 text-center text-slate-500">No property yet.</td></tr> }
               </tbody>
             </table></div>
@@ -70,7 +72,7 @@ import { OrgDetail } from './properties.models';
               <li class="flex items-center justify-between gap-2"><span class="min-w-0 truncate" [title]="u.email">@if (u.manages) { <i class="fas fa-shield-alt text-[11px] text-blue-600"></i> }{{ u.name }}</span><span class="text-xs text-slate-500">{{ u.role }}</span></li>
             } @empty { <li class="text-slate-500">Nobody has the whole organization yet.</li> }
           </ul>
-          @if (d.can_add_users) { <a class="btn btn-secondary btn-sm mt-4" [href]="d.links['user_new']"><i class="fas fa-user-plus text-xs"></i> Add a user</a> }
+          @if (d.can_add_users) { <a class="btn btn-secondary btn-sm mt-4" [appGo]="d.links['user_new']"><i class="fas fa-user-plus text-xs"></i> Add a user</a> }
         </div></aside>
       </div>
     }`,

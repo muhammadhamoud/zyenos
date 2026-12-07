@@ -5,7 +5,7 @@ pages, the hierarchy tree, copy between properties, standard mappings and the sp
 The Django views do the work, as in mapping_lists.py: this module sets them up and calls their own methods (form
 class, initial values, queryset scoped to the user, success URL, tree data, calendar context, StandardMappingView
 preview/start_apply, BulkMappingCopyView.run), so both front ends save the same way. A Django form travels as JSON
-(form_json): each field's kind, value, choices, help, disabled flag and errors; the Angular page draws it.
+(forms_json.form_json): each field's kind, value, choices, help, disabled flag and errors; the Angular page draws it.
 
     GET    /api/app/mappings/<domain>/<level>/new/?property=   the empty form (choices of that property)
     POST   /api/app/mappings/<domain>/<level>/new/             create            (Owner/Admin)
@@ -25,13 +25,12 @@ is the Django success URL with those filters, as an Angular route.
 import datetime
 import json
 
-from django import forms
 from django.db.models import ProtectedError
-from django.http import QueryDict
 from rest_framework import status as http
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
+from apps.api.app.forms_json import form_data, form_json
 from apps.api.app.mapping_lists import LEVELS, _config, _has
 from apps.api.app.mappings import MappingsAPIView, _scope_json
 from apps.api.app.navigation import link, link_for_url
@@ -48,80 +47,6 @@ FORM_VIEWS = {   # level -> (create view, update view, delete view)
 }
 RECORD_VIEWS = {'mapping': v.DomainMappingDetailView, 'detail': v.DomainDetailDetailView}
 MAPPED_CODES_SHOWN = 200
-
-
-# ---------------------------------------------------------------------------------------------------- form as JSON
-
-def _kind(field) -> str:
-    w = field.widget
-    if isinstance(w, forms.HiddenInput):
-        return 'hidden'
-    if isinstance(w, forms.CheckboxInput):
-        return 'checkbox'
-    if isinstance(w, (forms.CheckboxSelectMultiple, forms.SelectMultiple)):
-        return 'multi'
-    if isinstance(w, forms.RadioSelect):
-        return 'radio'
-    if isinstance(field, forms.ChoiceField):
-        return 'select'
-    if isinstance(field, forms.DateField):
-        return 'date'
-    if isinstance(field, (forms.IntegerField, forms.DecimalField, forms.FloatField)):
-        return 'number'
-    if isinstance(w, forms.Textarea):
-        return 'textarea'
-    return 'text'
-
-
-def _value(value, kind):
-    if kind == 'checkbox':
-        return bool(value)
-    if kind == 'multi':
-        return [str(x) for x in (value or [])]
-    if value is None:
-        return ''
-    if isinstance(value, (datetime.date, datetime.datetime)):
-        return value.isoformat()[:10]
-    return str(getattr(value, 'pk', value))
-
-
-def form_json(form, labels=None) -> dict:
-    """Every visible field of a Django form: what the Angular form needs to draw it, with the bound errors."""
-    labels = labels or {}
-    fields = []
-    for name, field in form.fields.items():
-        kind = _kind(field)
-        if kind == 'hidden':
-            continue
-        out = {
-            'name': name, 'label': labels.get(name) or str(field.label or name.replace('_', ' ').capitalize()),
-            'kind': kind, 'value': _value(form[name].value(), kind), 'required': field.required,
-            'disabled': field.disabled, 'help': str(field.help_text or ''),
-            'errors': [str(e) for e in form.errors.get(name, [])],
-            'status': name in STATUS_FIELDS, 'wide': kind == 'textarea' or name == 'notes',
-        }
-        if kind in ('select', 'multi', 'radio'):
-            out['choices'] = [{'value': str(val), 'label': str(label)} for val, label in field.choices if str(val) != '']
-            out['empty'] = str(getattr(field, 'empty_label', None) or '') if kind == 'select' else ''
-        if getattr(field, 'max_length', None):
-            out['max_length'] = field.max_length
-        fields.append(out)
-    return {'fields': fields, 'errors': [str(e) for e in form.non_field_errors()]}
-
-
-def form_data(data) -> QueryDict:
-    """The JSON body as the POST data a Django form expects (a ticked box is 'on', an unticked one is left out)."""
-    qd = QueryDict(mutable=True)
-    for key, value in (data or {}).items():
-        if value is None or value is False:
-            continue
-        if value is True:
-            qd[key] = 'on'
-        elif isinstance(value, list):
-            qd.setlist(key, [str(x) for x in value])
-        else:
-            qd[key] = str(value)
-    return qd
 
 
 def _route(url: str | None) -> str | None:
@@ -167,7 +92,7 @@ class MappingFormView(MappingsAPIView):
         detail_route = link(f'settings_mappings:{LEVELS[level][4]}', domain=domain, pk=obj.pk)['route'] if obj and LEVELS[level][4] else None
         return {
             'domain': _domain(domain, config), 'level': level, 'id': obj.pk if obj else None,
-            'title': view.page_title, 'form': form_json(form, STATUS_FIELDS),
+            'title': view.page_title, 'form': form_json(form, STATUS_FIELDS, STATUS_FIELDS, ('notes',)),
             'from_database': bool(obj is not None and is_from_opera(obj)),
             'can_delete': obj is not None and FORM_VIEWS[level][2] is not None,
             'back': _route(view.get_root_list_url_with_filters() if level in ('mapping', 'detail')

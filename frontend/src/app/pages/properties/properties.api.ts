@@ -1,3 +1,4 @@
+import { Link } from '../../core/models';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { OrgDetail, OrgItem, PortfolioFormData, Portfolios, Profiles } from './properties.models';
@@ -22,6 +23,6 @@ export class PropertiesApi {
     return this.http.post<{ id: number; name: string }>(pk ? `/api/app/portfolios/${pk}/` : '/api/app/portfolios/', body);
   }
   deletePortfolio(pk: number) { return this.http.post(`/api/app/portfolios/${pk}/delete/`, {}); }
-  organizations() { return this.http.get<{ can_add: boolean; new_url: string; items: OrgItem[] }>('/api/app/organizations/'); }
+  organizations() { return this.http.get<{ can_add: boolean; new: Link; items: OrgItem[] }>('/api/app/organizations/'); }
   organization(pk: number) { return this.http.get<OrgDetail>(`/api/app/organizations/${pk}/`); }
 }

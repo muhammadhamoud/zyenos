@@ -837,3 +837,77 @@ class AppMappingFormApiTests(TestCase):
         p = c.post('/api/app/mappings/standard/', {'template': self.p1.pk, 'action': 'preview'}, content_type='application/json')
         self.assertEqual(p.status_code, 200, p.content)
         self.assertIn('Copy Hotel', [x['name'] for x in p.json()['preview']['rows']])
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppPropertyAdminApiTests(TestCase):
+    """Attributes (Owner/Admin), organizations (site team adds, Owner/Admin of the whole organization edits), clusters."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property, PropertyAttribute, PropertyAttributeValue
+        from apps.usermanagement.users.models import User, UserOrganizationAccess, UserPropertyAccess
+        cls.org = Organization.objects.create(name='Adm Org', slug='adm-org', code='ADMORG')
+        cls.other = Organization.objects.create(name='Far Org', slug='far-org', code='FARORG')
+        cls.p1 = Property.objects.create(organization=cls.org, code='AD1', name='Admin Hotel', resort='ADM1')
+        cls.region = PropertyAttribute.objects.create(organization=cls.org, key='zone_x', label='Zone X', data_type='text')
+        cls.brand = PropertyAttribute.objects.create(organization=cls.org, key='brand_x', label='Brand X', data_type='text')
+        PropertyAttributeValue.objects.create(property=cls.p1, attribute=cls.region, value='GCC')
+        cls.site = User.objects.create_superuser(email='site@example.com', username='site', password='x')
+        cls.admin = User.objects.create_user(email='aadmin@example.com', username='aadmin', password='x')
+        cls.viewer = User.objects.create_user(email='aviewer@example.com', username='aviewer', password='x')
+        cls.admin.groups.add(Group.objects.get_or_create(name='Admin')[0])
+        cls.viewer.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        for u in (cls.admin, cls.viewer):
+            UserPropertyAccess.objects.create(user=u, property=cls.p1)
+        UserOrganizationAccess.objects.create(user=cls.admin, organization=cls.org)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def test_attributes(self):
+        v = self.login(self.viewer)
+        d = v.get('/api/app/attributes/').json()
+        self.assertTrue({'Zone X', 'Brand X'} <= {r['label'] for r in d['rows']})   # with the seeded defaults
+        self.assertFalse(d['can_manage'])
+        self.assertEqual([r['label'] for r in v.get('/api/app/attributes/', {'q': 'zone x'}).json()['rows']], ['Zone X'])
+        self.assertEqual(v.get('/api/app/entity/attribute/new/').status_code, 403)
+        self.assertEqual(v.post('/api/app/attributes/delete/', {'ids': [self.region.pk]}, content_type='application/json').status_code, 403)
+        a = self.login(self.admin)
+        bad = a.post('/api/app/entity/attribute/new/', {'organization': self.org.pk, 'label': 'Tier', 'data_type': 'choice',
+                                                        'sort_order': 0, 'is_active': True}, content_type='application/json')
+        self.assertEqual(bad.status_code, 400)                        # a choice attribute needs values
+        r = a.post('/api/app/entity/attribute/new/', {'organization': self.org.pk, 'label': 'Tier', 'data_type': 'choice',
+                   'choices_text': 'A\nB', 'sort_order': 0, 'is_active': True}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['next'], r.json()['message']), ('/attributes', 'Attribute "Tier" saved (key: tier).'))
+        e = a.get(f'/api/app/entity/attribute/{self.region.pk}/').json()
+        self.assertTrue({f['name']: f for f in e['form']['fields']}['organization']['disabled'])
+        b = a.post('/api/app/attributes/delete/', {'ids': [self.region.pk, self.brand.pk]}, content_type='application/json').json()
+        self.assertEqual(b['message'], '2 attributes (Brand X, Zone X) and 1 value deleted.')
+        self.assertEqual(a.post('/api/app/attributes/delete/', {'ids': []}, content_type='application/json').status_code, 400)
+
+    def test_organizations_and_clusters(self):
+        a = self.login(self.admin)
+        self.assertEqual(a.get('/api/app/entity/organization/new/').status_code, 403)          # site team only
+        self.assertEqual(a.get(f'/api/app/entity/organization/{self.other.pk}/').status_code, 403)
+        r = a.post(f'/api/app/entity/organization/{self.org.pk}/', {'name': 'Adm Org', 'code': 'ADMORG', 'legal_name': 'Adm LLC',
+                   'business_type': 'hotel_group', 'is_active': True}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['next'], f'/organizations/{self.org.pk}')
+        c = a.post('/api/app/entity/cluster/new/?next=/properties/properties/new/', {'organization': self.org.pk, 'name': 'Jumeirah',
+                   'is_active': True}, content_type='application/json')
+        self.assertEqual(c.status_code, 200, c.content)
+        self.assertIn('cluster=', c.json()['next'])                   # back to the property form with it chosen
+        self.assertEqual(self.login(self.viewer).get('/api/app/entity/cluster/new/').status_code, 403)
+        s = self.login(self.site)
+        n = s.post('/api/app/entity/organization/new/', {'name': 'New Co', 'business_type': 'hotel_group', 'is_active': True}, content_type='application/json')
+        self.assertEqual(n.status_code, 200, n.content)
+        self.assertEqual(n.json()['message'], 'Organization New Co added.')
+        from apps.properties.core.models import Organization
+        self.assertEqual(Organization.objects.get(name='New Co').code, 'NEW-CO')   # derived from the name
+        detail = s.get(f'/api/app/organizations/{self.org.pk}/').json()
+        self.assertEqual(detail['links']['edit']['route'], f'/organizations/{self.org.pk}/edit')

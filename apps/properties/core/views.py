@@ -398,21 +398,23 @@ class PropertyAttributeBulkDeleteView(SettingsManageMixin, PropertyAttributeQuer
     """POST ids: delete the ticked attributes and their values at once (only attributes the user may manage),
     then back to the list with its search and filters."""
 
-    def post(self, request):
-        back = safe_next_url(request, 'properties:attribute-list')
-        ids = [int(i) for i in request.POST.getlist('ids') if str(i).isdigit()]
+    def delete_ids(self, ids) -> tuple[str, str]:
+        """Delete these attributes (those the user may manage) and their values; (message level, message)."""
         qs = self.get_queryset().filter(pk__in=ids)
         found = list(qs.values_list('label', flat=True))
         if not found:
-            messages.info(request, 'Tick the attributes to delete first.')
-            return redirect(back)
+            return 'info', 'Tick the attributes to delete first.'
         values = PropertyAttributeValue.objects.filter(attribute__in=qs).count()
         with transaction.atomic():
             qs.delete()
         names = ', '.join(sorted(set(found))[:5]) + ('…' if len(set(found)) > 5 else '')
-        messages.success(request, f'{len(found)} attribute{"s" if len(found) != 1 else ""} ({names}) and '
-                                  f'{values:,} value{"s" if values != 1 else ""} deleted.')
-        return redirect(back)
+        return 'success', (f'{len(found)} attribute{"s" if len(found) != 1 else ""} ({names}) and '
+                           f'{values:,} value{"s" if values != 1 else ""} deleted.')
+
+    def post(self, request):
+        level, message = self.delete_ids([int(i) for i in request.POST.getlist('ids') if str(i).isdigit()])
+        getattr(messages, level)(request, message)
+        return redirect(safe_next_url(request, 'properties:attribute-list'))
 
 
 class PropertyProfileListView(PropertyBreadcrumbMixin, LoginRequiredMixin, TemplateView):
