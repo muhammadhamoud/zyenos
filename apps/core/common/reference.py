@@ -15,6 +15,14 @@ DEFAULT_CURRENCY = 'AED'
 DEFAULT_TIMEZONE = 'Asia/Dubai'
 CACHE_SECONDS = 600
 
+# Country code -> time zone for a new property whose time zone is not given (property import).
+COUNTRY_TIMEZONES = {
+    'AE': 'Asia/Dubai', 'SA': 'Asia/Riyadh', 'QA': 'Asia/Qatar', 'OM': 'Asia/Muscat', 'BH': 'Asia/Bahrain',
+    'KW': 'Asia/Kuwait', 'EG': 'Africa/Cairo', 'JO': 'Asia/Amman', 'GR': 'Europe/Athens', 'TR': 'Europe/Istanbul',
+    'ET': 'Africa/Addis_Ababa', 'GB': 'Europe/London', 'FR': 'Europe/Paris', 'IT': 'Europe/Rome',
+    'ES': 'Europe/Madrid', 'DE': 'Europe/Berlin', 'MV': 'Indian/Maldives',
+}
+
 # Old free-text values seen in portal.properties.country -> ISO code.
 COUNTRY_ALIASES = {'uae': 'AE', 'u.a.e.': 'AE', 'emirates': 'AE', 'ksa': 'SA', 'uk': 'GB', 'usa': 'US'}
 

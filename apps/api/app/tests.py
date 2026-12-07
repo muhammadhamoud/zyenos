@@ -1219,3 +1219,137 @@ class AppPlanningApiTests(TestCase):
         self.assertEqual(bad.status_code, 400)                                  # no system forecast run yet
         tpl = m.get('/api/app/planning/forecast/template/', {'version': version.pk, 'granularity': 'month'})
         self.assertIn(tpl.status_code, (200, 400))
+
+
+class AppPropertyImportApiTests(TestCase):
+    """Import properties from Excel (replaces the import_properties command): site owner only, one template per
+    organization with that organization's attribute columns, all or nothing."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property, PropertyAttribute
+        from apps.usermanagement.users.models import User, UserOrganizationAccess
+        cls.org = Organization.objects.create(name='Import Org', slug='import-org', code='IMPORG')
+        cls.other = Organization.objects.create(name='Other Org', slug='other-org', code='OTHORG')
+        cls.p1 = Property.objects.create(organization=cls.org, code='IMP1', name='Import Hotel', resort='IMPH1', total_rooms=50)
+        cls.p9 = Property.objects.create(organization=cls.other, code='OTH9', name='Other Hotel', resort='OTHH9')
+        cls.brand = PropertyAttribute.objects.create(organization=cls.org, key='brand_z', label='Brand Z', data_type='choice',
+                                                     choices=['Tryp', 'Ciel'])
+        cls.opened = PropertyAttribute.objects.create(organization=cls.org, key='opened_z', label='Opened Z', data_type='date')
+        cls.managed = PropertyAttribute.objects.create(organization=cls.org, key='managed_z', label='Managed Z', data_type='boolean')
+        PropertyAttribute.objects.create(organization=cls.other, key='region_o', label='Region O', data_type='text')
+        cls.site = User.objects.create_superuser(email='isite@example.com', username='isite', password='x')
+        cls.admin = User.objects.create_user(email='iadmin@example.com', username='iadmin', password='x')
+        cls.admin.groups.add(Group.objects.get_or_create(name='Admin')[0])
+        UserOrganizationAccess.objects.create(user=cls.admin, organization=cls.org)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def template(self, c, org, existing=1):
+        import io
+        from openpyxl import load_workbook
+        r = c.get(f'/api/app/properties/import/template/?organization={org.pk}&existing={existing}')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertIn('spreadsheetml', r['Content-Type'])
+        return load_workbook(io.BytesIO(r.content))
+
+    def upload(self, c, wb, action, name='f.xlsx', **extra):
+        import io
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        if not isinstance(wb, bytes):
+            out = io.BytesIO()
+            wb.save(out)
+            wb = out.getvalue()
+        return c.post('/api/app/properties/import/', {'action': action, 'file': SimpleUploadedFile(name, wb), **extra})
+
+    def test_site_owner_only(self):
+        a = self.login(self.admin)
+        self.assertEqual(a.get('/api/app/properties/import/').status_code, 403)
+        self.assertEqual(a.get(f'/api/app/properties/import/template/?organization={self.org.pk}').status_code, 403)
+        self.assertEqual(a.post('/api/app/properties/import/', {'action': 'check'}).status_code, 403)
+        d = self.login(self.site).get('/api/app/properties/import/').json()
+        org = {o['code']: o for o in d['organizations']}['IMPORG']
+        self.assertEqual((org['attributes'], org['properties']), (3 + 14, 1))   # + the standard attributes every organization gets
+        self.assertEqual(d['links']['back']['route'], '/properties/new')
+        self.assertEqual(self.login(self.site).get('/api/app/properties/new/').json()['import']['route'], '/properties/import')
+
+    def test_template_has_the_organizations_attribute_columns(self):
+        s = self.login(self.site)
+        ws = self.template(s, self.org)['Properties']
+        header = [c.value for c in ws[1]]
+        self.assertEqual(header[:3], ['Resort code *', 'Name', 'Code'])
+        self.assertEqual(header[11:14], ['Brand Z', 'Managed Z', 'Opened Z'])  # after the 11 detail columns, by sort order
+        self.assertIn('Booking.com ID', header)                    # a standard attribute
+        self.assertNotIn('Region O', header)                      # another organization's attribute
+        self.assertEqual(ws['A2'].value, 'IMPH1')                  # its existing property, pre-filled
+        self.assertIsNone(self.template(s, self.org, existing=0)['Properties']['A2'].value)
+        self.assertIn('Region O', [c.value for c in self.template(s, self.other)['Properties'][1]])
+        self.assertEqual(s.get('/api/app/properties/import/template/').status_code, 400)
+
+    def test_check_then_import_creates_and_updates(self):
+        from apps.properties.core.models import Property, PropertyAttributeValue
+        s = self.login(self.site)
+        wb = self.template(s, self.org)
+        ws = wb['Properties']
+        header = [c.value for c in ws[1]]
+        col = {h: i + 1 for i, h in enumerate(header)}
+        ws.cell(2, col['Rooms'], 60)
+        ws.cell(2, col['Brand Z'], 'tryp')                          # choice, any case
+        for c, v in {'Resort code *': 'impn2', 'Name': 'New Import', 'Country': 'AE', 'Currency': 'AED', 'Rooms': 120,
+                     'Cluster': 'JVC', 'Managed Z': 'Y', 'Opened Z': '2025-11-15'}.items():
+            ws.cell(3, col[c], v)
+        r = self.upload(s, wb, 'check', mappings='')
+        self.assertEqual(r.status_code, 200, r.content)
+        rep = r.json()['report']
+        self.assertEqual((rep['created'], rep['updated'], rep['saved']), (1, 1, False))
+        self.assertFalse(Property.objects.filter(resort='IMPN2').exists())     # check saves nothing
+        r = self.upload(s, wb, 'load', mappings='')
+        self.assertEqual(r.status_code, 200, r.content)
+        new = Property.objects.get(resort='IMPN2')
+        self.assertEqual((new.code, new.organization, new.timezone, new.cluster.name, new.total_rooms),
+                         ('IMPN2', self.org, 'Asia/Dubai', 'JVC', 120))         # code = resort code, zone from the country
+        vals = dict(PropertyAttributeValue.objects.filter(property=new).values_list('attribute__key', 'value'))
+        self.assertEqual((vals['managed_z'], vals['opened_z']), ('true', '2025-11-15'))
+        self.p1.refresh_from_db()
+        self.assertEqual(self.p1.total_rooms, 60)
+        self.assertEqual(self.p1.attribute_values.get(attribute=self.brand).value, 'Tryp')
+        again = self.upload(s, self.template(s, self.org), 'load').json()['report']
+        self.assertEqual((again['created'], again['updated'], again['unchanged']), (0, 0, 2))   # its own export changes nothing
+
+    def test_all_or_nothing_and_refusals(self):
+        from apps.properties.core.models import Property
+        s = self.login(self.site)
+        wb = self.template(s, self.org, existing=0)
+        ws = wb['Properties']
+        col = {c.value: i + 1 for i, c in enumerate(ws[1])}
+        ws.cell(2, col['Resort code *'], 'GOOD1'); ws.cell(2, col['Name'], 'Good'); ws.cell(2, col['Country'], 'AE')
+        ws.cell(2, col['Currency'], 'AED'); ws.cell(2, col['Rooms'], 10)
+        ws.cell(3, col['Resort code *'], 'OTHH9')                                   # another organization's resort
+        ws.cell(4, col['Resort code *'], 'BAD4'); ws.cell(4, col['Brand Z'], 'Hilton'); ws.cell(4, col['Name'], 'Bad')
+        r = self.upload(s, wb, 'load')
+        self.assertEqual(r.status_code, 400)
+        errors = ' | '.join(r.json()['report']['errors'])
+        self.assertIn('Row 3: OTHH9 belongs to OTHORG', errors)
+        self.assertIn('Row 4: BAD4 Brand Z: choose one of Tryp, Ciel', errors)
+        self.assertIn('Row 4: Country is required.', errors)
+        self.assertFalse(Property.objects.filter(resort='GOOD1').exists())
+        ws.cell(1, 1).value = 'Wrong'
+        self.assertIn('the Resort code column is missing', self.upload(s, wb, 'check').json()['report']['errors'][-1])
+        self.assertIn('not an Excel', self.upload(s, b'nonsense', 'check').json()['failure'])
+
+    def test_csv_with_the_template_headers(self):
+        from apps.properties.core.models import Property
+        s = self.login(self.site)
+        body = 'Resort code,Name,Country,Currency,Rooms,Brand Z,Opened Z\nCSV1,Csv Hotel,AE,AED,33,Ciel,11/15/2025\n'.encode()
+        self.assertIn('Choose the organization', self.upload(s, body, 'load', name='p.csv').json()['failure'])
+        r = self.upload(s, body, 'load', name='p.csv', organization=self.org.pk)
+        self.assertEqual(r.status_code, 200, r.content)
+        p = Property.objects.get(resort='CSV1')
+        self.assertEqual(dict(p.attribute_values.values_list('attribute__key', 'value')),
+                         {'brand_z': 'Ciel', 'opened_z': '2025-11-15'})
+        bad = self.upload(s, 'Resort code,Colour\nX1,red\n'.encode(), 'check', name='p.csv', organization=self.org.pk)
+        self.assertIn('column "Colour"', bad.json()['report']['errors'][0])

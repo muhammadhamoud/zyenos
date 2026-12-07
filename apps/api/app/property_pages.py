@@ -142,7 +142,8 @@ class PropertyCreateView(AppAPIView):
             return {'step': 1, 'can_create_manually': bool(ctx.get('can_create_manually')),
                     'resorts': [{k: r.get(k) or '' for k in ('resort', 'name', 'chain_code', 'city', 'country_code', 'currency_code')}
                                 for r in ctx.get('resorts') or []],
-                    'setup': link('properties:property-setup')}
+                    'setup': link('properties:property-setup'),
+                    'import': link('properties:property-import')}
         form = ctx['form']
         org = form['organization'].value()
         return {

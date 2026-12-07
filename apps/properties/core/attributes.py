@@ -27,7 +27,7 @@ BOOLEAN_FALSE = {'false', 'no', 'n', '0'}
 _T = PropertyAttribute.DataType
 
 # The standard attributes every organization gets: (key, label, type, offered as a filter).
-# Keys match the ones import_properties creates, so values, SQL and Power BI line up.
+# Keys match the ones the old import_properties command created, so values, SQL and Power BI line up.
 # The Standard organization holds the live copy (seeded from this list by setup_standard); new
 # organizations copy the Standard's definitions, so a label or attribute added there spreads.
 STANDARD_ATTRIBUTES = [

@@ -7,7 +7,6 @@ only adds what is missing.
     python manage.py setup_portal --only standard,opera   # some steps only (see --list)
     python manage.py setup_portal --admin-email me@example.com          # + first site owner
           (password from the DJANGO_SUPERUSER_PASSWORD environment variable, never on the command line)
-    python manage.py setup_portal --properties-csv ..\\..\\data\\properties.csv --organization HAMOUD
     python manage.py setup_portal --standard-from DXBJV  # Standard organization from a real property
 
 Steps, in order: database, migrate, cache, roles, admin, standard, properties, opera, dashboard,
@@ -52,8 +51,6 @@ class Command(BaseCommand):
         parser.add_argument('--admin-email', help='Create this site owner when there is none (password: DJANGO_SUPERUSER_PASSWORD).')
         parser.add_argument('--standard-from', action='append', default=[],
                             help='Property (resort) the Standard organization takes its standards from (repeatable).')
-        parser.add_argument('--properties-csv', help='Import properties from this CSV (see README, Importing real properties).')
-        parser.add_argument('--organization', help='Organization code for --properties-csv.')
 
     # ------------------------------------------------------------------ driver
     def handle(self, *args, **o):
@@ -218,15 +215,10 @@ class Command(BaseCommand):
         std_org = standard_codes()[0]
         real = Property.objects.exclude(organization__code=std_org)
         orgs = Organization.objects.exclude(code=std_org).count()
-        csv = self.o['properties_csv']
-        if csv and not self.check:
-            args = [csv] + (['--organization', self.o['organization']] if self.o['organization'] else [])
-            call_command('import_properties', *args, stdout=self.stdout)
-            return DONE, f'{orgs} organizations, {real.count()} properties after the import', ''
         if not real.exists():
             return TODO, f'{orgs} organizations, no properties', (
                 'create an organization (/properties/organizations/new/), then properties: '
-                'New property (from Opera, by hand, or Load from Excel), or --properties-csv / import_properties')
+                'New property (from Opera, by hand, Import properties from Excel, or Load from Excel)')
         return OK, f'{orgs} organizations, {real.count()} properties ({real.filter(is_active=True).count()} active)', ''
 
     def step_opera(self):

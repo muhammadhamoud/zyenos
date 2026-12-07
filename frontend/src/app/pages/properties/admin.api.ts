@@ -25,13 +25,17 @@ export interface PropertyPage {
 export interface Resort { resort: string; name: string; chain_code: string; city: string; country_code: string; currency_code: string; }
 export interface MappingSource { key: string; label: string; hint: string; }
 export interface NewProperty {
-  step: 1 | 2; can_create_manually?: boolean; resorts?: Resort[]; setup?: Link;
+  step: 1 | 2; can_create_manually?: boolean; resorts?: Resort[]; setup?: Link; import?: Link;
   manual?: boolean; opera?: { resort: string; name: string }; form?: DjangoForm; mapping_fields?: string[]; mapping_sources?: MappingSource[];
   can_add_organization?: boolean; can_add_cluster?: boolean; links?: { organization: Link; cluster: Link };
 }
 export interface SetupReport { errors: string[]; error_count: number; lines: string[]; saved: boolean; created: number; updated: number; unchanged: number; }
 export interface SetupPage { gen: DjangoForm; upload: DjangoForm; report: SetupReport | null; checked: boolean; failure: string; message: string;
   mapping_sources: MappingSource[]; back: Link; }
+/* ---- import properties from Excel (apps/api/app/property_import.py) ---- */
+export interface ImportOrganization { id: number; code: string; name: string; attributes: number; properties: number; }
+export interface ImportPage { organizations: ImportOrganization[]; links: { back: Link; attributes: Link; setup: Link }; }
+export interface ImportResult { report: SetupReport | null; checked: boolean; failure: string; }
 
 @Injectable({ providedIn: 'root' })
 export class PropertyAdminApi {
@@ -61,6 +65,12 @@ export class PropertyAdminApi {
       { responseType: 'blob', observe: 'response', headers: { Accept: 'application/json, */*' } });
   }
   load(form: FormData) { return this.http.post<SetupPage>('/api/app/properties/setup/', form); }
+  importPage() { return this.http.get<ImportPage>('/api/app/properties/import/'); }
+  importTemplate(organization: number, existing: boolean) {
+    return this.http.get('/api/app/properties/import/template/', { params: { organization, existing: existing ? 1 : 0 },
+      responseType: 'blob', observe: 'response', headers: { Accept: 'application/json, */*' } });
+  }
+  importFile(form: FormData) { return this.http.post<ImportResult>('/api/app/properties/import/', form); }
 }
 
 /** Go to a page the API names ({route, href}): inside the app when ported, else the Django page. The message

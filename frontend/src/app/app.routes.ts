@@ -85,6 +85,8 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/properties/property-new').then(m => m.PropertyNewPage) },
       { path: 'properties/setup', title: 'Load from Excel', data: { heading: 'Load from Excel', subtitle: 'Set up or update many properties and their standards at once.' },
         loadComponent: () => import('./pages/properties/property-setup').then(m => m.PropertySetupPage) },
+      { path: 'properties/import', title: 'Import properties', data: { heading: 'Import properties', subtitle: "Create or update one or many properties from an Excel list, with the organization's attributes." },
+        loadComponent: () => import('./pages/properties/property-import').then(m => m.PropertyImportPage) },
       { path: 'properties/:id', title: 'Property', data: { heading: 'Property' },
         loadComponent: () => import('./pages/properties/property-page').then(m => m.PropertyPagePage) },
       { path: 'portfolios', title: 'Portfolios', data: { heading: 'Portfolios', subtitle: 'Group properties so you can review and map settings for several properties at once.' },

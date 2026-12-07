@@ -144,7 +144,6 @@ Useful options:
 python manage.py setup_portal --list                                 # the steps
 python manage.py setup_portal --only standard,opera                  # some steps only
 python manage.py setup_portal --standard-from DXBJV                  # Standard built from a real, well-mapped property
-python manage.py setup_portal --properties-csv ..\..\data\properties.csv --organization HAMOUD
 $env:DJANGO_SUPERUSER_PASSWORD = "…"; python manage.py setup_portal --admin-email you@example.com
 ```
 
@@ -207,7 +206,7 @@ So the order to set up a new client is: build the Standard once, create the clie
 | From Opera | A resort the loader already loads: name, rooms, country and currency come from Opera | *Properties > New property*, pick the resort |
 | By hand (site owner) | A property before its Opera data arrives | *New property > Create by hand* |
 | Load from Excel (site owner) | Many properties at once, with their attributes and all their mappings | *New property > Load from Excel* (`/properties/properties/setup/`) |
-| CSV import | A first bulk load from an existing property list | `python manage.py import_properties file.csv --dry-run`, then without `--dry-run` |
+| Import from Excel (site owner) | A list of properties (one or many) with the organization's attribute columns | *New property > Import properties* (`/app/properties/import`): download the organization's template, fill it in, *Check*, then *Import* |
 
 Each way ends the same: the property's source codes are read from Opera when its resort is there, and the mappings are applied from the source you chose (section 7).
 
@@ -469,7 +468,6 @@ Rate codes are synced after segmentations and origins, which they link to. Codes
 | `app_schemas [--move]` | Where the mapping, Power BI and data-ops tables are; move them to their schemas | No without `--move` (`migrate` also moves them) |
 | `run_jobs [--once]` | Run background jobs (syncs, standard mappings) in their own process when `JOBS_MODE=worker`; with the default `thread` the web server runs them | Yes |
 | `setup_standard [--from RESORT] --commit` | Create or complete the Standard organization | No, dry run |
-| `import_properties FILE [--organization CODE] [--dry-run]` | Create or update properties from a CSV | Yes |
 | `sync_opera_codes [--resort X] [--domain D] --commit` | Read new source codes from Opera, then map them | No, dry run |
 | `fill_source_systems [--commit]` | Set the source system (Opera, else PMS) on mapping codes that have none | No, dry run |
 | `apply_standard_mappings --resort X [--from Y] --commit` | Give a property the standard hierarchy and map its unmapped codes | No, dry run |

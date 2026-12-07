@@ -55,6 +55,11 @@ import { Snackbar } from '../../shared/snackbar';
                 <p class="mt-1 text-sm text-slate-500">One locked workbook for one or many properties: details, attributes, standards and code mappings for every domain. Generate it, fill it in, load it back to create or update them at once. Site owner only.</p></div>
               <a class="btn btn-secondary btn-sm whitespace-nowrap" [appGo]="d.setup"><i class="fas fa-file-excel text-xs"></i> Load from Excel</a>
             </div></div>
+            <div class="card mt-4"><div class="card-body flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0"><h2 class="font-semibold">Or import a property list from Excel</h2>
+                <p class="mt-1 text-sm text-slate-500">One row per property, with the organization's own attribute columns: download the organization's template, fill in one or many properties, load it back to create or update them. Site owner only.</p></div>
+              <a class="btn btn-secondary btn-sm whitespace-nowrap" [appGo]="d.import"><i class="fas fa-file-import text-xs"></i> Import properties</a>
+            </div></div>
           }
         } @else {
           <form class="card" (submit)="save($event)">

@@ -43,6 +43,7 @@ ANGULAR_ROUTES = {
     'properties:property-update': '/properties/{pk}',
     'properties:property-create': '/properties/new',
     'properties:property-setup': '/properties/setup',
+    'properties:property-import': '/properties/import',   # Angular only (no Django page)
     'properties:attribute-list': '/attributes',
     'properties:attribute-create': '/attributes/new',
     'properties:attribute-update': '/attributes/{pk}',
