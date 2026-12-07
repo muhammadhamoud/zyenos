@@ -61,7 +61,7 @@ def page_heading(context):
         label = crumb[0] if isinstance(crumb, (list, tuple)) else crumb
         if label:
             return label
-    return context.get('APP_NAME') or 'Zyenos'
+    return context.get('APP_NAME') or 'Zyenth'
 
 
 @register.simple_tag

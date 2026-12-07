@@ -140,7 +140,7 @@ def build_template(organization, *, include_existing=True, user=None) -> bytes:
         cell.font = head_font
         cell.alignment = Alignment(vertical='center')
         if hint:
-            cell.comment = Comment(hint, 'Zyenos')
+            cell.comment = Comment(hint, 'Zyenth')
         ws.column_dimensions[get_column_letter(c)].width = width
 
     fills = {k: PatternFill('solid', fgColor=v) for k, v in FILL.items()}

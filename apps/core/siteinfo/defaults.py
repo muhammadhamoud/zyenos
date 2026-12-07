@@ -9,7 +9,7 @@ from django.conf import settings
 
 
 def site_name() -> str:
-    return getattr(settings, 'APP_NAME', '') or 'Zyenos'
+    return getattr(settings, 'APP_NAME', '') or 'Zyenth'
 
 
 def slogan() -> str:

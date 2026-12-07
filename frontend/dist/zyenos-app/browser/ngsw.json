@@ -1,6 +1,6 @@
 {
   "configVersion": 1,
-  "timestamp": 1796661613965,
+  "timestamp": 1796662252075,
   "index": "/index.html",
   "assetGroups": [
     {
@@ -184,7 +184,7 @@
     "/icons/icon-512.png": "ade3ce6398806c74d596466cf63a040c66594aad",
     "/icons/icon-maskable-192.png": "abecf6d0074c3357bc1c7e980d059459741a9796",
     "/icons/icon-maskable-512.png": "27e0f0c63b13c4480aef59ba99eacf5c7300e4c0",
-    "/index.html": "72b4c8c1bc8a9f72e72e78625c906d95776b7c6f",
+    "/index.html": "37a95de13c093ad079e4263114b7bb74f0d072f7",
     "/main-2QBFIMWF.js": "53a05c9e98ceb2d52b51cde312e36a4efdaecb38",
     "/scripts-7MFGE7RJ.js": "1e9c91d029145a3286cd6072b3e8e8f22d5e933e",
     "/styles-B6GERVWO.css": "f7168d876878b12a7643fec41fdfaf9158f3d6a0"

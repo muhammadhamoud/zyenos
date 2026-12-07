@@ -293,7 +293,7 @@ ANGULAR_FRONTEND = os.getenv('ANGULAR_FRONTEND', 'True').lower() in ('1', 'true'
 LOGIN_REDIRECT_URL = '/app/' if ANGULAR_FRONTEND else 'analytics:metrics'   # the Dashboard page
 LOGOUT_REDIRECT_URL = 'login'
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Zyenos <noreply@example.com>')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Zyenth <noreply@example.com>')
 # SMTP (used when EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend), e.g. welcome e-mails.
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost')
 EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
@@ -387,8 +387,8 @@ SIMPLE_JWT = {
 }
 
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'Zyenos API',
-    'DESCRIPTION': 'API for Zyenos dashboard, mobile and integration clients.',
+    'TITLE': 'Zyenth API',
+    'DESCRIPTION': 'API for Zyenth dashboard, mobile and integration clients.',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
 }

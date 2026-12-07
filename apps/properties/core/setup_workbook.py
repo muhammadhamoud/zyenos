@@ -451,7 +451,7 @@ def build_workbook(*, properties, new_count=0, organization=None, source='peers'
             cell.alignment = Alignment(vertical='center')
             cell.protection = locked_p
             if col.hint:
-                cell.comment = Comment(('Required. ' if col.kind == 'req' else '') + col.hint, 'Zyenos')
+                cell.comment = Comment(('Required. ' if col.kind == 'req' else '') + col.hint, 'Zyenth')
             ws.column_dimensions[get_column_letter(c)].width = col.width
         for r in range(2, last + 1):
             vals, lock = rows[r - 2] if r - 2 < len(rows) else ({}, set())
