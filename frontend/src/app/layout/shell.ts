@@ -114,6 +114,23 @@ export class Shell {
     root.classList.add(v ? 'sidebar-expanded' : 'sidebar-collapsed');
   }
 
+  /** Refresh button: the shell's data (SessionStore.refreshAll), then the page is re-created (the outlet sits in a
+   *  keyed block) so it loads its data again: new properties, counts and figures, with no browser reload. */
+  readonly pageKey = signal(0);
+  readonly refreshing = signal(false);
+  async refresh() {
+    if (this.refreshing()) return;
+    this.refreshing.set(true);
+    try {
+      await this.session.refreshAll();
+      this.pageKey.update(k => k + 1);
+    } catch {
+      // Signed out meanwhile, or the server is down: the page's own calls will say so.
+    } finally {
+      this.refreshing.set(false);
+    }
+  }
+
   toggleTheme() { this.theme.set(this.theme.isDark() ? 'light' : 'dark'); }
 
   private savedSidebar(): boolean {

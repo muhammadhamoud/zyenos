@@ -63,6 +63,17 @@ export class SessionStore {
     this.scopeVersion.update(v => v + 1);
   }
 
+  /** The header's Refresh button: everything the shell shows (counts, sidebar, scope, Reports menu, the scope
+   *  picker's choices) fetched again, as after a browser reload but without leaving the app. The shell then
+   *  re-creates the page, so it loads its data again too. */
+  async refreshAll(): Promise<void> {
+    const data = await firstValueFrom(this.api.bootstrap());
+    this.data.set(data);
+    this.scope.set(data.scope);
+    this.reportMenu.set(data.report_menu);
+    this.scopeOptionsChanged();
+  }
+
   /** New header counts from an API answer (after reading a notification, dismissing an announcement, …). */
   setCounts(counts: Counts): void {
     const d = this.data();

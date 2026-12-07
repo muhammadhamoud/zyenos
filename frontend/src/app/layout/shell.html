@@ -52,6 +52,10 @@
           </div>
           <div class="app-bar-gap">
             <app-scope-picker />
+            <button type="button" class="app-bar-icon" (click)="refresh()" [disabled]="refreshing()" [attr.aria-busy]="refreshing()"
+                    aria-label="Refresh" title="Refresh: load the properties, counts and this page's data again">
+              <i class="fas fa-sync-alt text-base" [class.fa-spin]="refreshing()" aria-hidden="true"></i>
+            </button>
             @if (session.can()?.view_reports) { <app-reports-menu /> }
             @if (session.can()?.view_dataops) {
               <a routerLink="/dataops" class="app-bar-icon app-bar-desktop-only" aria-label="Data management" title="Data management">
@@ -84,7 +88,7 @@
       </header>
 
       <main id="page-main" class="flex-1 overflow-y-auto px-4 pt-4 pb-6 sm:px-6 [scrollbar-gutter:stable_both-edges]">
-        <router-outlet />
+        @for (k of [pageKey()]; track k) { <router-outlet /> }
       </main>
     </div>
   </div>
