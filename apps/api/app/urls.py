@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import dataops, exchange, help as help_api, inbox, mapping_lists, mappings, profile, properties, users, views
+from apps.api.app import dataops, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, profile, properties, users, views
 
 app_name = 'api-app'
 
@@ -67,7 +67,14 @@ urlpatterns = [
     path('mappings/sync/', mappings.MappingsSyncView.as_view(), name='mappings-sync'),
     path('mappings/import/', mappings.MappingsImportView.as_view(), name='mappings-import'),
     path('mappings/import/status/', mappings.MappingsImportStatusView.as_view(), name='mappings-import-status'),
+    path('mappings/calendar/', mapping_forms.MappingCalendarView.as_view(), name='mapping-calendar'),
+    path('mappings/standard/', mapping_forms.MappingStandardView.as_view(), name='mapping-standard'),
+    path('mappings/copy/', mapping_forms.MappingCopyView.as_view(), name='mapping-copy'),
     path('mappings/<slug:domain>/bulk/', mapping_lists.MappingBulkView.as_view(), name='mapping-bulk'),
+    path('mappings/<slug:domain>/tree/', mapping_forms.MappingTreeView.as_view(), name='mapping-tree'),
+    path('mappings/<slug:domain>/<str:level>/new/', mapping_forms.MappingFormView.as_view(), name='mapping-create'),
+    path('mappings/<slug:domain>/<str:level>/<int:pk>/edit/', mapping_forms.MappingFormView.as_view(), name='mapping-update'),
+    path('mappings/<slug:domain>/<str:level>/<int:pk>/', mapping_forms.MappingRecordView.as_view(), name='mapping-record'),
     path('mappings/<slug:domain>/<str:level>/', mapping_lists.MappingListView.as_view(), name='mapping-list'),
     path('mappings/<slug:domain>/<str:level>/<int:pk>/<str:field>/', mapping_lists.MappingCellView.as_view(), name='mapping-cell'),
 ]

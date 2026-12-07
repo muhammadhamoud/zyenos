@@ -2,7 +2,8 @@
 Mapping code lists for the Angular app (the Django pages settings_mappings:group-list, category-list, domain-list and
 detail-list). The Django list views do the work (filters, working scope, ordering, paging, the per-property choices of
 each inline cell): this module runs them and returns their result as JSON, so both front ends list the same rows.
-Inline changes and bulk mapping go through the same methods as the Django pages (apply, bulk_map).
+Inline changes and bulk mapping go through the same methods as the Django pages (apply, bulk_map). The forms,
+code pages and hierarchy are in mapping_forms.py.
 
     GET  /api/app/mappings/<domain>/<level>/?q=&property=&is_active=&review_required=&unmapped=&page=
          level: group | category | mapping | detail
@@ -68,13 +69,20 @@ def _domain_json(domain, config, level, query):
         'group_label': config.get('group_label') or 'Group', 'has_group': bool(config.get('has_group')),
         'has_category': bool(config.get('has_category')), 'two_level': bool(config.get('two_level')),
         'levels': levels,
-        'create': {'route': None, 'href': create['href'] + q if create['href'] else None, 'label': {
+        'create': {'route': create['route'] + q if create['route'] else None, 'href': create['href'] + q if create['href'] else None, 'label': {
             'group': f"Create {config.get('group_label') or 'Group'}", 'category': 'Create Category',
             'mapping': f"Create {config['label']}", 'detail': f"Create {config['label']} detail"}[level]},
         'hierarchy': link('settings_mappings:domain-hierarchy-tree', domain=domain),
-        'calendar': ('/settings/mappings/calendar/?show=' + ('days' if domain == 'special-days' else 'events'))
+        'calendar': {'route': '/mappings/calendar?show=' + ('days' if domain == 'special-days' else 'events'), 'href': None}
                     if domain in ('special-days', 'special-events') else None,
     }
+
+
+def _with_query(target, q):
+    """A link with the list's filters, so the page it opens comes back to the same list."""
+    if target['route']:
+        return {'route': target['route'] + q, 'href': None}
+    return {'route': None, 'href': target['href'] + q} if target['href'] else None
 
 
 def _status(o):
@@ -131,8 +139,7 @@ def _rows(level, config, domain, objects, query):
         view = link(f'settings_mappings:{view_name}', domain=domain, pk=o.pk) if view_name else None
         rows.append({'id': o.pk, 'property_id': o.property_id, 'cells': cells, 'active': _status(o),
                      'review': bool(getattr(o, 'is_review_required', False)),
-                     'edit': {'route': None, 'href': edit['href'] + q} if edit['href'] else None,
-                     'view': {'route': None, 'href': view['href'] + q} if view and view['href'] else None})
+                     'edit': _with_query(edit, q), 'view': _with_query(view, q) if view else None})
     return headers, rows
 
 

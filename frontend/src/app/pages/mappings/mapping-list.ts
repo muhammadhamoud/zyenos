@@ -34,10 +34,10 @@ const EMPTY: Filters = { q: '', property: '', is_active: '', review_required: ''
             </nav>
             <div class="flex flex-wrap items-center gap-2 pb-3">
               <a routerLink="/mappings" class="btn btn-ghost btn-sm"><i class="fas fa-arrow-left text-xs"></i> Mappings</a>
-              @if (d.domain.calendar) { <a [href]="d.domain.calendar" class="btn btn-secondary btn-sm"><i class="fas fa-calendar-alt text-xs"></i> Calendar</a> }
+              @if (d.domain.calendar) { <a [appGo]="d.domain.calendar" class="btn btn-secondary btn-sm"><i class="fas fa-calendar-alt text-xs"></i> Calendar</a> }
               <a [appGo]="d.domain.hierarchy" class="btn btn-secondary btn-sm"><i class="fas fa-sitemap text-xs"></i> Hierarchy</a>
               <a [href]="d.export.href" class="btn btn-secondary btn-sm" title="These rows as CSV"><i class="fas fa-file-csv text-xs"></i> CSV</a>
-              @if (d.can_manage && d.domain.create.href) { <a [href]="d.domain.create.href" class="btn btn-primary btn-sm"><i class="fas fa-plus text-xs"></i> {{ d.domain.create.label }}</a> }
+              @if (d.can_manage && (d.domain.create.route || d.domain.create.href)) { <a [appGo]="d.domain.create" class="btn btn-primary btn-sm"><i class="fas fa-plus text-xs"></i> {{ d.domain.create.label }}</a> }
             </div>
           </div>
 
@@ -131,8 +131,8 @@ const EMPTY: Filters = { q: '', property: '', is_active: '', review_required: ''
                     @else { <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-400"><i class="fas fa-times-circle text-[10px]"></i> Inactive</span> }
                   </td>
                   <td class="col-actions">
-                    @if (d.can_manage && r.edit) { <a [href]="r.edit.href" class="btn btn-ghost btn-sm btn-icon" title="Edit"><i class="fas fa-pen text-xs"></i></a> }
-                    @if (r.view) { <a [href]="r.view.href" class="btn btn-ghost btn-sm btn-icon" title="View"><i class="fas fa-eye text-xs"></i></a> }
+                    @if (d.can_manage && r.edit) { <a [appGo]="r.edit" class="btn btn-ghost btn-sm btn-icon" title="Edit"><i class="fas fa-pen text-xs"></i></a> }
+                    @if (r.view) { <a [appGo]="r.view" class="btn btn-ghost btn-sm btn-icon" title="View"><i class="fas fa-eye text-xs"></i></a> }
                   </td>
                 </tr>
               } @empty {

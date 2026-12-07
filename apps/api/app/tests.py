@@ -740,3 +740,100 @@ class AppMappingListApiTests(TestCase):
         self.assertEqual(b['level'], 'success')                    # d2 gets its own property's KING
         self.d2.refresh_from_db()
         self.assertEqual(self.d2.mapping_id, self.std[self.p2.pk].pk)
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppMappingFormApiTests(TestCase):
+    """Forms, code pages, hierarchy, calendar, standard mappings and copy: the Django views' rules, as JSON."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property
+        from apps.settings.mappings.services.registry import MAPPING_DOMAIN_REGISTRY
+        from apps.usermanagement.users.models import User, UserPropertyAccess
+        org = Organization.objects.create(name='MF Org', slug='mf-org', code='MFORG')
+        cls.p1 = Property.objects.create(organization=org, code='MF1', name='Form Hotel', resort='MFH1')
+        cls.p2 = Property.objects.create(organization=org, code='MF2', name='Copy Hotel', resort='MFH2')
+        cls.admin = User.objects.create_user(email='mfadmin@example.com', username='mfadmin', password='x')
+        cls.viewer = User.objects.create_user(email='mfviewer@example.com', username='mfviewer', password='x')
+        cls.admin.groups.add(Group.objects.get_or_create(name='Admin')[0])
+        cls.viewer.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        for u in (cls.admin, cls.viewer):
+            for p in (cls.p1, cls.p2):
+                UserPropertyAccess.objects.create(user=u, property=p)
+        c = cls.c = MAPPING_DOMAIN_REGISTRY['room-types']
+        cls.group = c['group_model'].objects.create(property=cls.p1, code='GR', name='Guest Rooms')
+        cls.cat = c['category_model'].objects.create(property=cls.p1, code='STD', name='Standard', group=cls.group)
+        cls.std = c['mapping_model'].objects.create(property=cls.p1, code='KING', name='King', category=cls.cat)
+        cls.other_cat = c['category_model'].objects.create(
+            property=cls.p2, code='STD', name='Standard 2', group=c['group_model'].objects.create(property=cls.p2, code='GR', name='G2'))
+        cls.d1 = c['detail_model'].objects.create(property=cls.p1, code='K1', name='King room', mapping=cls.std)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def test_viewer_reads_but_cannot_change(self):
+        c = self.login(self.viewer)
+        for url in ('/api/app/mappings/room-types/detail/new/', f'/api/app/mappings/room-types/detail/{self.d1.pk}/edit/',
+                    '/api/app/mappings/standard/', '/api/app/mappings/copy/'):
+            self.assertEqual(c.get(url).status_code, 403, url)
+        self.assertEqual(c.delete(f'/api/app/mappings/room-types/mapping/{self.std.pk}/').status_code, 403)
+        d = c.get(f'/api/app/mappings/room-types/detail/{self.d1.pk}/').json()
+        self.assertEqual((d['code'], d['mapped'], d['can_manage']), ('K1', 'KING - King', False))
+        self.assertEqual([p['value']['code'] for p in d['path']], ['GR', 'STD', 'KING'])
+        m = c.get(f'/api/app/mappings/room-types/mapping/{self.std.pk}/').json()
+        self.assertEqual([x['code'] for x in m['codes']], ['K1'])
+        t = c.get(f'/api/app/mappings/room-types/tree/?property={self.p1.pk}').json()
+        self.assertEqual(t['tree'][0]['children'][0]['children'][0]['code'], 'KING')
+        self.assertIsNone(t['tree'][0]['edit'])                       # a Viewer gets no edit links
+        self.assertEqual(c.get('/api/app/mappings/calendar/').status_code, 200)
+        self.assertEqual(c.get('/api/app/mappings/room-types/group/1/').status_code, 404)   # groups have no page
+
+    def test_create_edit_delete(self):
+        c = self.login(self.admin)
+        f = c.get(f'/api/app/mappings/room-types/mapping/new/?property={self.p1.pk}').json()
+        fields = {x['name']: x for x in f['form']['fields']}
+        self.assertEqual([x['value'] for x in fields['category']['choices']], [str(self.cat.pk)])   # only that property's
+        self.assertTrue(fields['is_active']['status'])
+        bad = c.post('/api/app/mappings/room-types/mapping/new/', {'property': self.p1.pk, 'category': self.other_cat.pk,
+                                                                   'code': 'QUEEN', 'name': 'Queen', 'sort_order': 0},
+                     content_type='application/json')
+        self.assertEqual(bad.status_code, 400)                        # another property's category
+        r = c.post('/api/app/mappings/room-types/mapping/new/?q=Q', {'property': self.p1.pk, 'category': self.cat.pk,
+                   'code': 'QUEEN', 'name': 'Queen', 'sort_order': 0, 'is_active': True}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['next'], '/mappings/room-types/detail?q=Q')   # back to the list, filters kept
+        queen = self.c['mapping_model'].objects.get(property=self.p1, code='QUEEN')
+        self.assertEqual(queen.created_by, self.admin)
+        e = c.get(f'/api/app/mappings/room-types/detail/{self.d1.pk}/edit/').json()
+        self.assertTrue({x['name']: x for x in e['form']['fields']}['property']['disabled'])
+        r = c.post(f'/api/app/mappings/room-types/detail/{self.d1.pk}/edit/', {'property': self.p2.pk, 'mapping': queen.pk, 'code': 'K1',
+                   'name': 'King room', 'sort_order': 0, 'is_active': True, 'is_review_required': True}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['next'], f'/mappings/room-types/detail/{self.d1.pk}')
+        self.d1.refresh_from_db()
+        self.assertEqual((self.d1.property_id, self.d1.mapping_id, self.d1.is_review_required), (self.p1.pk, queen.pk, False))
+        protected = c.delete(f'/api/app/mappings/room-types/group/{self.group.pk}/')
+        self.assertEqual(protected.status_code, 400)                   # its categories still use it (PROTECT)
+        self.assertEqual(c.delete(f'/api/app/mappings/room-types/mapping/{self.std.pk}/').status_code, 200)
+        self.assertEqual(c.delete(f'/api/app/mappings/room-types/detail/{self.d1.pk}/').status_code, 404)  # codes come from the PMS
+
+    def test_copy_and_standard(self):
+        c = self.login(self.admin)
+        self.assertIn('source_property', [x['name'] for x in c.get('/api/app/mappings/copy/').json()['form']['fields']])
+        same = c.post('/api/app/mappings/copy/', {'source_property': self.p1.pk, 'target_property': self.p1.pk,
+                      'domain_keys': ['room-types'], 'copy_groups': True, 'mode': 'skip'}, content_type='application/json')
+        self.assertEqual(same.status_code, 400)
+        r = c.post('/api/app/mappings/copy/', {'source_property': self.p1.pk, 'target_property': self.p2.pk, 'domain_keys': ['room-types'],
+                   'copy_groups': True, 'copy_categories': True, 'copy_mappings': True, 'mode': 'skip'}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(self.c['mapping_model'].objects.filter(property=self.p2, code='KING').exists())
+        c.post('/api/app/scope/', {'value': 'all'}, content_type='application/json')
+        s = c.get('/api/app/mappings/standard/').json()
+        self.assertIn('template', [x['name'] for x in s['form']['fields']])
+        p = c.post('/api/app/mappings/standard/', {'template': self.p1.pk, 'action': 'preview'}, content_type='application/json')
+        self.assertEqual(p.status_code, 200, p.content)
+        self.assertIn('Copy Hotel', [x['name'] for x in p.json()['preview']['rows']])

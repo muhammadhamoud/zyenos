@@ -64,38 +64,48 @@ class StandardMappingView(MappingManageMixin, BreadcrumbMixin, FormView):
 
     PREVIEW_LIMIT = 50   # the preview runs in the request; more properties would take minutes
 
-    def form_valid(self, form):
-        template = form.cleaned_data.get('template')
-        apply = self.request.POST.get('action') == 'apply'
-        targets = [p for p in self.get_scope_properties()
-                   if (not template or p.pk != template.pk)
-                   and (not template or p.organization_id == template.organization_id)]
-        if apply:
-            if template and form.cleaned_data.get('remember'):
-                org = template.organization
-                org.mapping_template = template
-                org.save(update_fields=['mapping_template'])
-            from apps.jobs.runner import submit
-            ids = [p.pk for p in targets]
-            job, created = submit(
-                'standard_apply',
-                {'property_ids': ids, 'template_id': template.pk if template else None, 'user_id': self.request.user.pk},
-                user=self.request.user,
-                title=f'Standard mappings, {len(ids)} properties' + (f' from {template.code}' if template else ''),
-                dedupe_key=f'{self.request.user.pk}:{template.pk if template else "*"}:{len(ids)}:{ids[:1]}:{ids[-1:]}',
-                link_url=reverse('settings_mappings:overview'),
-            )
-            if created:
-                messages.success(self.request, f'Standard mappings started for {len(ids)} properties. They run in the '
-                                               'background; the bell tells you when they are done.')
-            else:
-                messages.info(self.request, 'These standard mappings are already running.')
-            return redirect('settings_mappings:standard')
+    def targets(self, template):
+        """The scope's properties the standard is given to (not the standard property, only its organization)."""
+        return [p for p in self.get_scope_properties()
+                if (not template or p.pk != template.pk)
+                and (not template or p.organization_id == template.organization_id)]
+
+    def start_apply(self, template, remember) -> tuple[str, str]:
+        """Queue the background job for every target property; (message level, message)."""
+        targets = self.targets(template)
+        if template and remember and user_is_admin(self.request.user):
+            org = template.organization
+            org.mapping_template = template
+            org.save(update_fields=['mapping_template'])
+        from apps.jobs.runner import submit
+        ids = [p.pk for p in targets]
+        job, created = submit(
+            'standard_apply',
+            {'property_ids': ids, 'template_id': template.pk if template else None, 'user_id': self.request.user.pk},
+            user=self.request.user,
+            title=f'Standard mappings, {len(ids)} properties' + (f' from {template.code}' if template else ''),
+            dedupe_key=f'{self.request.user.pk}:{template.pk if template else "*"}:{len(ids)}:{ids[:1]}:{ids[-1:]}',
+            link_url=reverse('settings_mappings:overview'),
+        )
+        if created:
+            return 'success', (f'Standard mappings started for {len(ids)} properties. They run in the '
+                               'background; the bell tells you when they are done.')
+        return 'info', 'These standard mappings are already running.'
+
+    def preview(self, template) -> dict:
+        """What Apply would change (dry run) for the first PREVIEW_LIMIT target properties."""
+        targets = self.targets(template)
         rows = []
         for prop in targets[:self.PREVIEW_LIMIT]:
             results = apply_standard_mappings(prop, template=template, user=self.request.user, dry_run=True)
             rows.append({'property': prop, 'results': [r for r in results if r.changed or r.codes_unmatched],
                          'summary': summarize(results)})
-        return self.render_to_response(self.get_context_data(
-            form=form, preview=rows, template_obj=template,
-            preview_more=max(0, len(targets) - self.PREVIEW_LIMIT), preview_total=len(targets)))
+        return {'preview': rows, 'preview_more': max(0, len(targets) - self.PREVIEW_LIMIT), 'preview_total': len(targets)}
+
+    def form_valid(self, form):
+        template = form.cleaned_data.get('template')
+        if self.request.POST.get('action') == 'apply':
+            level, message = self.start_apply(template, form.cleaned_data.get('remember'))
+            getattr(messages, level)(self.request, message)
+            return redirect('settings_mappings:standard')
+        return self.render_to_response(self.get_context_data(form=form, template_obj=template, **self.preview(template)))

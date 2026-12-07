@@ -2,7 +2,8 @@
 Mappings for the Angular app (the Django pages settings_mappings:overview and :audit). Same figures as
 apps/settings/mappings/views/common.py (mapping_overview_metrics for the working scope) and the same services for
 the actions (opera_sync.start_sync, workbook.start_import). Viewing needs can_view_mappings, changing
-can_manage_mappings. The code lists, hierarchies, bulk copy and the standard forms stay on the Django pages for now.
+can_manage_mappings. The code lists are in mapping_lists.py, the forms, code pages, hierarchy, copy, standard
+mappings and calendar in mapping_forms.py.
 
     GET  /api/app/mappings/                   overview: totals, one card per mapping type, exchange rates, Excel choices
     GET  /api/app/mappings/audit/             coverage per property and mapping type

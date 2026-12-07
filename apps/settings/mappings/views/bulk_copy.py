@@ -31,7 +31,8 @@ class BulkMappingCopyView(MappingManageMixin, BreadcrumbMixin, FormView):
         ]
         return context
 
-    def form_valid(self, form):
+    def run(self, form) -> str:
+        """Copy what the valid form asks for (one transaction); the result message."""
         result = BulkMappingCopyService(
             source_property=form.cleaned_data["source_property"],
             target_property=form.cleaned_data["target_property"],
@@ -43,11 +44,10 @@ class BulkMappingCopyView(MappingManageMixin, BreadcrumbMixin, FormView):
             mode=form.cleaned_data["mode"],
             user=self.request.user,
         ).execute()
-
         totals = result.totals()
-        messages.success(
-            self.request,
-            f"Copied {len(result.results)} domain(s): {totals['created']} created, "
-            f"{totals['updated']} updated, {totals['skipped']} already there (skipped).",
-        )
+        return (f"Copied {len(result.results)} domain(s): {totals['created']} created, "
+                f"{totals['updated']} updated, {totals['skipped']} already there (skipped).")
+
+    def form_valid(self, form):
+        messages.success(self.request, self.run(form))
         return redirect("settings_mappings:overview")

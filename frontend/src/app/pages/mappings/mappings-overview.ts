@@ -185,7 +185,7 @@ export class MappingsOverviewPage {
   private session = inject(SessionStore);
   readonly data = signal<MappingsOverview | null>(null);
   readonly pop = signal<'' | 'export' | 'import'>('');
-  readonly notice = signal('');
+  readonly notice = signal<string>(history.state?.notice ?? '');   // e.g. the result of Copy between properties
   readonly exportError = signal('');
   readonly busy = signal(false);
   readonly importing = signal(false);
