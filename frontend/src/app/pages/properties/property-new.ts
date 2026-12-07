@@ -60,7 +60,7 @@ import { Snackbar } from '../../shared/snackbar';
                 </ul>
               </div>
               <div class="flex justify-end border-t border-slate-100 px-4 py-3 dark:border-slate-800">
-                <a class="btn btn-secondary btn-sm" [appGo]="d.setup"><i class="fas fa-file-excel text-xs"></i> Load from Excel</a>
+                <a class="btn btn-primary btn-sm" [appGo]="d.setup"><i class="fas fa-file-excel text-xs"></i> Load from Excel</a>
               </div>
             </div>
           </div>
@@ -96,7 +96,7 @@ import { Snackbar } from '../../shared/snackbar';
           @if (d.can_create_manually) {
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
               <p class="min-w-0 text-sm text-slate-500"><span class="font-medium text-slate-700 dark:text-slate-200">Not in the PMS yet?</span> For example before opening: type every detail yourself, including the resort code its files will use.</p>
-              <a class="btn btn-secondary btn-sm whitespace-nowrap" [routerLink]="[]" [queryParams]="{ manual: 1 }"><i class="fas fa-pen text-xs"></i> Create by hand</a>
+              <a class="btn btn-primary btn-sm whitespace-nowrap" [routerLink]="[]" [queryParams]="{ manual: 1 }"><i class="fas fa-pen text-xs"></i> Create by hand</a>
             </div>
           }
           </div>
