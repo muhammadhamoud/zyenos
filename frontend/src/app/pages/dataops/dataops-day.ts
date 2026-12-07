@@ -7,6 +7,7 @@ import { SessionStore } from '../../core/session.store';
 import { DataOpsApi } from './dataops.api';
 import { DataOpsDay } from './dataops.models';
 import { DataOpsTabs } from './dataops-tabs';
+import { Snackbar } from '../../shared/snackbar';
 
 /** One property's day (templates/dataops/day.html): its file, each part's load status, send the file, ask for a reload,
  *  and for the site team close the request. */
@@ -24,8 +25,7 @@ export class DataOpsDayPage {
   readonly data = signal<DataOpsDay | null>(null);
   readonly missing = signal(false);
   readonly busy = signal(false);
-  readonly notice = signal('');
-  readonly error = signal('');
+  private snack = inject(Snackbar);
   readonly fileName = signal('');
 
   constructor() {
@@ -42,8 +42,8 @@ export class DataOpsDayPage {
     });
   }
 
-  private ok(message: string) { this.busy.set(false); this.error.set(''); this.notice.set(message); this.load(Number(this.pk()), this.date()); }
-  private fail(e: HttpErrorResponse) { this.busy.set(false); this.notice.set(''); this.error.set(e.error?.detail ?? 'That did not work. Try again in a minute.'); }
+  private ok(message: string) { this.busy.set(false); this.snack.success(message); this.load(Number(this.pk()), this.date()); }
+  private fail(e: HttpErrorResponse) { this.busy.set(false); this.snack.error(e.error?.detail ?? 'That did not work. Try again in a minute.'); }
 
   send(form: HTMLFormElement, event: Event) {
     event.preventDefault();

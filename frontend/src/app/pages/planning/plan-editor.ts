@@ -5,6 +5,7 @@ import { PageHeading } from '../../core/page-heading';
 import { GoLink } from '../../shared/go-link';
 import { askConfirm } from '../../shared/confirm';
 import { EditorFrame, Grid, PlanKind, PlanningApi } from './planning.api';
+import { Snackbar } from '../../shared/snackbar';
 
 type Fmt = 'nights' | 'revenue' | 'adr' | 'pct';
 interface Line {
@@ -81,7 +82,6 @@ const sum = (a: (number | null | undefined)[]) => a.reduce<number>((x, y) => x +
         </div>
       </div>
 
-      @if (error) { <div class="dm-alert"><span>{{ error }}</span> <button type="button" class="pl-link" (click)="error = ''">Dismiss</button></div> }
 
       @if (f.can_edit && addCur.open) {
         <form class="pl-form pl-adjust" (submit)="$event.preventDefault(); addCurrency()">
@@ -176,7 +176,8 @@ export class PlanEditorPage {
   readonly adjMetrics: [string, string][] = [['nights', 'room nights'], ['revenue', 'room revenue'], ['adr', 'ADR'], ['capacity', 'rooms available']];
 
   month = 0; currency = ''; addCur = { open: false, code: '', rate: '', source: '' };
-  g: Grid | null = null; L: Line[] = []; view = 'nights'; error = ''; saving = false; saved = ''; drag = false;
+  private snack = inject(Snackbar);
+  g: Grid | null = null; L: Line[] = []; view = 'nights'; saving = false; saved = ''; drag = false;
   sel: Sel | null = null; cur: { i: number; c: number } | null = null; ed: Edit | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   adj = { metric: 'nights', percent: '', row: '', month: '' };
@@ -245,7 +246,7 @@ export class PlanEditorPage {
   private load() {
     this.api.grid(this.frame()!.grid, this.query()).subscribe({
       next: data => this.take(data),
-      error: (e: HttpErrorResponse) => { this.error = e.error?.error || `Could not load the ${this.frame()!.plan.noun}.`; this.touch(); },
+      error: (e: HttpErrorResponse) => { this.snack.error(e.error?.error || `Could not load the ${this.frame()!.plan.noun}.`); this.touch(); },
     });
   }
 
@@ -433,7 +434,7 @@ export class PlanEditorPage {
     const { i, c, text } = this.ed;
     this.ed = null;
     const ln = this.L[i], n = this.num(text);
-    if (Number.isNaN(n)) { this.error = `"${text}" is not a number.`; }
+    if (Number.isNaN(n)) { this.snack.error(`"${text}" is not a number.`); }
     else if (n !== null && this.raw(n, ln.fmt) !== this.raw(ln.vals[c], ln.fmt)) {
       ln.vals[c] = n;                                   // shown at once; the server answer redraws
       this.send([{ row: ln.key, ...this.at(c), metric: ln.metric, value: String(n) }]);
@@ -498,7 +499,7 @@ export class PlanEditorPage {
       });
       this.sel = { r0: r.r0, c0: r.c0, r1: lastI, c1: Math.min(this.nc() - 1, r.c0 + Math.max(...grid.map(x => x.length)) - 1) };
     }
-    if (bad.length) this.error = `${bad.length} pasted value(s) are not numbers and were skipped (e.g. "${bad[0]}").`;
+    if (bad.length) this.snack.error(`${bad.length} pasted value(s) are not numbers and were skipped (e.g. "${bad[0]}").`);
     if (changes.length) this.send(changes);
   }
 
@@ -509,13 +510,13 @@ export class PlanEditorPage {
     });
   }
   private post(body: object): Promise<boolean> {
-    this.saving = true; this.error = ''; this.touch();
+    this.saving = true; this.touch();
     return new Promise(resolve => {
       this.api.change(this.frame()!.grid, this.query(), body).subscribe({
         next: data => { this.saving = false; this.take(data); resolve(true); },
         error: (e: HttpErrorResponse) => {
           this.saving = false;
-          this.error = e.status ? (e.error?.error || 'Not saved.') + ' Nothing in that change was saved.' : 'Not saved: the server could not be reached.';
+          this.snack.error(e.status ? (e.error?.error || 'Not saved.') + ' Nothing in that change was saved.' : 'Not saved: the server could not be reached.');
           this.touch();
           if (e.status) this.load();
           resolve(false);

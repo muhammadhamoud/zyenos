@@ -2,6 +2,7 @@ import { Component, Injectable, OnDestroy, computed, effect, inject, input, sign
 import { HttpErrorResponse } from '@angular/common/http';
 import { ClickOutside } from '../../shared/click-outside';
 import { FilePick } from '../../shared/file-pick';
+import { Snackbar } from '../../shared/snackbar';
 import { ExcelExportChoice, ImportStatus, MappingsApi } from './mappings.api';
 
 /** A mapping import running in the background (settings/mappings/partials/import_result.html): asks every 4 s until
@@ -12,7 +13,6 @@ export class ImportWatch implements OnDestroy {
   private api = inject(MappingsApi);
   readonly importing = signal(false);
   readonly result = signal<ImportStatus['result']>(null);
-  readonly notice = signal('');
   readonly finished = signal(0);
   private timer: ReturnType<typeof setInterval> | undefined;
 
@@ -29,7 +29,7 @@ export class ImportWatch implements OnDestroy {
   }
 
   /** Leaving the page: stop asking and forget the shown result (the next page that shows imports asks again). */
-  stop() { clearInterval(this.timer); this.importing.set(false); this.result.set(null); this.notice.set(''); }
+  stop() { clearInterval(this.timer); this.importing.set(false); this.result.set(null); }
 
   /** Calls `reload` each time an import ends while the page is open (call in a constructor). */
   onFinished(reload: () => void) {
@@ -43,8 +43,6 @@ export class ImportWatch implements OnDestroy {
 @Component({
   selector: 'app-mapping-import-result',
   template: `
-    @if (watch.notice()) { <div class="dm-note"><i class="fas fa-info-circle text-sky-500"></i> {{ watch.notice() }}</div> }
-    @if (watch.importing()) { <div class="dm-note"><i class="fas fa-spinner fa-spin text-sky-500"></i> The import is running: the result shows here when it is done.</div> }
     @if (watch.result(); as r) {
       <div class="xl-result" [class.is-ok]="r.ok" [class.is-err]="!r.ok">
         <div class="xl-result-head">
@@ -136,6 +134,7 @@ export class MappingImportResult {
 export class MappingExcelTools {
   private api = inject(MappingsApi);
   private watch = inject(ImportWatch);
+  private snack = inject(Snackbar);
   /** The Django export URL (settings_mappings:excel-export). */
   readonly exportUrl = input.required<string>();
   /** One mapping type (a code list), or none: the choice of `domains` (the overview). */
@@ -193,13 +192,13 @@ export class MappingExcelTools {
     this.api.importFile(body).subscribe({
       next: r => {
         this.busy.set(false); this.pop.set('');
-        this.watch.notice.set(r.level === 'success' ? '' : r.message);
+        this.snack.show(r.level === 'success' ? 'The import is running: the result shows on this page when it is done.' : r.message, r.level === 'success' ? 'info' : r.level);
         this.watch.result.set(null);
         this.watch.apply(r);
       },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false); this.pop.set('');
-        this.watch.notice.set(err.error?.message ?? err.error?.detail ?? 'The file could not be imported.');
+        this.snack.error(err.error?.message ?? err.error?.detail ?? 'The file could not be imported.');
       },
     });
   }

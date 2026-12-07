@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { PageHeading } from '../../core/page-heading';
 import { DjangoField, FormField, FormValues, formValues } from '../../shared/django-field';
 import { MappingForm, MappingFormApi, listQuery } from './mappings.api';
+import { Snackbar } from '../../shared/snackbar';
 
 /** Create or edit a group, category, standard code or source code (templates/settings/mappings/domain_form.html).
  *  The server sends the Django form of that level; choosing the property reloads the choices of that property.
@@ -20,7 +21,6 @@ import { MappingForm, MappingFormApi, listQuery } from './mappings.api';
         }
         @if (d.form.errors.length) { <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-300">
           @for (e of d.form.errors; track e) { <p>{{ e }}</p> }</div> }
-        @if (message()) { <div class="dm-note mb-4"><i class="fas fa-info-circle"></i> {{ message() }}</div> }
 
         <div class="grid gap-4 md:grid-cols-2">
           @for (f of main(); track f.name) {
@@ -69,7 +69,7 @@ export class MappingFormPage {
   readonly values = signal<FormValues>({});
   readonly busy = signal(false);
   readonly confirming = signal(false);
-  readonly message = signal('');
+  private snack = inject(Snackbar);
   private query: Record<string, string> = {};
 
   readonly fields = computed(() => this.data()?.form.fields ?? []);
@@ -131,7 +131,7 @@ export class MappingFormPage {
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
         if (err.error?.form) { const keep = this.values(); this.data.set(err.error); this.values.set(keep); }
-        else this.message.set(err.error?.detail ?? 'Not saved.');
+        else this.snack.error(err.error?.detail ?? 'Not saved.');
       },
     });
   }
@@ -141,7 +141,7 @@ export class MappingFormPage {
     this.busy.set(true);
     this.api.remove(d.domain.key, d.level, d.id!, this.query).subscribe({
       next: r => { this.busy.set(false); this.go(r.next); },
-      error: (err: HttpErrorResponse) => { this.busy.set(false); this.confirming.set(false); this.message.set(err.error?.message ?? err.error?.detail ?? 'Not deleted.'); },
+      error: (err: HttpErrorResponse) => { this.busy.set(false); this.confirming.set(false); this.snack.error(err.error?.message ?? err.error?.detail ?? 'Not deleted.'); },
     });
   }
 }

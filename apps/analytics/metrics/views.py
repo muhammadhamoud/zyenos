@@ -28,7 +28,7 @@ class MetricsView(LoginRequiredMixin, BreadcrumbMixin, TemplateView):
     analytics_label = "Dashboard"
     page_title = "Dashboard"
     period_options = ["MTD", "TM", "LM", "YTD", "YTG", "FY", "LY", "12M"]
-    default_period = "MTD"
+    default_period = "TM"   # the Dashboard opens on This month
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated and not can_view_dashboard(request.user):

@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { DjangoField, DjangoForm, FormField, FormValues, formValues } from '../../shared/django-field';
 import { MappingFormApi, StandardPreview } from './mappings.api';
+import { Snackbar } from '../../shared/snackbar';
 
 /** Standard mappings (templates/settings/mappings/standard_form.html): give the working scope's properties the standard
  *  property's groups, categories and standard codes and map their codes like the others. Preview runs here (dry run);
@@ -22,7 +23,6 @@ import { MappingFormApi, StandardPreview } from './mappings.api';
         <p class="mt-2 text-slate-500">Properties are also set up this way automatically when they are created, and new codes are mapped like the others on every <em>Sync codes from Database</em>.</p>
       </div>
 
-      @if (message()) { <div class="dm-note"><i class="fas fa-info-circle"></i> {{ message() }}</div> }
 
       @if (form(); as f) {
         <form class="card" (submit)="$event.preventDefault(); run('preview')">
@@ -67,7 +67,7 @@ export class MappingStandardPage {
   readonly values = signal<FormValues>({});
   readonly scope = signal({ label: '', count: 0 });
   readonly preview = signal<StandardPreview | null>(null);
-  readonly message = signal('');
+  private snack = inject(Snackbar);
   readonly busy = signal(false);
 
   constructor() {
@@ -78,11 +78,10 @@ export class MappingStandardPage {
 
   run(action: 'preview' | 'apply') {
     this.busy.set(true);
-    this.message.set('');
-    if (action === 'preview') this.preview.set(null);
+        if (action === 'preview') this.preview.set(null);
     this.api.runStandard(this.values(), action).subscribe({
-      next: r => { this.busy.set(false); if (r.preview) this.preview.set(r.preview); if (r.message) this.message.set(r.message); },
-      error: (e: HttpErrorResponse) => { this.busy.set(false); if (e.error?.form) this.form.set(e.error.form); else this.message.set(e.error?.detail ?? 'Not done.'); },
+      next: r => { this.busy.set(false); if (r.preview) this.preview.set(r.preview); this.snack.show(r.message, r.level ?? 'success'); },
+      error: (e: HttpErrorResponse) => { this.busy.set(false); if (e.error?.form) this.form.set(e.error.form); else this.snack.error(e.error?.detail ?? 'Not done.'); },
     });
   }
 }

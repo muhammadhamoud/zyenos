@@ -62,12 +62,12 @@
 </head>
 
 <body class="h-full bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
-  {% include 'partials/toasts.html' %}
   {% block body %}{% endblock %}
   <script src="{% static 'js/dashboard.js' %}" data-chartjs="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
   <script src="{% static 'js/toasts.js' %}"></script>
+  <div class="corner-stack">{% include 'partials/toasts.html' %}{% if user.is_authenticated %}
+  <div id="job-toasts" class="job-toasts" aria-live="polite" data-feed="{% url 'jobs:feed' %}" data-csrf="{{ csrf_token }}"></div>{% endif %}</div>
   {% if user.is_authenticated %}
-  <div id="job-toasts" class="job-toasts" aria-live="polite" data-feed="{% url 'jobs:feed' %}" data-csrf="{{ csrf_token }}"></div>
   <script src="{% static 'js/job_toasts.js' %}{% if ASSET_VERSION %}?v={{ ASSET_VERSION }}{% endif %}"></script>
   {% endif %}
   {% block extra_js %}{% endblock %}

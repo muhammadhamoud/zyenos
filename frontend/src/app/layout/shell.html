@@ -40,16 +40,13 @@
             </button>
             <a routerLink="/dashboard" class="app-bar-mobile-only inline-flex shrink-0 items-center" [attr.aria-label]="session.site()?.name"><app-logo size="h-9 w-9" /></a>
             <div class="app-bar-title hidden min-w-0 md:block">
-              @for (h of [heading()]; track h) {
-                <div class="page-heading-in">
-                  @if (h !== null) {
-                    <h2 class="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white" [title]="h">{{ h }}</h2>
-                    <p class="mt-1 truncate text-sm text-slate-500 dark:text-slate-400"><span class="app-bar-sub">{{ subtitle() }}</span></p>
-                  } @else {
-                    <h2 class="flex items-center gap-2 text-xl font-bold tracking-tight text-slate-400 sm:text-2xl dark:text-slate-500"><span class="page-heading-loading">Loading</span></h2>
-                    <p class="mt-2 h-3 w-48 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700"></p>
-                  }
+              @if (shownHeading(); as h) {
+                <div class="page-heading" [class.is-pending]="pending()" [attr.aria-busy]="pending()">
+                  @for (t of [h]; track t) { <h2 class="page-heading-title truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white" [title]="t">{{ t }}</h2> }
+                  @for (s of [shownSubtitle()]; track s) { <p class="page-heading-sub mt-1 truncate text-sm text-slate-500 dark:text-slate-400"><span class="app-bar-sub">{{ s }}</span></p> }
                 </div>
+              } @else {
+                <div class="page-heading-skeleton" aria-busy="true" aria-label="Loading"><span></span><span></span></div>
               }
             </div>
           </div>

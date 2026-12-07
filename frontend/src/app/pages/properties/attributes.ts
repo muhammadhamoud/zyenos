@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { GoLink } from '../../shared/go-link';
 import { AttributeList, PropertyAdminApi } from './admin.api';
+import { Snackbar } from '../../shared/snackbar';
 
 const FILTERS = ['q', 'organization', 'data_type', 'filter', 'status'] as const;
 type Filters = Record<(typeof FILTERS)[number], string>;
@@ -17,7 +18,6 @@ type Filters = Record<(typeof FILTERS)[number], string>;
     <div class="space-y-4">
       <p class="text-sm text-slate-500">Attributes filter properties by a shared value, such as region. Add only the ones you need.
         Set values on @if (d) { <a class="link" [appGo]="d.profiles">property profiles</a> } @else { property profiles }.</p>
-      @if (notice()) { <div class="dm-note"><i class="fas fa-info-circle"></i> {{ notice() }}</div> }
       @if (d) {
         <div class="card">
           <form class="toolbar flex-wrap" (submit)="$event.preventDefault(); go()">
@@ -90,7 +90,7 @@ export class AttributesPage {
   readonly selected = signal(new Set<number>());
   readonly confirming = signal(false);
   readonly busy = signal(false);
-  readonly notice = signal<string>(history.state?.notice ?? '');
+  private snack = inject(Snackbar);
   readonly selects = computed(() => (this.data()?.filters.fields ?? []).filter(x => x.kind === 'select') as
     { name: keyof Filters; label: string; empty?: string; choices: { value: string; label: string }[] }[]);
   readonly allSelected = computed(() => { const d = this.data(); return !!d?.rows.length && d.rows.every(r => this.selected().has(r.id)); });
@@ -118,8 +118,8 @@ export class AttributesPage {
   remove() {
     this.busy.set(true);
     this.api.deleteAttributes([...this.selected()]).subscribe({
-      next: r => { this.busy.set(false); this.notice.set(r.message); this.load(); },
-      error: (e: HttpErrorResponse) => { this.busy.set(false); this.notice.set(e.error?.message ?? 'Not deleted.'); },
+      next: r => { this.busy.set(false); this.snack.show(r.message, r.level ?? 'success'); this.load(); },
+      error: (e: HttpErrorResponse) => { this.busy.set(false); this.snack.info(e.error?.message ?? 'Not deleted.'); },
     });
   }
 }

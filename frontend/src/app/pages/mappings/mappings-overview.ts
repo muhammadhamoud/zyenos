@@ -7,6 +7,7 @@ import { GoLink } from '../../shared/go-link';
 import { TimeAgoPipe } from '../../shared/time-ago';
 import { MappingsApi, MappingsOverview } from './mappings.api';
 import { ImportWatch, MappingExcelTools, MappingImportResult } from './excel-tools';
+import { Snackbar } from '../../shared/snackbar';
 
 const compactFmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
@@ -18,7 +19,6 @@ const compactFmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFra
   template: `
     @let d = data();
     <div class="space-y-4">
-      @if (notice()) { <div class="dm-note"><i class="fas fa-info-circle text-sky-500"></i> {{ notice() }}</div> }
       <app-mapping-import-result />
 
       @if (d) {
@@ -124,7 +124,7 @@ export class MappingsOverviewPage {
   private api = inject(MappingsApi);
   private session = inject(SessionStore);
   readonly data = signal<MappingsOverview | null>(null);
-  readonly notice = signal<string>(history.state?.notice ?? '');   // e.g. the result of Copy between properties
+  private snack = inject(Snackbar);
   readonly busy = signal(false);
   private watch = inject(ImportWatch);
 
@@ -145,8 +145,8 @@ export class MappingsOverviewPage {
   sync(domain: string) {
     this.busy.set(true);
     this.api.sync(domain).subscribe({
-      next: r => { this.busy.set(false); this.notice.set(r.message); },
-      error: (e: HttpErrorResponse) => { this.busy.set(false); this.notice.set(e.error?.detail ?? 'The sync could not be started.'); },
+      next: r => { this.busy.set(false); this.snack.show(r.message, r.level ?? 'success'); },
+      error: (e: HttpErrorResponse) => { this.busy.set(false); this.snack.info(e.error?.detail ?? 'The sync could not be started.'); },
     });
   }
 }

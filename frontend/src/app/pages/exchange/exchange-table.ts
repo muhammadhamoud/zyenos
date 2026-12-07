@@ -9,6 +9,7 @@ import { ExchangeApi } from './exchange.api';
 import { ExchangeTable, SaveResult } from './exchange.models';
 import { askConfirm } from '../../shared/confirm';
 import { FilePick } from '../../shared/file-pick';
+import { Snackbar } from '../../shared/snackbar';
 
 /** One exchange rate table (templates/planning/exchange/table.html): currencies × months of a year (one column for a
  *  constant table), Import/Export, new version or constant copy, details, remove a currency. */
@@ -28,8 +29,7 @@ export class ExchangeTablePage {
   readonly panel = signal<'' | 'excel' | 'copy' | 'settings'>('');
   readonly copyMode = signal<'version' | 'freeze'>('version');
   readonly busy = signal(false);
-  readonly notice = signal((history.state?.notice as string) ?? '');
-  readonly error = signal('');
+  private snack = inject(Snackbar);
 
   constructor() {
     effect(() => { const id = Number(this.id()), y = Number(this.year() || 0); untracked(() => this.load(id, y || undefined)); });
@@ -43,11 +43,11 @@ export class ExchangeTablePage {
   }
 
   private reload(message = '') {
-    this.busy.set(false); this.error.set(''); if (message) this.notice.set(message);
+    this.busy.set(false); if (message) this.snack.success(message);
     const d = this.data(); if (d) this.load(d.table.id, d.year);
   }
 
-  private fail(e: HttpErrorResponse) { this.busy.set(false); this.notice.set(''); this.error.set(e.error?.detail ?? 'That did not work. Try again in a minute.'); }
+  private fail(e: HttpErrorResponse) { this.busy.set(false); this.snack.error(e.error?.detail ?? 'That did not work. Try again in a minute.'); }
 
   setYear(y: number) { this.router.navigate([], { queryParams: { year: y } }); }
 

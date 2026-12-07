@@ -5,6 +5,7 @@ import { GoLink } from '../../shared/go-link';
 import { PageHeading } from '../../core/page-heading';
 import { DjangoField, FormField, FormValues, formValues } from '../../shared/django-field';
 import { EntityForm, EntityKind, PropertyAdminApi, openTarget } from './admin.api';
+import { Snackbar } from '../../shared/snackbar';
 
 /** Add or edit a property attribute, an organization or a cluster (templates/properties/attribute_form.html and
  *  entity_form.html with components/form_card.html). The server sends the Django form and saves with the Django view.
@@ -19,7 +20,6 @@ import { EntityForm, EntityKind, PropertyAdminApi, openTarget } from './admin.ap
       <form class="card mx-auto max-w-4xl" (submit)="save($event)">
         <div class="card-body grid gap-4 md:grid-cols-2">
           @if (d.form.errors.length) { <div class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 md:col-span-2 dark:bg-rose-500/10 dark:text-rose-300">{{ d.form.errors.join(' ') }}</div> }
-          @if (message()) { <div class="dm-note md:col-span-2"><i class="fas fa-info-circle"></i> {{ message() }}</div> }
           @for (f of d.form.fields; track f.name) {
             <div [class.md:col-span-2]="f.wide || f.kind === 'multi'"><app-django-field [field]="f" [value]="values()[f.name]" (changed)="set(f, $event)" /></div>
           }
@@ -49,7 +49,7 @@ export class EntityFormPage {
   readonly values = signal<FormValues>({});
   readonly busy = signal(false);
   readonly confirming = signal(false);
-  readonly message = signal('');
+  private snack = inject(Snackbar);
   readonly refused = signal('');
   private query = computed(() => {
     const q: Record<string, string> = {};
@@ -78,7 +78,7 @@ export class EntityFormPage {
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
         if (err.error?.form) { const keep = this.values(); this.data.set(err.error); this.values.set(keep); }
-        else this.message.set(err.error?.detail ?? 'Not saved.');
+        else this.snack.error(err.error?.detail ?? 'Not saved.');
       },
     });
   }
@@ -88,7 +88,7 @@ export class EntityFormPage {
     this.busy.set(true);
     this.api.remove(d.kind, d.id!).subscribe({
       next: r => { this.busy.set(false); openTarget(this.router, r.next, r.message); },
-      error: (err: HttpErrorResponse) => { this.busy.set(false); this.message.set(err.error?.detail ?? 'Not deleted.'); },
+      error: (err: HttpErrorResponse) => { this.busy.set(false); this.snack.error(err.error?.detail ?? 'Not deleted.'); },
     });
   }
 }

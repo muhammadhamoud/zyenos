@@ -5,6 +5,7 @@ import { AccessBadges } from '../../shared/access-badges';
 import { SessionStore } from '../../core/session.store';
 import { ThemeMode, ThemeService } from '../../core/theme.service';
 import { ProfileApi, ProfileData } from './profile.api';
+import { Snackbar } from '../../shared/snackbar';
 
 type Details = ProfileData['details'];
 type Prefs = ProfileData['preferences'];
@@ -16,7 +17,6 @@ type Prefs = ProfileData['preferences'];
   imports: [DatePipe, AccessBadges],
   template: `
     @let d = data();
-    @if (notice()) { <div class="dm-note mb-4"><i class="fas fa-check-circle text-emerald-500"></i> {{ notice() }}</div> }
     @if (d) {
       <div class="grid gap-4 lg:grid-cols-3">
         <!-- left: identity, access, password -->
@@ -181,7 +181,7 @@ export class ProfilePage implements OnDestroy {
   readonly errors = signal<Record<string, string[]>>({});
   readonly pwErrors = signal<Record<string, string[]>>({});
   readonly passwordOpen = signal(false);
-  readonly notice = signal('');
+  private snack = inject(Snackbar);
   readonly busy = signal(false);
   private upload: File | null = null;
 
@@ -258,12 +258,11 @@ export class ProfilePage implements OnDestroy {
         this.fill(d);
         this.session.setUser(d.user);
         this.theme.apply(d.preferences.theme_preference as ThemeMode);
-        this.notice.set('Profile saved.');
+        this.snack.success('Profile saved.');
       },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
-        this.notice.set('');
-        this.errors.set(err.error?.errors ?? { __all__: ['Not saved.'] });
+                this.errors.set(err.error?.errors ?? { __all__: ['Not saved.'] });
       },
     });
   }
@@ -275,7 +274,7 @@ export class ProfilePage implements OnDestroy {
     const v = (n: string) => (form.elements.namedItem(n) as HTMLInputElement).value;
     this.busy.set(true);
     this.api.changePassword({ old_password: v('old_password'), new_password1: v('new_password1'), new_password2: v('new_password2') }).subscribe({
-      next: () => { this.busy.set(false); this.passwordOpen.set(false); this.pwErrors.set({}); this.notice.set('Password changed.'); },
+      next: () => { this.busy.set(false); this.passwordOpen.set(false); this.pwErrors.set({}); this.snack.success('Password changed.'); },
       error: (err: HttpErrorResponse) => { this.busy.set(false); this.pwErrors.set(err.error?.errors ?? { __all__: ['Not changed.'] }); },
     });
   }

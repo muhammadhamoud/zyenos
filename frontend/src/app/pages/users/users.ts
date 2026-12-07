@@ -5,6 +5,7 @@ import { AccessBadges } from '../../shared/access-badges';
 import { Pager } from '../../shared/pager';
 import { UserList, UserRow, UsersApi } from './users.api';
 import { askConfirm } from '../../shared/confirm';
+import { Snackbar } from '../../shared/snackbar';
 
 /** Users (templates/users/list.html): search, role, property and status filters; send the welcome e-mail again
  *  (site owner), edit, view. Only the users you manage are listed (the server decides). */
@@ -14,7 +15,6 @@ import { askConfirm } from '../../shared/confirm';
   template: `
     @let d = data();
     <div class="space-y-4">
-      @if (notice()) { <div class="dm-note"><i class="fas fa-info-circle text-sky-500"></i> {{ notice() }}</div> }
       <div class="flex justify-end"><a routerLink="/users/new" class="btn btn-primary"><i class="fas fa-plus"></i> New user</a></div>
       <form class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-soft dark:border-slate-800 dark:bg-slate-900"
             (submit)="$event.preventDefault(); go(1)">
@@ -84,10 +84,9 @@ export class UsersPage {
   readonly page = input<string>();
   readonly data = signal<UserList | null>(null);
   readonly f = signal({ q: '', role: '', property: '', status: '' });
-  readonly notice = signal('');
+  private snack = inject(Snackbar);
 
   constructor() {
-    this.notice.set(history.state?.notice ?? '');   // after a save: "User created." etc.
     effect(() => {
       const query = { q: this.q() ?? '', role: this.role() ?? '', property: this.property() ?? '', status: this.status() ?? '' };
       const page = this.page() ?? '';
@@ -107,6 +106,6 @@ export class UsersPage {
 
   async welcome(u: UserRow) {
     if (!await askConfirm({ title: 'Send the welcome e-mail again', ok: 'Send', message: `${u.email} receives the welcome e-mail again: sign-in link, username, role, their properties and a one-time link to choose a password. Their current password keeps working until they choose a new one.` })) return;
-    this.api.sendWelcome(u.id).subscribe({ next: r => this.notice.set(r.message), error: () => this.notice.set('The welcome e-mail could not be sent.') });
+    this.api.sendWelcome(u.id).subscribe({ next: r => this.snack.success(r.message), error: () => this.snack.success('The welcome e-mail could not be sent.') });
   }
 }

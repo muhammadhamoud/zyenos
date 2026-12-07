@@ -24,7 +24,6 @@ export class ProfilesPage {
   /** Every query parameter (q, page, status, f_<key>) goes to the API as it is. */
   private readonly query = toSignal(this.route.queryParams, { initialValue: {} as Record<string, string> });
   readonly data = signal<Profiles | null>(null);
-  readonly notice: string = history.state?.notice ?? '';   // e.g. "<property> saved." from the property page
   readonly term = signal('');
   readonly showFilters = signal(false);
   readonly loading = signal(false);

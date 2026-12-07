@@ -4,9 +4,9 @@ import { Router } from '@angular/router';
 import { PageHeading } from '../../core/page-heading';
 import { GoLink } from '../../shared/go-link';
 import { ConfirmOptions, askConfirm } from '../../shared/confirm';
-import { Flash, flashClass } from './plan-home';
 import { Outcome, PlanKind, PlanningApi, VersionPage, downloadTemplate, follow, outcomeOf } from './planning.api';
 import { FilePick } from '../../shared/file-pick';
+import { Snackbar } from '../../shared/snackbar';
 
 /** One version (templates/planning/budget/version.html), in the order of the process: figures (editor or a file),
  *  daily phasing, approval & activation, database. Every button posts the Django action (VersionActionView). */
@@ -40,7 +40,6 @@ import { FilePick } from '../../shared/file-pick';
         </div>
       </div>
 
-      @if (flash(); as f) { <div [class]="flashClass(f.level)"><span>{{ f.text }}</span> <button type="button" class="pl-link" (click)="flash.set(null)">Dismiss</button></div> }
 
       <div class="db-panel vp-guide">
         <ol class="vp-steps">
@@ -58,10 +57,6 @@ import { FilePick } from '../../shared/file-pick';
 
       @if (result(); as r) {
         <div class="vp-flash" (mouseenter)="hover.set(true)" (mouseleave)="hover.set(false)">
-          @if (r.ok) {
-            <div class="dm-ok vp-flash-box"><i class="fas fa-check-circle"></i> <span>{{ r.file }}: {{ r.created | number }} rows loaded for {{ r.properties.join(', ') }} ({{ granularity(r.granularity) }})@if (r.skipped) {; {{ r.skipped | number }} empty rows skipped}.</span>
-              <span class="vp-flash-tools"><span class="vp-flash-count">{{ hover() ? 'paused' : left() + 's' }}</span><button type="button" class="vp-flash-close" (click)="result.set(null)" aria-label="Close"><i class="fas fa-times"></i></button></span></div>
-          } @else {
             <div class="dm-alert vp-flash-box">
               <div class="dm-alert-head"><i class="fas fa-exclamation-triangle"></i> <span>{{ r.file }} was not loaded. Fix these and load it again; nothing was saved.@if (r.error_count > r.errors.length) { (First {{ r.errors.length }} of {{ r.error_count | number }} problems.)}</span>
                 <span class="vp-flash-tools"><span class="vp-flash-count">{{ hover() ? 'paused' : left() + 's' }}</span><button type="button" class="vp-flash-close" (click)="result.set(null)" aria-label="Close"><i class="fas fa-times"></i></button></span></div>
@@ -70,7 +65,6 @@ import { FilePick } from '../../shared/file-pick';
               </tbody></table>
               @if (r.errors.length >= 200) { <p class="db-small">Showing the first 200 problems.</p> }
             </div>
-          }
         </div>
       }
 
@@ -283,13 +277,12 @@ export class PlanVersionPage {
   readonly id = input<string>('');
   readonly review = input<string>();
   readonly data = signal<VersionPage | null>(null);
-  readonly flash = signal<Flash | null>(history.state?.notice ? { level: history.state.level ?? 'success', text: history.state.notice } : null);
+  private snack = inject(Snackbar);
   readonly result = signal<VersionPage['upload_result']>(null);
   readonly hover = signal(false);
   readonly left = signal(30);
   readonly method = signal('weekday_ly');
   readonly busy = signal(false);
-  readonly flashClass = flashClass;
   weights = ['100', '100', '100', '100', '100', '100', '100'];
   private poll?: ReturnType<typeof setTimeout>;
   private tick?: ReturnType<typeof setInterval>;
@@ -316,6 +309,12 @@ export class PlanVersionPage {
 
   /** The file load's result: closes by itself after 30 seconds (paused while the mouse is over it). */
   private showResult(r: NonNullable<VersionPage['upload_result']>) {
+    if (r.ok) {   // a clean load is an alert (snackbar); the problems of a failed one stay on the page to fix
+      const n = (v: number) => v.toLocaleString();
+      this.snack.success(`${r.file}: ${n(r.created)} rows loaded for ${r.properties.join(', ')} (${this.granularity(r.granularity)})`
+        + (r.skipped ? `; ${n(r.skipped)} empty rows skipped.` : '.'));
+      return;
+    }
     this.result.set(r);
     this.left.set(30);
     clearInterval(this.tick);
@@ -329,7 +328,7 @@ export class PlanVersionPage {
   tone() { const s = this.data()!.version.status; return s === 'draft' ? 'tone-idle' : s === 'approved' ? 'tone-info' : 'tone-soft'; }
   granularity(g: Record<string, string>) { return Object.entries(g).map(([r, x]) => `${r} ${x.toLowerCase()}`).join(', '); }
   scrollTo(key: string) { document.getElementById(key)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-  private say(o: Outcome) { this.flash.set({ level: o.level, text: o.message }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  private say(o: Outcome) { this.snack.show(o.message, o.level); }
 
   async act(action: string, extra: Record<string, string> = {}, confirm?: ConfirmOptions) {
     if (confirm && !(await askConfirm(confirm))) return;

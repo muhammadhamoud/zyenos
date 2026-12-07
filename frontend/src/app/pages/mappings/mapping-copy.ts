@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { DjangoField, DjangoForm, FormField, FormValues, formValues } from '../../shared/django-field';
 import { MappingFormApi } from './mappings.api';
+import { Snackbar } from '../../shared/snackbar';
 
 const STRUCTURE = ['copy_groups', 'copy_categories', 'copy_mappings', 'copy_details'];
 
@@ -16,9 +17,9 @@ const STRUCTURE = ['copy_groups', 'copy_categories', 'copy_mappings', 'copy_deta
     @if (form(); as f) {
       <form class="card mx-auto max-w-5xl p-5" (submit)="save($event)">
         <p class="mb-6 text-sm text-slate-500 dark:text-slate-400">Copy mapping setup from one property to another across one or multiple settings models.</p>
-        @if (f.errors.length || message()) {
+        @if (f.errors.length) {
           <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-300">
-            @for (e of f.errors; track e) { <p>{{ e }}</p> } @if (message()) { <p>{{ message() }}</p> }
+            @for (e of f.errors; track e) { <p>{{ e }}</p> }
           </div>
         }
         <div class="grid gap-4 lg:grid-cols-2">
@@ -59,7 +60,7 @@ export class MappingCopyPage {
   readonly form = signal<DjangoForm | null>(null);
   readonly values = signal<FormValues>({});
   readonly busy = signal(false);
-  readonly message = signal('');
+  private snack = inject(Snackbar);
   readonly allKeys = computed(() => (this.form()?.fields.find(f => f.name === 'domain_keys')?.choices ?? []).map(c => c.value));
 
   constructor() { this.api.copyForm().subscribe(d => { this.form.set(d.form); this.values.set(formValues(d.form)); }); }
@@ -70,13 +71,12 @@ export class MappingCopyPage {
   save(e: Event) {
     e.preventDefault();
     this.busy.set(true);
-    this.message.set('');
-    this.api.copy(this.values()).subscribe({
+        this.api.copy(this.values()).subscribe({
       next: r => { this.busy.set(false); this.router.navigateByUrl(r.next ?? '/mappings', { state: { notice: r.message } }); },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
         if (err.error?.form) { const keep = this.values(); this.form.set(err.error.form); this.values.set(keep); }
-        else this.message.set(err.error?.detail ?? 'Not copied.');
+        else this.snack.error(err.error?.detail ?? 'Not copied.');
       },
     });
   }

@@ -5,6 +5,7 @@ import { PageHeading } from '../../core/page-heading';
 import { AccessBadges } from '../../shared/access-badges';
 import { UserDetail, UsersApi } from './users.api';
 import { askConfirm } from '../../shared/confirm';
+import { Snackbar } from '../../shared/snackbar';
 
 /** One user (templates/users/detail.html): account facts, access, edit, activate / deactivate, welcome e-mail. */
 @Component({
@@ -12,7 +13,6 @@ import { askConfirm } from '../../shared/confirm';
   imports: [DatePipe, RouterLink, AccessBadges],
   template: `
     @let u = user();
-    @if (notice()) { <div class="dm-note mb-4"><i class="fas fa-check-circle text-emerald-500"></i> {{ notice() }}</div> }
     @if (u) {
       <div class="grid gap-4 lg:grid-cols-3">
         <div class="card lg:col-span-1">
@@ -49,11 +49,10 @@ export class UserDetailPage {
   private heading = inject(PageHeading);
   readonly id = input<string>();
   readonly user = signal<UserDetail | null>(null);
-  readonly notice = signal('');
+  private snack = inject(Snackbar);
   readonly busy = signal(false);
 
   constructor() {
-    this.notice.set(history.state?.notice ?? '');   // after a save: "User created." etc.
     effect(() => { const id = Number(this.id()); untracked(() => this.load(id)); });
   }
 
@@ -65,7 +64,7 @@ export class UserDetailPage {
     const u = this.user()!;
     this.busy.set(true);
     this.api.toggleActive(u.id).subscribe({
-      next: r => { this.busy.set(false); this.notice.set(r.notice); this.user.set({ ...u, is_active: r.is_active }); },
+      next: r => { this.busy.set(false); this.snack.success(r.notice); this.user.set({ ...u, is_active: r.is_active }); },
       error: () => this.busy.set(false),
     });
   }
@@ -75,8 +74,8 @@ export class UserDetailPage {
     if (!await askConfirm({ title: 'Send the welcome e-mail again', ok: 'Send', message: `${u.email} receives the welcome e-mail again: sign-in link, username, role, their properties and a one-time link to choose a password.` })) return;
     this.busy.set(true);
     this.api.sendWelcome(u.id).subscribe({
-      next: r => { this.busy.set(false); this.notice.set(r.message); },
-      error: () => { this.busy.set(false); this.notice.set('The welcome e-mail could not be sent.'); },
+      next: r => { this.busy.set(false); this.snack.success(r.message); },
+      error: () => { this.busy.set(false); this.snack.success('The welcome e-mail could not be sent.'); },
     });
   }
 }

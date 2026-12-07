@@ -10,7 +10,6 @@ import { OrgDetail } from './properties.models';
   selector: 'app-organization',
   imports: [GoLink],
   template: `
-    @if (notice) { <div class="dm-note mb-4"><i class="fas fa-info-circle"></i> {{ notice }}</div> }
     @if (missing()) { <div class="dm-note"><i class="fas fa-info-circle"></i> This organization isn't available to you.</div> }
     @if (data(); as d) {
       @let o = d.organization;
@@ -84,7 +83,6 @@ export class OrganizationPage {
   readonly id = input.required<string>();
   readonly data = signal<OrgDetail | null>(null);
   readonly missing = signal(false);
-  readonly notice: string = history.state?.notice ?? '';   // from the organization or cluster form
   constructor() {
     effect(() => { const id = Number(this.id()); untracked(() => this.api.organization(id).subscribe({
       next: d => { this.data.set(d); this.heading.set(d.organization.name, 'Organization'); },

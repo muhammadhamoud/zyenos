@@ -5,6 +5,7 @@ import { PageHeading } from '../../core/page-heading';
 import { GoLink } from '../../shared/go-link';
 import { DjangoField, FormField, FormValues, formValues } from '../../shared/django-field';
 import { PropertyAdminApi, PropertyPage, openTarget } from './admin.api';
+import { Snackbar } from '../../shared/snackbar';
 
 /** One property (templates/properties/profile_form.html): details, attribute values and report subscriptions, saved
  *  together; a pen opens a value. PMS values (lock) never change here. Owners and Admins edit and add an attribute;
@@ -24,7 +25,6 @@ import { PropertyAdminApi, PropertyPage, openTarget } from './admin.api';
             <li class="current"><span>3</span> Attributes</li>
           </ol>
         }
-        @if (notice()) { <div class="dm-note"><i class="fas fa-info-circle"></i> {{ notice() }}</div> }
 
         <form class="space-y-4" (submit)="save($event)">
           <div class="card p-5">
@@ -157,7 +157,7 @@ export class PropertyPagePage {
   readonly newAttr = signal<FormValues>({});
   readonly opened = signal(new Set<string>());
   readonly busy = signal(false);
-  readonly notice = signal<string>(history.state?.notice ?? '');
+  private snack = inject(Snackbar);
   private query = computed(() => {
     const q: Record<string, string> = {};
     for (const [k, v] of Object.entries({ step: this.step(), next: this.next(), edit: this.edit(), organization: this.organization(), cluster: this.cluster() }))
@@ -231,7 +231,7 @@ export class PropertyPagePage {
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
         if (err.error?.details) this.apply(err.error, false);
-        else this.notice.set(err.error?.detail ?? 'Not saved.');
+        else this.snack.info(err.error?.detail ?? 'Not saved.');
       },
     });
   }
@@ -243,13 +243,13 @@ export class PropertyPagePage {
     this.api.addAttribute(d.property.id, this.newAttr()).subscribe({
       next: r => {
         this.busy.set(false);
-        this.notice.set(r.message);
+        this.snack.info(r.message);
         this.router.navigate([], { queryParams: { edit: r.edit.replace('attr_', '') || null }, queryParamsHandling: 'merge' });
       },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
         if (err.error?.attribute_form) this.data.update(x => x && { ...x, attribute_form: err.error.attribute_form });
-        else this.notice.set(err.error?.detail ?? 'Not added.');
+        else this.snack.info(err.error?.detail ?? 'Not added.');
       },
     });
   }

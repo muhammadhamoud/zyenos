@@ -7,6 +7,7 @@ import { GoLink } from '../../shared/go-link';
 import { Pager } from '../../shared/pager';
 import { ListCell, ListRow, MappingList, MappingListApi } from './mappings.api';
 import { ImportWatch, MappingExcelTools, MappingImportResult } from './excel-tools';
+import { Snackbar } from '../../shared/snackbar';
 
 type Filters = MappingList['filters'];
 const EMPTY: Filters = { q: '', property: '', is_active: '', review_required: '', unmapped: '' };
@@ -20,7 +21,6 @@ const EMPTY: Filters = { q: '', property: '', is_active: '', review_required: ''
   template: `
     @let d = data();
     <div class="space-y-4">
-      @if (notice()) { <div class="dm-note"><i class="fas fa-info-circle text-sky-500"></i> {{ notice() }}</div> }
       <app-mapping-import-result />
       @if (d) {
         <div class="card p-4">
@@ -166,7 +166,7 @@ export class MappingListPage {
   readonly errors = signal<Record<string, string>>({});
   readonly selected = signal(new Set<number>());
   readonly bulkTarget = signal(0);
-  readonly notice = signal('');
+  private snack = inject(Snackbar);
   readonly busy = signal(false);
   readonly selectable = computed(() => { const d = this.data(); return !!d && d.level === 'detail' && d.can_manage && d.bulk.enabled; });
   readonly allSelected = computed(() => { const d = this.data(); return !!d?.rows.length && d.rows.every(r => this.selected().has(r.id)); });
@@ -246,8 +246,8 @@ export class MappingListPage {
     const d = this.data()!;
     this.busy.set(true);
     this.api.bulk(d.domain.key, this.bulkTarget(), [...this.selected()]).subscribe({
-      next: r => { this.busy.set(false); this.notice.set(r.message); this.load(d.domain.key, d.level, { ...this.f(), page: String(d.page.page) }); },
-      error: (e: HttpErrorResponse) => { this.busy.set(false); this.notice.set(e.error?.message ?? 'Not mapped.'); },
+      next: r => { this.busy.set(false); this.snack.show(r.message, r.level ?? 'success'); this.load(d.domain.key, d.level, { ...this.f(), page: String(d.page.page) }); },
+      error: (e: HttpErrorResponse) => { this.busy.set(false); this.snack.info(e.error?.message ?? 'Not mapped.'); },
     });
   }
 }

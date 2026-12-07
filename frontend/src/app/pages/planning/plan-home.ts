@@ -7,9 +7,8 @@ import { GoLink } from '../../shared/go-link';
 import { askConfirm } from '../../shared/confirm';
 import { Outcome, PlanHome, PlanKind, PlanningApi, Version, downloadTemplate, follow, outcomeOf } from './planning.api';
 import { FilePick } from '../../shared/file-pick';
+import { Snackbar } from '../../shared/snackbar';
 
-export interface Flash { level: string; text: string; }
-export function flashClass(level: string) { return level === 'error' ? 'dm-alert' : level === 'success' ? 'dm-ok' : 'dm-note'; }
 
 /** The Budget / Forecast page (templates/planning/budget/home.html, + planning/forecast/system_section.html): scope and
  *  year, the five setup steps (versions, monthly targets, segments, daily phasing, import), the Dashboard chart and,
@@ -34,7 +33,6 @@ export function flashClass(level: string) { return level === 'error' ? 'dm-alert
         </div>
       </div>
 
-      @if (flash(); as f) { <div [class]="flashClass(f.level)"><span>{{ f.text }}</span> <button type="button" class="pl-link" (click)="flash.set(null)">Dismiss</button></div> }
 
       <!-- setup -->
       <section id="setup">
@@ -428,11 +426,10 @@ export class PlanHomePage {
   readonly newOpen = signal(false);
   readonly copy = signal('');
   readonly busy = signal(false);
-  readonly flash = signal<Flash | null>(history.state?.notice ? { level: history.state.level ?? 'success', text: history.state.notice } : null);
+  private snack = inject(Snackbar);
   readonly drafts = signal<Version[]>([]);
   readonly chartRows = signal<{ id: number; resort: string; name: string; version: string | null; currency: string }[]>([]);
   readonly chartKey = signal(0);
-  readonly flashClass = flashClass;
   readonly cards = [['revenue', 'Room revenue'], ['occupancy', 'Occupancy'], ['adr', 'ADR'], ['revpar', 'RevPAR'], ['nights', 'Room nights']];
   nv = { scope: 'organization', organization: '', cluster: '', property: '', name: '', year: '', percent: '0', description: '' };
   private poll?: ReturnType<typeof setTimeout>;
@@ -480,7 +477,7 @@ export class PlanHomePage {
 
   open(k: string) { this.step.set(k); history.replaceState(history.state, '', location.pathname + location.search + '#step-' + k); }
   tone(v: Version) { return v.status === 'draft' ? 'tone-idle' : v.status === 'approved' ? 'tone-info' : 'tone-soft'; }
-  private say(o: Outcome) { this.flash.set({ level: o.level, text: o.message }); }
+  private say(o: Outcome) { this.snack.show(o.message, o.level); }
 
   create(e: Event) {
     e.preventDefault();

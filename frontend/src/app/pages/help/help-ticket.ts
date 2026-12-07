@@ -9,6 +9,7 @@ import { HelpApi } from './help.api';
 import { HelpTicket } from './help.models';
 import { HelpTabs } from './help-tabs';
 import { FilePick } from '../../shared/file-pick';
+import { Snackbar } from '../../shared/snackbar';
 
 /** One ticket (templates/helpcenter/ticket.html): the conversation, a reply box, the details; for the support team
  *  also status, assignment, priority and internal notes. */
@@ -25,8 +26,7 @@ export class HelpTicketPage {
   readonly data = signal<HelpTicket | null>(null);
   readonly missing = signal(false);
   readonly busy = signal(false);
-  readonly error = signal('');
-  readonly notice = signal('');
+  private snack = inject(Snackbar);
 
   constructor() {
     effect(() => { const id = Number(this.id()); untracked(() => this.load(id)); });
@@ -40,14 +40,14 @@ export class HelpTicketPage {
   }
 
   private done(message: string) {
-    this.busy.set(false); this.error.set(''); this.notice.set(message);
+    this.busy.set(false); this.snack.success(message);
     this.load(this.data()!.ticket.id);
   }
 
   private failed(e: HttpErrorResponse) {
     this.busy.set(false);
     const errs = e.error?.errors as Record<string, string[]> | undefined;
-    this.error.set(errs ? Object.values(errs).flat().join(' ') : e.error?.detail ?? 'That did not work. Try again in a minute.');
+    this.snack.error(errs ? Object.values(errs).flat().join(' ') : e.error?.detail ?? 'That did not work. Try again in a minute.');
   }
 
   sendReply(form: HTMLFormElement, event: Event) {

@@ -1,7 +1,5 @@
 <app-dataops-tabs tab="exchange" />
 @if (missing()) { <div class="dm-note mt-4"><i class="fas fa-info-circle"></i> This table doesn't exist or isn't in your scope.</div> }
-@if (notice()) { <div class="dm-note mt-4"><i class="fas fa-check-circle text-emerald-500"></i> {{ notice() }}</div> }
-@if (error()) { <div class="dm-note mt-4"><i class="fas fa-exclamation-triangle text-amber-500"></i> {{ error() }}</div> }
 @if (data(); as d) {
   @let t = d.table;
   <div class="fx-intro card mt-4 p-4">

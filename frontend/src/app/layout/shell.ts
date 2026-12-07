@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { ActivatedRoute, NavigationEnd, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { PageHeading } from '../core/page-heading';
 import { ProgressService } from '../core/progress';
@@ -32,7 +32,10 @@ export class Shell {
 
   /** The page heading: the page's own (PageHeading), else the route's data (app.routes.ts). A page with a URL
    *  argument (a user, a report, a ticket…) names itself once its data is in: until then null, shown as "Loading". */
-  readonly heading = computed(() => this.page.title() ?? (this.routeHeading().dynamic ? null : this.routeHeading().heading));
+  readonly heading = computed(() => this.navigating() ? null
+    : this.page.title() ?? (this.routeHeading().dynamic ? null : this.routeHeading().heading));
+  /** Between leaving a page and the next one being in place (its code may still be loading). */
+  private readonly navigating = signal(false);
   private readonly routeHeading = toSignal(this.router.events.pipe(
     filter(e => e instanceof NavigationEnd),
     startWith(null),
@@ -43,6 +46,21 @@ export class Shell {
                dynamic: !!r.routeConfig?.path?.includes(':'), path: r.routeConfig?.path ?? '' };
     }),
   ), { initialValue: { heading: '', subtitle: '', dynamic: false, path: '' } });
+
+  /** What the header shows: the page's heading, or, while a new page is still naming itself, the previous one
+   *  (dimmed, `pending`), so the title never blinks to "Loading": the new one fades in when it is known. */
+  private lastHeading: string | null = null;
+  private lastSubtitle = '';
+  readonly pending = computed(() => this.heading() === null);
+  readonly shownHeading = computed(() => {
+    const h = this.heading();
+    if (h !== null) this.lastHeading = h;
+    return h ?? this.lastHeading;
+  });
+  readonly shownSubtitle = computed(() => {
+    if (this.heading() === null) return this.lastSubtitle;
+    return this.lastSubtitle = this.subtitle();
+  });
 
   /** The sidebar item to highlight: the one whose route is the longest match of the current address, so
    *  Reload requests (/dataops/requests) lights up alone, not Data overview (/dataops) as well. */
@@ -72,7 +90,9 @@ export class Shell {
 
   constructor() {
     this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.mobileOpen.set(false));
-    this.router.events.pipe(filter(e => e instanceof NavigationStart)).subscribe(() => this.page.clear());
+    this.router.events.pipe(filter(e => e instanceof NavigationStart)).subscribe(() => { this.navigating.set(true); this.page.clear(); });
+    this.router.events.pipe(filter(e => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError))
+      .subscribe(() => this.navigating.set(false));
   }
 
   toggleSidebar() {

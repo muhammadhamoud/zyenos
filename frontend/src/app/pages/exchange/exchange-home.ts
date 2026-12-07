@@ -7,6 +7,7 @@ import { SessionStore } from '../../core/session.store';
 import { DataOpsTabs } from '../dataops/dataops-tabs';
 import { ExchangeApi } from './exchange.api';
 import { ExchangeHome } from './exchange.models';
+import { Snackbar } from '../../shared/snackbar';
 
 /** Exchange rate tables of the working scope (templates/planning/exchange/home.html). */
 @Component({
@@ -19,7 +20,7 @@ export class ExchangeHomePage {
   private router = inject(Router);
   private session = inject(SessionStore);
   readonly data = signal<ExchangeHome | null>(null);
-  readonly error = signal('');
+  private snack = inject(Snackbar);
   readonly busy = signal(false);
 
   constructor() {
@@ -32,7 +33,7 @@ export class ExchangeHomePage {
     this.busy.set(true);
     this.api.create(body).subscribe({
       next: r => this.router.navigate(['/exchange', r.id], { state: { notice: `Table "${r.name}" created. Enter the rates or download the Excel template.` } }),
-      error: (e: HttpErrorResponse) => { this.busy.set(false); this.error.set(e.error?.detail ?? 'The table could not be created.'); },
+      error: (e: HttpErrorResponse) => { this.busy.set(false); this.snack.error(e.error?.detail ?? 'The table could not be created.'); },
     });
   }
 

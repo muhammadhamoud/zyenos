@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { DataOpsTabs } from '../dataops/dataops-tabs';
 import { ExchangeApi } from './exchange.api';
 import { CurrencyRow } from './exchange.models';
+import { Snackbar } from '../../shared/snackbar';
 
 /** Currencies (templates/planning/exchange/currencies.html); the site owner adds and changes them. */
 @Component({
@@ -11,8 +12,6 @@ import { CurrencyRow } from './exchange.models';
   imports: [RouterLink, DataOpsTabs],
   template: `
     <app-dataops-tabs tab="exchange" />
-    @if (notice()) { <div class="dm-note mt-4"><i class="fas fa-check-circle text-emerald-500"></i> {{ notice() }}</div> }
-    @if (error()) { <div class="dm-note mt-4"><i class="fas fa-exclamation-triangle text-amber-500"></i> {{ error() }}</div> }
     <div class="card mt-4">
       <form class="toolbar" (submit)="$event.preventDefault(); load(q.value)">
         <a routerLink="/exchange" class="btn btn-ghost btn-sm"><i class="fas fa-arrow-left text-xs"></i> Tables</a>
@@ -50,8 +49,7 @@ export class ExchangeCurrenciesPage {
   private api = inject(ExchangeApi);
   readonly items = signal<CurrencyRow[]>([]);
   readonly canManage = signal(false);
-  readonly notice = signal('');
-  readonly error = signal('');
+  private snack = inject(Snackbar);
 
   constructor() { this.load(''); }
 
@@ -63,8 +61,8 @@ export class ExchangeCurrenciesPage {
     const body = { code: String(fd.get('code') ?? ''), name: String(fd.get('name') ?? ''), symbol: String(fd.get('symbol') ?? ''),
                    decimals: Number(fd.get('decimals') ?? 2), is_active: fd.get('is_active') === 'on' };
     this.api.saveCurrency(body).subscribe({
-      next: r => { this.error.set(''); this.notice.set(`${r.code} ${r.created ? 'added' : 'saved'}.`); form.reset(); this.load(r.code); },
-      error: (e: HttpErrorResponse) => { this.notice.set(''); this.error.set(e.error?.detail ?? 'Not saved.'); },
+      next: r => { this.snack.success(`${r.code} ${r.created ? 'added' : 'saved'}.`); form.reset(); this.load(r.code); },
+      error: (e: HttpErrorResponse) => { this.snack.error(e.error?.detail ?? 'Not saved.'); },
     });
   }
 }

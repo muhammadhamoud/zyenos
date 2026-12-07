@@ -5,8 +5,8 @@ import { PageHeading } from '../../core/page-heading';
 import { SessionStore } from '../../core/session.store';
 import { GoLink } from '../../shared/go-link';
 import { askConfirm } from '../../shared/confirm';
-import { Flash, flashClass } from './plan-home';
 import { FcCell, PlanningApi, SystemPage, follow, outcomeOf } from './planning.api';
+import { Snackbar } from '../../shared/snackbar';
 
 /** One property's system forecast (templates/planning/forecast/system.html): by month (13 months) or by day (one month),
  *  by segment or by market code; apply it to a draft forecast version; the backtest, what the model looks at, the runs. */
@@ -34,7 +34,6 @@ import { FcCell, PlanningApi, SystemPage, follow, outcomeOf } from './planning.a
         </div>
       </div>
 
-      @if (flash(); as f) { <div [class]="flashClass(f.level)"><span>{{ f.text }}</span> <button type="button" class="pl-link" (click)="flash.set(null)">Dismiss</button></div> }
 
       @if (d.suspect.length) {
         <div class="db-panel" style="border-left:3px solid #f59e0b;padding:.75rem 1rem">
@@ -174,9 +173,8 @@ export class SystemForecastPage {
   readonly property = input<string>(); readonly view = input<string>(); readonly by = input<string>();
   readonly metric = input<string>(); readonly month = input<string>();
   readonly data = signal<SystemPage | null>(null);
-  readonly flash = signal<Flash | null>(history.state?.notice ? { level: history.state.level ?? 'success', text: history.state.notice } : null);
+  private snack = inject(Snackbar);
   readonly busy = signal(false);
-  readonly flashClass = flashClass;
   private poll?: ReturnType<typeof setTimeout>;
 
   constructor() {
@@ -222,8 +220,8 @@ export class SystemForecastPage {
   run() {
     this.busy.set(true);
     this.api.run(this.data()!.property!.id).subscribe({
-      next: o => { this.busy.set(false); this.flash.set({ level: o.level, text: o.message }); this.reload(); },
-      error: err => { this.busy.set(false); const o = outcomeOf(err); this.flash.set({ level: o.level, text: o.message }); },
+      next: o => { this.busy.set(false); this.snack.show(o.message, o.level); this.reload(); },
+      error: err => { this.busy.set(false); const o = outcomeOf(err); this.snack.show(o.message, o.level); },
     });
   }
 
@@ -234,8 +232,8 @@ export class SystemForecastPage {
       message: `The segment figures of ${d.property?.resort} from that month to December are replaced by the system forecast (in ${d.run?.currency}; other currencies keep their ADR).` }))) return;
     this.busy.set(true);
     this.api.apply({ property: d.property!.id, version, from_month: fromMonth }).subscribe({
-      next: o => { this.busy.set(false); follow(this.router, o, () => this.flash.set({ level: o.level, text: o.message })); },
-      error: err => { this.busy.set(false); const o = outcomeOf(err); this.flash.set({ level: o.level, text: o.message }); },
+      next: o => { this.busy.set(false); follow(this.router, o, () => this.snack.show(o.message, o.level)); },
+      error: err => { this.busy.set(false); const o = outcomeOf(err); this.snack.show(o.message, o.level); },
     });
   }
 }

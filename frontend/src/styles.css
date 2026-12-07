@@ -53,10 +53,24 @@
 /* While the first data loads: the splash in index.html. */
 .app-splash { display: flex; height: 100vh; align-items: center; justify-content: center; color: #64748b; font: 500 14px Inter, system-ui, sans-serif; }
 
-/* Page title and subtitle: a short fade and rise whenever they change, and "Loading…" while a page names itself. */
-@keyframes page-heading-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.page-heading-in { animation: page-heading-in .28s ease-out both; }
-.page-heading-in p { animation: page-heading-in .36s ease-out .06s both; }
-.page-heading-loading::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: page-heading-dots 1.2s steps(4) infinite; }
-@keyframes page-heading-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
-@media (prefers-reduced-motion: reduce) { .page-heading-in, .page-heading-in p { animation: none; } }
+/* Page title and subtitle. A new title fades and rises in from a soft blur; the subtitle follows a moment later,
+   and only when it changes. While the next page is still naming itself, the previous title stays, dimmed, with
+   a light sweep across it, instead of a "Loading" text. On the very first load: a shimmering skeleton. */
+@keyframes page-heading-in { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes page-heading-sweep { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+.page-heading-title { animation: page-heading-in .38s cubic-bezier(.2, .7, .2, 1) both; }
+.page-heading-sub { animation: page-heading-in .42s cubic-bezier(.2, .7, .2, 1) .08s both; }
+.page-heading { transition: opacity .25s ease; }
+.page-heading.is-pending { opacity: .55; }
+.page-heading.is-pending .page-heading-title { -webkit-mask-image: linear-gradient(100deg, #000 35%, rgba(0, 0, 0, .35) 50%, #000 65%);
+  mask-image: linear-gradient(100deg, #000 35%, rgba(0, 0, 0, .35) 50%, #000 65%); -webkit-mask-size: 250% 100%; mask-size: 250% 100%;
+  animation: page-heading-mask 1.2s linear infinite; }
+@keyframes page-heading-mask { from { -webkit-mask-position: 150% 0; mask-position: 150% 0; } to { -webkit-mask-position: -50% 0; mask-position: -50% 0; } }
+.page-heading-skeleton { display: grid; gap: .55rem; padding: .3rem 0; }
+.page-heading-skeleton span { display: block; height: .95rem; width: 11rem; border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .14) 25%, rgba(255, 255, 255, .32) 50%, rgba(255, 255, 255, .14) 75%);
+  background-size: 250% 100%; animation: page-heading-sweep 1.3s linear infinite; }
+.page-heading-skeleton span + span { height: .6rem; width: 15rem; }
+@media (prefers-reduced-motion: reduce) {
+  .page-heading-title, .page-heading-sub, .page-heading.is-pending .page-heading-title, .page-heading-skeleton span { animation: none; }
+}

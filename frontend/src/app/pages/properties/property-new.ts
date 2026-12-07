@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { GoLink } from '../../shared/go-link';
 import { DjangoField, FormField, FormValues, formValues } from '../../shared/django-field';
 import { NewProperty, PropertyAdminApi, openTarget } from './admin.api';
+import { Snackbar } from '../../shared/snackbar';
 
 /** A new property (templates/properties/property_form.html), site owner only. Step 1: choose a PMS resort not set up
  *  yet (or create one by hand, or load the Excel template). Step 2: the details (PMS fields locked) and where its
@@ -66,7 +67,6 @@ import { NewProperty, PropertyAdminApi, openTarget } from './admin.api';
                 <p class="mt-1 text-sm text-slate-500"><i class="fas fa-lock text-[11px]"></i> fields come from the PMS and are changed in the PMS. Pick or create the organization and cluster, then save to fill in attributes.</p>
               }
               @if (d.form?.errors?.length) { <p class="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ d.form!.errors.join(' ') }}</p> }
-              @if (message()) { <div class="dm-note mt-3"><i class="fas fa-info-circle"></i> {{ message() }}</div> }
               <div class="mapping-form cols-3 mt-4">
                 @for (f of detailFields(); track f.name) {
                   <div>
@@ -115,7 +115,7 @@ export class PropertyNewPage {
   readonly data = signal<NewProperty | null>(null);
   readonly values = signal<FormValues>({});
   readonly busy = signal(false);
-  readonly message = signal('');
+  private snack = inject(Snackbar);
   readonly refused = signal('');
   private query = computed(() => {
     const q: Record<string, string> = {};
@@ -147,7 +147,7 @@ export class PropertyNewPage {
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
         if (err.error?.form) { const v = this.values(); this.data.set(err.error); this.values.set(v); }
-        else this.message.set(err.error?.message || err.error?.detail || 'Not saved.');
+        else this.snack.error(err.error?.message || err.error?.detail || 'Not saved.');
       },
     });
   }
