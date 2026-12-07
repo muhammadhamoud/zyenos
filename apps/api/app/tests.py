@@ -533,7 +533,9 @@ class AngularRedirectTests(TestCase):
         r = self.c.get(reverse('exchange:table', args=[12]) + '?year=2027')
         self.assertEqual(r['Location'], '/app/exchange/12?year=2027')
         self.assertEqual(self.c.get(reverse('profiles:detail'))['Location'], '/app/profile')
-        self.assertEqual(self.c.get(reverse('budget:home')).status_code, 200)   # not ported yet: Django page
+        self.assertEqual(self.c.get(reverse('budget:home') + '?year=2027')['Location'], '/app/planning/budget?year=2027')
+        self.assertEqual(self.c.get(reverse('forecast:editor', args=[3]))['Location'], '/app/planning/forecast/versions/3/edit')
+        self.assertEqual(self.c.get(reverse('settings_mappings:domain-list', args=['special-days'])).status_code, 302)
         self.assertEqual(self.c.get(reverse('users:detail', args=[5]))['Location'], '/app/users/5')
         self.assertEqual(self.c.get('/dashboard/')['Location'], '/app/dashboard')        # not a Django URL, an Angular path
         self.assertEqual(self.c.get('/no-such-page/').status_code, 404)
@@ -993,3 +995,91 @@ class AppPropertyPagesApiTests(TestCase):
         bad = s.post('/api/app/properties/setup/', {'action': 'check', 'file': SimpleUploadedFile('x.csv', b'a,b')})
         self.assertEqual(bad.status_code, 400)
         self.assertTrue({x['name']: x for x in bad.json()['upload']['fields']}['file']['errors'])
+
+
+class AppPlanningApiTests(TestCase):
+    """Budget and Forecast: everyone with access views, an Owner/Admin/Manager changes figures, an Owner/Admin approves."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property
+        from apps.usermanagement.users.models import User, UserOrganizationAccess, UserPropertyAccess
+        cls.org = Organization.objects.create(name='Plan Org', slug='plan-org', code='PLANORG')
+        cls.p1 = Property.objects.create(organization=cls.org, code='PL1', name='Plan Hotel', resort='PLH1', currency='AED', timezone='Asia/Dubai')
+        cls.admin = User.objects.create_user(email='pladmin@example.com', username='pladmin', password='x')
+        cls.manager = User.objects.create_user(email='plmanager@example.com', username='plmanager', password='x')
+        cls.viewer = User.objects.create_user(email='plviewer@example.com', username='plviewer', password='x')
+        for user, role in ((cls.admin, 'Admin'), (cls.manager, 'Manager'), (cls.viewer, 'Viewer')):
+            user.groups.add(Group.objects.get_or_create(name=role)[0])
+            UserPropertyAccess.objects.create(user=user, property=cls.p1)
+        UserOrganizationAccess.objects.create(user=cls.admin, organization=cls.org)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def new_version(self, c, kind='budget', name='Plan A'):
+        from django.utils import timezone
+        return c.post(f'/api/app/planning/{kind}/versions/new/', {'scope': 'property', 'property': self.p1.pk, 'name': name,
+                                                                  'year': timezone.localdate().year}, content_type='application/json')
+
+    def test_home_and_access(self):
+        v = self.login(self.viewer)
+        self.assertEqual(v.get('/api/app/planning/nothing/').status_code, 404)
+        d = v.get('/api/app/planning/budget/').json()
+        self.assertEqual(d['plan']['kind'], 'budget')
+        self.assertFalse(d['can_edit'])
+        self.assertEqual([s['key'] for s in d['steps']], ['versions', 'monthly', 'segments', 'daily', 'import'])
+        self.assertEqual(d['days_url'], '/planning/budget/trend/days/')
+        self.assertNotIn('system', d)
+        self.assertEqual(self.new_version(v).status_code, 403)
+        f = v.get('/api/app/planning/forecast/').json()
+        self.assertTrue(f['plan']['is_forecast'])
+        self.assertFalse(f['system']['can_run'])
+        self.assertEqual(v.post('/api/app/planning/forecast/system/run/', {}, content_type='application/json').status_code, 403)
+        self.assertEqual(v.get('/api/app/planning/forecast/system/').status_code, 200)
+
+    def test_version_lifecycle(self):
+        from apps.planning.budget.models import BudgetVersion
+        m = self.login(self.manager)
+        r = self.new_version(m)
+        self.assertEqual(r.status_code, 200, r.content)
+        version = BudgetVersion.objects.get(name='Plan A')
+        self.assertEqual(r.json()['next']['route'], f'/planning/budget/versions/{version.pk}')
+        self.assertEqual(self.new_version(m).json()['level'], 'error')        # the same name twice
+        d = m.get(f'/api/app/planning/budget/versions/{version.pk}/').json()
+        self.assertTrue(d['can_edit'])
+        self.assertFalse(d['can_approve'])
+        self.assertEqual(d['version']['status'], 'draft')
+        self.assertEqual([r['resort'] for r in d['rows']], ['PLH1'])
+        url = f'/api/app/planning/budget/versions/{version.pk}/action/'
+        self.assertEqual(m.post(url, {'action': 'approve'}, content_type='application/json').status_code, 403)
+        bad = m.post(url, {'action': 'nonsense'}, content_type='application/json')
+        self.assertEqual((bad.status_code, bad.json()['message']), (400, 'Unknown action.'))
+        # the editor's frame, and its grid through the Django endpoint
+        e = m.get(f'/api/app/planning/budget/versions/{version.pk}/editor/').json()
+        self.assertEqual((e['property']['id'], e['grid']), (self.p1.pk, f'/planning/budget/versions/{version.pk}/grid/'))
+        self.assertEqual(m.get(e['grid'], {'property': self.p1.pk}).status_code, 200)
+        # a forecast version is not a budget
+        self.assertEqual(m.get(f'/api/app/planning/forecast/versions/{version.pk}/').status_code, 404)
+        a = self.login(self.admin)
+        self.assertTrue(a.get(f'/api/app/planning/budget/versions/{version.pk}/').json()['can_approve'])
+        gone = m.post(url, {'action': 'delete'}, content_type='application/json').json()
+        self.assertEqual(gone['next']['route'].split('?')[0], '/planning/budget')
+        self.assertFalse(BudgetVersion.objects.filter(pk=version.pk).exists())
+
+    def test_forecast_version(self):
+        from apps.planning.budget.models import BudgetVersion
+        m = self.login(self.manager)
+        r = self.new_version(m, 'forecast', 'Fc A')
+        self.assertEqual(r.status_code, 200, r.content)
+        version = BudgetVersion.objects.get(name='Fc A')
+        self.assertEqual(version.kind, 'forecast')
+        self.assertEqual(r.json()['next']['route'], f'/planning/forecast/versions/{version.pk}')
+        self.assertEqual(m.get('/api/app/planning/forecast/').json()['versions'][0]['open']['route'], f'/planning/forecast/versions/{version.pk}')
+        bad = m.post('/api/app/planning/forecast/system/apply/', {'property': self.p1.pk, 'version': version.pk}, content_type='application/json')
+        self.assertEqual(bad.status_code, 400)                                  # no system forecast run yet
+        tpl = m.get('/api/app/planning/forecast/template/', {'version': version.pk, 'granularity': 'month'})
+        self.assertIn(tpl.status_code, (200, 400))

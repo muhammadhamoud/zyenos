@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import dataops, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, profile, properties, property_admin, property_pages, users, views
+from apps.api.app import dataops, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, planning, profile, properties, property_admin, property_pages, users, views
 
 app_name = 'api-app'
 
@@ -60,6 +60,16 @@ urlpatterns = [
     path('attributes/delete/', property_admin.AttributesDeleteView.as_view(), name='attributes-delete'),
     path('entity/<str:kind>/new/', property_admin.EntityFormView.as_view(), name='entity-create'),
     path('entity/<str:kind>/<int:pk>/', property_admin.EntityFormView.as_view(), name='entity-update'),
+    path('planning/forecast/system/', planning.SystemForecastView.as_view(), name='forecast-system'),
+    path('planning/forecast/system/run/', planning.SystemRunView.as_view(), name='forecast-system-run'),
+    path('planning/forecast/system/apply/', planning.SystemApplyView.as_view(), name='forecast-system-apply'),
+    path('planning/<str:kind>/', planning.PlanHomeView.as_view(), name='plan-home'),
+    path('planning/<str:kind>/template/', planning.TemplateView.as_view(), name='plan-template'),
+    path('planning/<str:kind>/versions/new/', planning.VersionCreateView.as_view(), name='plan-version-create'),
+    path('planning/<str:kind>/versions/<int:pk>/', planning.VersionView.as_view(), name='plan-version'),
+    path('planning/<str:kind>/versions/<int:pk>/action/', planning.VersionActionView.as_view(), name='plan-action'),
+    path('planning/<str:kind>/versions/<int:pk>/upload/', planning.VersionUploadView.as_view(), name='plan-upload'),
+    path('planning/<str:kind>/versions/<int:pk>/editor/', planning.EditorView.as_view(), name='plan-editor'),
     path('profile/', profile.ProfileView.as_view(), name='profile'),
     path('profile/password/', profile.ProfilePasswordView.as_view(), name='profile-password'),
     path('users/', users.UsersView.as_view(), name='users'),

@@ -34,13 +34,14 @@ from apps.api.app.views import AppAPIView
 from apps.properties.core import views as pv
 
 
-def run_view(view_cls, request, data=None, files=None, **kwargs):
-    """Run a Django view on this request (with `data` as its POST); (view, response, [(level, message)])."""
+def run_view(view_cls, request, data=None, files=None, init=None, **kwargs):
+    """Run a Django view on this request (with `data` as its POST); (view, response, [(level, message)]).
+    `init`: the view's as_view() arguments (e.g. {'kind': 'forecast'})."""
     dj = request._request
     if data is not None:
         dj.POST = data
         dj._files = files if files is not None else MultiValueDict()
-    view = view_cls()
+    view = view_cls(**(init or {}))
     view.setup(dj, **kwargs)
     response = view.dispatch(dj, **kwargs)
     messages = [(m.level_tag, str(m)) for m in get_messages(dj)]
