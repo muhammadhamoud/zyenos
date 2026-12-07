@@ -79,6 +79,8 @@ export class UserMenu {
       { label: 'Portfolios', icon: 'fa-layer-group', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/app/portfolios', show: true },
       { label: 'Create Property', icon: 'fa-building', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: l['property_create'], show: !!can?.create_properties },
       { label: 'User Management', icon: 'fa-users-cog', tone: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400', link: '/app/users', show: !!can?.manage_users },
+      { label: 'Reports & groups', icon: 'fa-folder-open', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: '/app/report-admin', show: !!this.session.user()?.is_site_owner },
+      { label: 'Subscriptions', icon: 'fa-key', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/app/subscriptions', show: !!this.session.user()?.is_site_owner },
       { label: 'Usage', icon: 'fa-chart-bar', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/app/usage', show: !!can?.view_usage },
       { label: 'Help and support', icon: 'fa-life-ring', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: '/app/help', show: true },
     ];

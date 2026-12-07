@@ -1493,3 +1493,73 @@ class AppUsageApiTests(TestCase):
         self.assertEqual(d['totals']['views'], 1)
         self.assertEqual(d['areas'][0]['area'], 'Reports')
         self.assertEqual(d['totals']['failed'], 1)
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppReportAdminApiTests(TestCase):
+    """Reports & groups and Subscriptions: site owner only; organization subscriptions reach every property, new
+    ones too, except properties left out; ending one removes it from all."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property
+        from apps.usermanagement.users.models import User
+        cls.org = Organization.objects.create(name='RA Org', slug='ra-org', code='RAORG')
+        cls.p1 = Property.objects.create(organization=cls.org, code='RA1', name='Alpha', resort='RAA1')
+        cls.p2 = Property.objects.create(organization=cls.org, code='RA2', name='Beta', resort='RAB2')
+        cls.site = User.objects.create_superuser(email='site@example.com', username='site', password='x')
+        cls.admin = User.objects.create_user(email='admin@example.com', username='admin', password='x')
+        cls.admin.groups.add(Group.objects.get_or_create(name='Admin')[0])
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def test_site_owner_only(self):
+        c = self.login(self.admin)
+        for url in ('/api/app/report-admin/', '/api/app/subscriptions/'):
+            self.assertEqual(c.get(url).status_code, 403)
+        self.assertEqual(c.post('/api/app/report-admin/groups/', {'name': 'X'}, content_type='application/json').status_code, 403)
+
+    def test_catalog_crud(self):
+        from apps.powerbi.embedded.models import PowerBIReport
+        c = self.login(self.site)
+        g = c.post('/api/app/report-admin/groups/', {'name': 'Topline', 'color': 'sky', 'icon': '', 'sort_order': 1, 'is_active': True},
+                   content_type='application/json').json()['id']
+        bad = c.post('/api/app/report-admin/reports/', {'report_group': g, 'name': 'Daily'}, content_type='application/json')
+        self.assertIn('powerbi_report_id', bad.json()['errors'])
+        r = c.post('/api/app/report-admin/reports/', {'report_group': g, 'name': 'Daily pickup', 'powerbi_report_id': 'rid',
+                   'workspace_id': 'wid', 'allowed_roles': 'Admin', 'sort_order': 1, 'is_active': True}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        rep = PowerBIReport.objects.get(slug='daily-pickup')
+        self.assertEqual(rep.embed_url, 'https://app.powerbi.com/reportEmbed?reportId=rid&groupId=wid')
+        data = c.get('/api/app/report-admin/').json()
+        self.assertEqual([x['name'] for x in data['groups'][0]['reports']], ['Daily pickup'])
+        self.assertEqual(data['groups'][0]['icon'], 'fa-folder')
+        self.assertEqual(c.delete(f'/api/app/report-admin/groups/{g}/').status_code, 200)
+        self.assertFalse(PowerBIReport.objects.exists())
+
+    def test_organization_subscription_and_left_out(self):
+        from apps.powerbi.embedded.models import PropertyReportGroupSubscription as Sub, ReportGroup
+        from apps.properties.core.models import Property
+        g = ReportGroup.objects.create(name='Demand', slug='demand')
+        c = self.login(self.site)
+        c.post('/api/app/subscriptions/property/', {'property': self.p2.pk, 'group': g.pk, 'on': False}, content_type='application/json')
+        r = c.post('/api/app/subscriptions/organization/', {'organization': self.org.pk, 'group': g.pk, 'on': True},
+                   content_type='application/json').json()
+        self.assertEqual((r['added'], r['left_out']), (1, 1))                      # Alpha added, Beta stays left out
+        self.assertTrue(Sub.objects.get(property=self.p1, report_group=g).is_active)
+        self.assertFalse(Sub.objects.get(property=self.p2, report_group=g).is_active)
+        p3 = Property.objects.create(organization=self.org, code='RA3', name='Gamma', resort='RAC3')
+        self.assertTrue(Sub.objects.get(property=p3, report_group=g).is_active)      # new property: subscribed at once
+        d = c.get(f'/api/app/subscriptions/?organization={self.org.pk}').json()
+        rows = {p['name']: p for p in d['properties']}
+        self.assertEqual(rows['Beta']['left_out'], [g.pk])
+        self.assertTrue(d['groups'][0]['org_on'])
+        self.assertEqual(d['groups'][0]['org_count'], 2)
+        r = c.post('/api/app/subscriptions/organization/', {'organization': self.org.pk, 'group': g.pk, 'on': False},
+                   content_type='application/json').json()
+        self.assertEqual(r['removed'], 2)
+        self.assertFalse(Sub.objects.filter(report_group=g, is_active=True).exists())

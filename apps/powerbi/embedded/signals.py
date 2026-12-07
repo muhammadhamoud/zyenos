@@ -6,11 +6,12 @@ from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
 
 from apps.powerbi.embedded import menu_cache
-from apps.powerbi.embedded.models import PowerBIReport, PropertyReportGroupSubscription, ReportGroup
+from apps.powerbi.embedded.models import (OrganizationReportGroupSubscription, PowerBIReport,
+                                          PropertyReportGroupSubscription, ReportGroup)
 
 User = get_user_model()
 
-for _model in (ReportGroup, PowerBIReport, PropertyReportGroupSubscription):
+for _model in (ReportGroup, PowerBIReport, PropertyReportGroupSubscription, OrganizationReportGroupSubscription):
     post_save.connect(menu_cache.bump, sender=_model, dispatch_uid=f'report_menu_save_{_model.__name__}')
     post_delete.connect(menu_cache.bump, sender=_model, dispatch_uid=f'report_menu_delete_{_model.__name__}')
 
@@ -28,3 +29,13 @@ def _user_saved(sender, instance, update_fields=None, **kwargs):
     if update_fields and set(update_fields) <= {'last_login'}:
         return
     menu_cache.bump()
+
+
+def _property_created(sender, instance, created, raw=False, **kwargs):
+    """A new property gets the report groups its organization subscribes to (subscriptions.py)."""
+    if created and not raw:
+        from apps.powerbi.embedded.subscriptions import subscribe_new_property
+        subscribe_new_property(instance)
+
+
+post_save.connect(_property_created, sender='propertycore.Property', dispatch_uid='report_subscribe_new_property')

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api.app import auth, dataops, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, planning, profile, properties, property_admin, property_import, property_pages, usage, users, views
+from apps.api.app import auth, dataops, exchange, help as help_api, inbox, mapping_forms, mapping_lists, mappings, planning, profile, properties, property_admin, property_import, property_pages, report_admin, usage, users, views
 
 app_name = 'api-app'
 
@@ -10,6 +10,14 @@ urlpatterns = [
     path('auth/logout/', auth.LogoutView.as_view(), name='auth-logout'),
     path('auth/password-reset/', auth.PasswordResetView.as_view(), name='auth-password-reset'),
     path('auth/reset/<str:uidb64>/<str:token>/', auth.PasswordSetView.as_view(), name='auth-password-set'),
+    path('report-admin/', report_admin.ReportAdminView.as_view(), name='report-admin'),
+    path('report-admin/groups/', report_admin.GroupSaveView.as_view(), name='report-admin-group-new'),
+    path('report-admin/groups/<int:pk>/', report_admin.GroupSaveView.as_view(), name='report-admin-group'),
+    path('report-admin/reports/', report_admin.ReportSaveView.as_view(), name='report-admin-report-new'),
+    path('report-admin/reports/<int:pk>/', report_admin.ReportSaveView.as_view(), name='report-admin-report'),
+    path('subscriptions/', report_admin.SubscriptionsView.as_view(), name='subscriptions'),
+    path('subscriptions/property/', report_admin.PropertySubscriptionView.as_view(), name='subscriptions-property'),
+    path('subscriptions/organization/', report_admin.OrganizationSubscriptionView.as_view(), name='subscriptions-organization'),
     path('usage/', usage.UsageReportView.as_view(), name='usage'),
     path('usage/view/', usage.UsageViewRecordView.as_view(), name='usage-view'),
     path('bootstrap/', views.BootstrapView.as_view(), name='bootstrap'),

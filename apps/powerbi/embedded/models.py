@@ -35,6 +35,21 @@ class PropertyReportGroupSubscription(TimeStampedModel, ActivatableModel):
         return f'{self.property.name} / {self.report_group.name}'
 
 
+class OrganizationReportGroupSubscription(TimeStampedModel, ActivatableModel):
+    """An organization's contract for a report group: every property of the organization subscribes to it, including
+    properties added later (signals), except those the site team left out (their property row switched off).
+    Access itself is always decided by the property rows (PropertyReportGroupSubscription); see subscriptions.py."""
+    organization = models.ForeignKey('propertycore.Organization', on_delete=models.CASCADE, related_name='report_group_subscriptions')
+    report_group = models.ForeignKey(ReportGroup, on_delete=models.CASCADE, related_name='organization_subscriptions')
+
+    class Meta:
+        db_table = 'powerbi_organization_report_group_subscriptions'
+        constraints = [models.UniqueConstraint(fields=['organization', 'report_group'], name='organization_report_group_uniq')]
+
+    def __str__(self):
+        return f'{self.organization.name} / {self.report_group.name}'
+
+
 class PowerBIReport(TimeStampedModel, ActivatableModel, AuditUserModel, SortableModel):
     report_group = models.ForeignKey(ReportGroup, on_delete=models.CASCADE, related_name='reports')
     name = models.CharField(max_length=140)
