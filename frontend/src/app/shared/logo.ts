@@ -7,6 +7,9 @@ export interface SiteLogo { name: string; logo_url: string | null; logo_dark_url
  *  mark painted in the current colour (partials/site_logo.html and logo_mark.html). */
 @Component({
   selector: 'app-logo',
+  // a flex box, not an inline element: an inline host puts the mark on a text line, whose room for descenders
+  // pushed it about 3 px above the middle of its tile
+  host: { class: 'inline-flex shrink-0 items-center justify-center' },
   template: `
     @if (site()?.logo_url) {
       <img [src]="site()!.logo_url" [alt]="site()!.name + ' logo'" [class]="size() + ' object-contain' + (site()!.logo_dark_url ? ' dark:hidden' : '')">
