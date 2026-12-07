@@ -144,6 +144,10 @@ GROUPS = [
              'How top-tier members book compared with the rest: booking window, length of stay, channel and spend.'),
             ('members-at-risk', 'Members at Risk',
              'Members whose status is expiring or who have stopped coming. A ready list for the next re-engagement campaign.'),
+            ('redemptions', 'Redemptions',
+             'Every reward night booked on points, by programme, tier, hotel and season. See when and where members spend their points with you.'),
+            ('redemption-impact', 'Redemption Impact',
+             'What reward nights really cost and bring: the rooms they take on busy nights, the reimbursement against your own rate, and the spend members add on top.'),
         ],
     },
     {
