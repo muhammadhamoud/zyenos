@@ -9,6 +9,7 @@ Site owner only: the Power BI report catalog and who subscribes to it (account m
                                                      subscriptions and its properties with theirs
     POST   /api/app/subscriptions/property/          {"property", "group", "on"}
     POST   /api/app/subscriptions/organization/      {"organization", "group", "on"}
+    POST   /api/app/subscriptions/property-all/      {"property", "mode": "all" | "none" | "default"}
 """
 
 from __future__ import annotations
@@ -218,6 +219,20 @@ class PropertySubscriptionView(SiteOwnerView):
         on = bool(request.data.get('on'))
         subscriptions.set_property(prop, group, on)
         return Response({'message': f'{prop.name}: {group.name} {"granted" if on else "removed"}.'})
+
+
+class PropertyAllSubscriptionView(SiteOwnerView):
+    """{"property", "mode": "all" | "none" | "default"}: every report group of one property at once."""
+    LABELS = {'all': 'every report group', 'none': 'no report group', 'default': "its organization's subscriptions"}
+
+    def post(self, request):
+        from apps.properties.core.models import Property
+        prop = get_object_or_404(Property, pk=request.data.get('property'))
+        mode = str(request.data.get('mode') or '')
+        if mode not in self.LABELS:
+            return Response({'detail': 'Unknown choice.'}, status=400)
+        r = subscriptions.set_property_all(prop, mode)
+        return Response({'message': f'{prop.name}: {self.LABELS[mode]} ({r["on"]} on).', **r})
 
 
 class OrganizationSubscriptionView(SiteOwnerView):

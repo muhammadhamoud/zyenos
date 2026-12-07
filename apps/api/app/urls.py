@@ -17,6 +17,7 @@ urlpatterns = [
     path('report-admin/reports/<int:pk>/', report_admin.ReportSaveView.as_view(), name='report-admin-report'),
     path('subscriptions/', report_admin.SubscriptionsView.as_view(), name='subscriptions'),
     path('subscriptions/property/', report_admin.PropertySubscriptionView.as_view(), name='subscriptions-property'),
+    path('subscriptions/property-all/', report_admin.PropertyAllSubscriptionView.as_view(), name='subscriptions-property-all'),
     path('subscriptions/organization/', report_admin.OrganizationSubscriptionView.as_view(), name='subscriptions-organization'),
     path('usage/', usage.UsageReportView.as_view(), name='usage'),
     path('usage/view/', usage.UsageViewRecordView.as_view(), name='usage-view'),

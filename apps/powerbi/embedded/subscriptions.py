@@ -66,3 +66,29 @@ def subscribe_new_property(property_obj) -> int:
         ignore_conflicts=True)
     menu_cache.bump()
     return len(groups)
+
+
+def set_property_all(property_obj, mode: str) -> dict:
+    """One property, every report group at once. mode 'all': every group on; 'none': every group off;
+    'default': the organization's subscriptions (on where the organization subscribes, off elsewhere), which also
+    clears a property left out. Returns {'on': n, 'off': n}."""
+    from apps.powerbi.embedded.models import ReportGroup
+    groups = list(ReportGroup.objects.values_list('pk', flat=True))
+    if mode == 'all':
+        wanted = set(groups)
+    elif mode == 'none':
+        wanted = set()
+    elif mode == 'default':
+        wanted = set(OrganizationReportGroupSubscription.objects.filter(
+            organization_id=property_obj.organization_id, is_active=True).values_list('report_group_id', flat=True))
+    else:
+        raise ValueError(mode)
+    with transaction.atomic():
+        rows = {r.report_group_id: r for r in PropertyReportGroupSubscription.objects.filter(property=property_obj)}
+        PropertyReportGroupSubscription.objects.bulk_create(
+            [PropertyReportGroupSubscription(property=property_obj, report_group_id=g, is_active=True)
+             for g in wanted - rows.keys()], ignore_conflicts=True)
+        PropertyReportGroupSubscription.objects.filter(property=property_obj, report_group_id__in=wanted).update(is_active=True)
+        PropertyReportGroupSubscription.objects.filter(property=property_obj).exclude(report_group_id__in=wanted).update(is_active=False)
+    menu_cache.bump()
+    return {'on': len(wanted), 'off': len(groups) - len(wanted)}

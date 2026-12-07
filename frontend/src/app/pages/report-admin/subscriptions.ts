@@ -50,12 +50,13 @@ interface SubData {
           <table class="data-table">
             <thead>
               <tr>
-                <th class="min-w-56">Property</th>
+                <th class="sticky left-0 z-10 bg-white dark:bg-slate-900 min-w-80 align-bottom">Property <span class="ml-1 font-normal normal-case text-slate-400">· set a whole row with All, Default or None</span></th>
                 @for (g of d.groups; track g.id) {
-                  <th class="text-center" [title]="g.name + ': ' + g.reports + ' report(s)'">
-                    <span class="flex flex-col items-center gap-1 normal-case">
+                  <th class="min-w-24 text-center align-bottom" [title]="g.name + ': ' + g.reports + ' report(s)'">
+                    <span class="flex flex-col items-center gap-1 normal-case tracking-normal">
                       <i class="fas" [class]="g.icon + ' text-' + g.color + '-600 dark:text-' + g.color + '-400'"></i>
-                      <span class="max-w-28 truncate text-[11px]" [class.line-through]="!g.is_active">{{ g.name }}</span>
+                      <span class="line-clamp-2 w-24 whitespace-normal text-[11px] leading-tight" [class.line-through]="!g.is_active">{{ g.name }}</span>
+                      <span class="text-[10px] font-normal text-slate-400">{{ g.reports }} report{{ g.reports === 1 ? '' : 's' }}</span>
                     </span>
                   </th>
                 }
@@ -63,7 +64,7 @@ interface SubData {
             </thead>
             <tbody>
               <tr class="bg-slate-50 dark:bg-slate-800/60">
-                <td><span class="font-semibold">{{ d.organization!.name }}</span><br>
+                <td class="sticky left-0 z-10 bg-slate-50 dark:bg-slate-800"><span class="font-semibold">{{ d.organization!.name }}</span><br>
                   <span class="text-xs text-slate-500">Whole organization: all {{ d.organization!.properties }} properties, and new ones</span></td>
                 @for (g of d.groups; track g.id) {
                   <td class="text-center">
@@ -76,9 +77,18 @@ interface SubData {
               </tr>
               @for (p of d.properties; track p.id) {
                 <tr>
-                  <td><span class="font-medium" [class.text-slate-400]="!p.is_active">{{ p.name }}</span>
-                    @if (p.resort) { <code class="ml-1 text-xs text-slate-500">{{ p.resort }}</code> }
-                    @if (!p.is_active) { <span class="badge badge-warning ml-1">Inactive</span> }</td>
+                  <td class="sticky left-0 z-10 bg-white dark:bg-slate-900">
+                    <div class="flex items-center justify-between gap-3">
+                      <span class="min-w-0"><span class="font-medium" [class.text-slate-400]="!p.is_active">{{ p.name }}</span>
+                        @if (p.resort) { <code class="ml-1 text-xs text-slate-500">{{ p.resort }}</code> }
+                        @if (!p.is_active) { <span class="badge badge-warning ml-1">Inactive</span> }</span>
+                      <span class="inline-flex shrink-0 overflow-hidden rounded-lg border border-slate-200 text-[11px] dark:border-slate-700">
+                        <button type="button" class="px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800" title="Every report group" [disabled]="busy()" (click)="setAll(p, 'all')">All</button>
+                        <button type="button" class="border-l border-slate-200 px-2 py-1 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800" title="The organization's subscriptions (clears left out)" [disabled]="busy()" (click)="setAll(p, 'default')">Default</button>
+                        <button type="button" class="border-l border-slate-200 px-2 py-1 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800" title="No report group" [disabled]="busy()" (click)="setAll(p, 'none')">None</button>
+                      </span>
+                    </div>
+                  </td>
                   @for (g of d.groups; track g.id) {
                     @let left = p.left_out.includes(g.id);
                     <td [class]="left ? 'text-center bg-amber-50 dark:bg-amber-500/10' : 'text-center'">
@@ -127,6 +137,15 @@ export class SubscriptionsPage {
     this.http.post<{ message: string }>('/api/app/subscriptions/property/', { property: p.id, group: g.id, on }).subscribe({
       next: r => { this.snack.success(r.message); this.load(); this.session.refreshScope(); },
       error: () => { this.snack.show('Not saved.', 'error'); this.load(); },
+    });
+  }
+
+  async setAll(p: SubProperty, mode: 'all' | 'default' | 'none') {
+    if (mode === 'none' && !await askConfirm({ title: 'Remove every report group', message: `Remove all report groups from ${p.name}?`, ok: 'Remove', tone: 'danger' })) return;
+    this.busy.set(true);
+    this.http.post<{ message: string }>('/api/app/subscriptions/property-all/', { property: p.id, mode }).subscribe({
+      next: r => { this.busy.set(false); this.snack.success(r.message); this.load(); this.session.refreshScope(); },
+      error: () => { this.busy.set(false); this.snack.show('Not saved.', 'error'); this.load(); },
     });
   }
 

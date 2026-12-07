@@ -1595,3 +1595,21 @@ class AppReportAdminApiTests(TestCase):
         self.assertEqual([b['slug'] for b in page['ribbon']], ['strategy-activities'])      # no subscription needed
         embed = self.login(self.site).get('/api/app/reports/reports/cutoff-watch/embed/')
         self.assertIn(embed.status_code, (200, 404))
+
+    def test_property_all_default_none(self):
+        from apps.powerbi.embedded.models import OrganizationReportGroupSubscription, PropertyReportGroupSubscription as Sub, ReportGroup
+        g1 = ReportGroup.objects.create(name='One', slug='one')
+        g2 = ReportGroup.objects.create(name='Two', slug='two')
+        OrganizationReportGroupSubscription.objects.create(organization=self.org, report_group=g1)
+        Sub.objects.create(property=self.p1, report_group=g1, is_active=False)          # left out
+        c = self.login(self.site)
+        post = lambda mode: c.post('/api/app/subscriptions/property-all/', {'property': self.p1.pk, 'mode': mode}, content_type='application/json')
+        self.assertEqual(post('all').json()['on'], 2)
+        self.assertEqual(set(Sub.objects.filter(property=self.p1, is_active=True).values_list('report_group__slug', flat=True)), {'one', 'two'})
+        self.assertEqual(post('default').json()['on'], 1)                                # the organization's: One only
+        self.assertEqual(list(Sub.objects.filter(property=self.p1, is_active=True).values_list('report_group__slug', flat=True)), ['one'])
+        post('none')
+        self.assertFalse(Sub.objects.filter(property=self.p1, is_active=True).exists())
+        self.assertEqual(post('bogus').status_code, 400)
+        self.assertEqual(self.login(self.admin).post('/api/app/subscriptions/property-all/', {'property': self.p1.pk, 'mode': 'all'},
+                                                     content_type='application/json').status_code, 403)
