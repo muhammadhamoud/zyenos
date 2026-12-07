@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import { Route, Routes, UrlSegment } from '@angular/router';
 import { Shell } from './layout/shell';
 
 /** Pages of the Angular app. Every section not listed here still opens its Django page (the menus link to it).
@@ -10,6 +10,9 @@ export const routes: Routes = [
   {
     path: '',
     loadComponent: () => import('./pages/account/account-layout').then(m => m.AccountLayout),
+    // Only with a path after /app/: an empty-path group with children otherwise also matches /app/ itself (as an
+    // empty page), and the shell's redirect to the Dashboard never runs.
+    canMatch: [(_route: Route, segments: UrlSegment[]) => segments.length > 0],
     children: [
       { path: 'login', title: 'Sign in', loadComponent: () => import('./pages/account/account-pages').then(m => m.LoginPage) },
       { path: 'password-reset', title: 'Reset your password', loadComponent: () => import('./pages/account/account-pages').then(m => m.PasswordResetPage) },
