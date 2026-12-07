@@ -9,6 +9,7 @@
    Left alone: <select multiple>, <select size="n">, selects inside the searchable pickers (.picker-select)
    and any select marked data-native. Selects added later (htmx swaps, Alpine templates, Angular views) are
    picked up too, and a select taken out of the page takes its button with it.
+   Inside a popover or dropdown, choosing an item (or Esc) closes only this menu: the popover stays open.
    A long list (more than 8 items) gets a search box inside the menu.
 
    The Angular app bundles this same file (frontend/angular.json "scripts"), so both look and behave alike. */
@@ -72,6 +73,10 @@
   function buildPanel(menu) {
     const panel = document.createElement('div');
     panel.className = 'select-menu-panel';
+    // The panel lives at the end of <body>, outside any popover the select sits in (Export to Excel, filters, ...).
+    // A click in it must not reach that popover's "click outside closes me" (Angular clickOutside, Alpine
+    // @click.outside), or choosing an item would close the popover too.
+    panel.addEventListener('click', (e) => e.stopPropagation());
     const many = menu.select.options.length >= SEARCH_FROM;
     if (many) {
       const box = document.createElement('div');
@@ -179,7 +184,7 @@
       const it = menu.items[menu.active];
       if (it && !it.opt.disabled) choose(menu, it.opt);
     } else if (e.key === 'Escape') {
-      e.preventDefault(); close(true);
+      e.preventDefault(); e.stopPropagation(); close(true);   // closes this menu only, not the popover around it
     } else if (e.key === 'Tab') {
       close(false);
     } else if (!menu.search && e.key.length === 1 && /\S/.test(e.key)) {
