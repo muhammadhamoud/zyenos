@@ -1,5 +1,6 @@
 @let d = data();
 <div class="space-y-4" [class.opacity-60]="loading() && d">
+  @if (notice) { <div class="dm-note"><i class="fas fa-info-circle"></i> {{ notice }}</div> }
   <div class="card">
     <form #ff (submit)="$event.preventDefault(); search()">
       <div class="toolbar">
@@ -20,8 +21,8 @@
               @if (d.inactive_count) { <button type="button" class="btn btn-secondary" (click)="inactive(true)"><i class="fas fa-power-off text-xs"></i><span class="hidden sm:inline">Deactivated ({{ d.inactive_count }})</span></button> }
             }
             <a routerLink="/organizations" class="btn btn-secondary"><i class="fas fa-building text-xs"></i><span class="hidden sm:inline">Organizations</span></a>
-            <a [href]="d.links['attributes']" class="btn btn-secondary"><i class="fas fa-columns text-xs"></i><span class="hidden sm:inline">Attributes</span></a>
-            @if (session.can()?.create_properties) { <a [href]="d.links['property_new']" class="btn btn-primary"><i class="fas fa-plus text-xs"></i><span class="hidden sm:inline">New property</span></a> }
+            <a [appGo]="d.links['attributes']" class="btn btn-secondary"><i class="fas fa-columns text-xs"></i><span class="hidden sm:inline">Attributes</span></a>
+            @if (session.can()?.create_properties) { <a [appGo]="d.links['property_new']" class="btn btn-primary"><i class="fas fa-plus text-xs"></i><span class="hidden sm:inline">New property</span></a> }
           }
         </div>
       </div>
@@ -53,7 +54,7 @@
             <tr>
               <td class="font-medium col-sticky" [title]="row.name">
                 <span class="profile-name">
-                  <a class="btn btn-ghost btn-sm btn-icon" [title]="d.can_manage ? 'Edit property' : 'View property'" [href]="row.edit_url"><i class="fas text-xs" [class]="d.can_manage ? 'fa-pen' : 'fa-eye'"></i></a>
+                  <a class="btn btn-ghost btn-sm btn-icon" [title]="d.can_manage ? 'Edit property' : 'View property'" [appGo]="row.open"><i class="fas text-xs" [class]="d.can_manage ? 'fa-pen' : 'fa-eye'"></i></a>
                   <span class="truncate">{{ row.name }}</span>
                   @if (!row.is_active) { <button type="button" class="btn btn-secondary btn-sm ml-auto" (click)="reactivate(row.id, row.name)">Reactivate</button> }
                 </span>
@@ -72,6 +73,6 @@
       </table>
     </div>
     <app-pager [info]="d.page" (go)="page($event)" />
-    @if (!d.columns.length && d.can_manage) { <p class="text-sm text-slate-500">No attributes defined yet. <a class="link" [href]="d.links['attribute_new']">Add the first one</a>.</p> }
+    @if (!d.columns.length && d.can_manage) { <p class="text-sm text-slate-500">No attributes defined yet. <a class="link" [appGo]="d.links['attribute_new']">Add the first one</a>.</p> }
   }
 </div>

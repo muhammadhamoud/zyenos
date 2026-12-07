@@ -4,7 +4,7 @@ import { PageInfo } from '../../core/models';
 export interface AttributeRef { id: number; key: string; label: string; data_type: string; choices: string[]; }
 export interface ProfileCell { attribute: AttributeRef | null; value: string | null; display: string; }
 export interface ProfileRow {
-  id: number; name: string; code: string; resort: string; is_active: boolean; organization: string; cluster: string | null; edit_url: string; cells: ProfileCell[];
+  id: number; name: string; code: string; resort: string; is_active: boolean; organization: string; cluster: string | null; open: Link; cells: ProfileCell[];
 }
 export interface Profiles {
   scope_label: string; scope_count: number; columns: { key: string; label: string }[];

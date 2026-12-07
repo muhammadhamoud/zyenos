@@ -1,7 +1,7 @@
 """
 Properties for the Angular app (the Django pages properties:profile-list, portfolio-*, organization-list/detail).
 Same queries, forms and rules as apps/properties/core/views.py. Attributes and the organization and cluster forms are
-in property_admin.py; property setup from Opera and the full profile form stay on the Django pages for now.
+in property_admin.py; the property page, a new property and setup from Excel in property_pages.py.
 
     GET  /api/app/properties/profiles/?q=&f_<key>=&status=inactive&page=   properties of the scope with their attributes
     POST /api/app/properties/profiles/<id>/cell/<attribute_id>/             {"value": "..."} one attribute value (Owner/Admin)
@@ -82,7 +82,7 @@ class ProfilesView(AppAPIView):
                 cells.append({'attribute': _attr(a) if a else None, 'value': value, 'display': display})
             rows.append({'id': p.pk, 'name': p.name, 'code': p.code, 'resort': p.resort or '', 'is_active': p.is_active,
                          'organization': p.organization.name, 'cluster': p.cluster.name if p.cluster_id else None,
-                         'edit_url': reverse('properties:profile-update', args=[p.pk]), 'cells': cells})
+                         'open': link('properties:profile-update', pk=p.pk), 'cells': cells})
         return Response({
             'scope_label': scope.label if scope else '', 'scope_count': len(scope.properties) if scope else 0,
             'columns': [{'key': c.key, 'label': c.label} for c in columns],
@@ -92,8 +92,8 @@ class ProfilesView(AppAPIView):
             'inactive_count': inactive.count() if is_owner else 0, 'can_manage': manage,
             'page': {'page': page.number, 'pages': page.paginator.num_pages, 'count': page.paginator.count,
                      'start': page.start_index(), 'end': page.end_index()},
-            'links': {'organizations': '/organizations', 'attributes': reverse('properties:attribute-list'),
-                      'attribute_new': reverse('properties:attribute-create'), 'property_new': reverse('properties:property-create')},
+            'links': {'organizations': link('properties:organization-list'), 'attributes': link('properties:attribute-list'),
+                      'attribute_new': link('properties:attribute-create'), 'property_new': link('properties:property-create')},
         })
 
 

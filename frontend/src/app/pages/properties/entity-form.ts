@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
+import { GoLink } from '../../shared/go-link';
 import { PageHeading } from '../../core/page-heading';
 import { DjangoField, FormField, FormValues, formValues } from '../../shared/django-field';
 import { EntityForm, EntityKind, PropertyAdminApi, openTarget } from './admin.api';
@@ -10,7 +11,7 @@ import { EntityForm, EntityKind, PropertyAdminApi, openTarget } from './admin.ap
  *  `?next=` (from "Add organization" / "Add cluster" on the property form) goes back there with the new one chosen. */
 @Component({
   selector: 'app-entity-form',
-  imports: [RouterLink, DjangoField],
+  imports: [GoLink, DjangoField],
   template: `
     @let d = data();
     @if (refused()) { <div class="dm-note"><i class="fas fa-lock"></i> {{ refused() }}</div> }
@@ -31,7 +32,7 @@ import { EntityForm, EntityKind, PropertyAdminApi, openTarget } from './admin.ap
                 <button type="button" class="btn btn-ghost btn-sm" (click)="confirming.set(false)">No</button></span>
             } @else { <button type="button" class="btn btn-danger mr-auto" (click)="confirming.set(true)"><i class="fas fa-trash text-xs"></i> Delete</button> }
           }
-          @if (d.cancel) { <a [routerLink]="path(d.cancel)" [queryParams]="params(d.cancel)" class="btn btn-secondary">Cancel</a> }
+          <a [appGo]="d.cancel" class="btn btn-secondary">Cancel</a>
           <button type="submit" class="btn btn-primary" [disabled]="busy()">Save</button>
         </div>
       </form>
@@ -67,8 +68,6 @@ export class EntityFormPage {
   }
 
   set(f: FormField, v: string | boolean | string[]) { this.values.update(x => ({ ...x, [f.name]: v })); }
-  path(url: string) { return url.split('?')[0]; }
-  params(url: string) { return Object.fromEntries(new URLSearchParams(url.split('?')[1] ?? '')); }
 
   save(e: Event) {
     e.preventDefault();

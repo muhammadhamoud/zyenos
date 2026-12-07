@@ -883,7 +883,7 @@ class AppPropertyAdminApiTests(TestCase):
         r = a.post('/api/app/entity/attribute/new/', {'organization': self.org.pk, 'label': 'Tier', 'data_type': 'choice',
                    'choices_text': 'A\nB', 'sort_order': 0, 'is_active': True}, content_type='application/json')
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual((r.json()['next'], r.json()['message']), ('/attributes', 'Attribute "Tier" saved (key: tier).'))
+        self.assertEqual((r.json()['next']['route'], r.json()['message']), ('/attributes', 'Attribute "Tier" saved (key: tier).'))
         e = a.get(f'/api/app/entity/attribute/{self.region.pk}/').json()
         self.assertTrue({f['name']: f for f in e['form']['fields']}['organization']['disabled'])
         b = a.post('/api/app/attributes/delete/', {'ids': [self.region.pk, self.brand.pk]}, content_type='application/json').json()
@@ -897,11 +897,11 @@ class AppPropertyAdminApiTests(TestCase):
         r = a.post(f'/api/app/entity/organization/{self.org.pk}/', {'name': 'Adm Org', 'code': 'ADMORG', 'legal_name': 'Adm LLC',
                    'business_type': 'hotel_group', 'is_active': True}, content_type='application/json')
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(r.json()['next'], f'/organizations/{self.org.pk}')
+        self.assertEqual(r.json()['next']['route'], f'/organizations/{self.org.pk}')
         c = a.post('/api/app/entity/cluster/new/?next=/properties/properties/new/', {'organization': self.org.pk, 'name': 'Jumeirah',
                    'is_active': True}, content_type='application/json')
         self.assertEqual(c.status_code, 200, c.content)
-        self.assertIn('cluster=', c.json()['next'])                   # back to the property form with it chosen
+        self.assertIn('cluster=', c.json()['next']['route'])                   # back to the property form with it chosen
         self.assertEqual(self.login(self.viewer).get('/api/app/entity/cluster/new/').status_code, 403)
         s = self.login(self.site)
         n = s.post('/api/app/entity/organization/new/', {'name': 'New Co', 'business_type': 'hotel_group', 'is_active': True}, content_type='application/json')
@@ -911,3 +911,85 @@ class AppPropertyAdminApiTests(TestCase):
         self.assertEqual(Organization.objects.get(name='New Co').code, 'NEW-CO')   # derived from the name
         detail = s.get(f'/api/app/organizations/{self.org.pk}/').json()
         self.assertEqual(detail['links']['edit']['route'], f'/organizations/{self.org.pk}/edit')
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class AppPropertyPagesApiTests(TestCase):
+    """The property page (Owner/Admin edit, others view), a new property (site owner) and setup from Excel (site owner)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth.models import Group
+        from apps.properties.core.models import Organization, Property, PropertyAttribute
+        from apps.usermanagement.users.models import User, UserOrganizationAccess, UserPropertyAccess
+        cls.org = Organization.objects.create(name='Page Org', slug='page-org', code='PAGEORG')
+        cls.p1 = Property.objects.create(organization=cls.org, code='PG1', name='Page Hotel', resort='PGH1', currency='AED', timezone='Asia/Dubai')
+        cls.tier = PropertyAttribute.objects.create(organization=cls.org, key='tier_x', label='Tier X', data_type='text')
+        cls.site = User.objects.create_superuser(email='psite@example.com', username='psite', password='x')
+        cls.admin = User.objects.create_user(email='padmin@example.com', username='padmin', password='x')
+        cls.viewer = User.objects.create_user(email='pgviewer@example.com', username='pgviewer', password='x')
+        cls.admin.groups.add(Group.objects.get_or_create(name='Admin')[0])
+        cls.viewer.groups.add(Group.objects.get_or_create(name='Viewer')[0])
+        for u in (cls.admin, cls.viewer):
+            UserPropertyAccess.objects.create(user=u, property=cls.p1)
+        UserOrganizationAccess.objects.create(user=cls.admin, organization=cls.org)
+
+    def login(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def values(self, form):
+        return {f['name']: f['value'] for f in form['fields']}
+
+    def test_property_page(self):
+        url = f'/api/app/properties/{self.p1.pk}/page/'
+        v = self.login(self.viewer)
+        d = v.get(url).json()
+        self.assertFalse(d['can_edit'])
+        self.assertIn(f'attr_{self.tier.pk}', [r['name'] for r in d['attributes']['rows']])
+        self.assertEqual(v.post(url, {'details': {}}, content_type='application/json').status_code, 403)
+        a = self.login(self.admin)
+        d = a.get(url).json()
+        self.assertTrue(d['can_edit'])
+        self.assertTrue({f['name']: f for f in d['details']['form']['fields']}['code']['disabled'])   # site owner only
+        details = self.values(d['details']['form'])
+        bad = a.post(url, {'details': {**details, 'name': ''}, 'attributes': {}}, content_type='application/json')
+        self.assertEqual(bad.status_code, 400)
+        self.assertTrue({f['name']: f for f in bad.json()['details']['form']['fields']}['name']['errors'])
+        r = a.post(url, {'details': {**details, 'name': 'Page Hotel Two'}, 'attributes': {f'attr_{self.tier.pk}': 'Gold'}},
+                   content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['next']['route'], r.json()['message']), ('/properties', 'Page Hotel Two saved.'))
+        self.assertEqual(self.p1.attribute_values.get(attribute=self.tier).value, 'Gold')
+        add = a.post(url, {'add_attribute': {'label': 'Brand Y', 'data_type': 'text'}}, content_type='application/json').json()
+        self.assertTrue(add['edit'].startswith('attr_'))
+
+    def test_new_property_and_setup(self):
+        a = self.login(self.admin)
+        self.assertEqual(a.get('/api/app/properties/new/').status_code, 403)
+        self.assertEqual(a.get('/api/app/properties/setup/').status_code, 403)
+        s = self.login(self.site)
+        self.assertEqual(s.get('/api/app/properties/new/').json()['step'], 1)
+        self.assertEqual(s.get('/api/app/properties/new/?resort=NOPE').status_code, 400)
+        f = s.get('/api/app/properties/new/?manual=1').json()
+        self.assertEqual(f['step'], 2)
+        values = {**self.values(f['form']), 'organization': self.org.pk, 'name': 'Hand Hotel', 'code': 'HAND1', 'resort': 'HND1',
+                  'total_rooms': 10, 'mapping_source': 'none'}
+        r = s.post('/api/app/properties/new/?manual=1', values, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        from apps.properties.core.models import Property
+        new = Property.objects.get(code='HAND1')
+        self.assertEqual(r.json()['next']['route'], f'/properties/{new.pk}?step=3')
+        dup = s.post('/api/app/properties/new/?manual=1', {**values, 'name': 'Other'}, content_type='application/json')
+        self.assertEqual(dup.status_code, 400)                        # code and resort already used
+        g = s.get('/api/app/properties/setup/').json()
+        self.assertIn('properties', [x['name'] for x in g['gen']['fields']])
+        wb = s.post('/api/app/properties/setup/', {**self.values(g['gen']), 'action': 'generate', 'properties': [str(self.p1.pk)]},
+                    content_type='application/json')
+        self.assertEqual(wb.status_code, 200, wb.content[:300])
+        self.assertIn('spreadsheetml', wb['Content-Type'])
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        bad = s.post('/api/app/properties/setup/', {'action': 'check', 'file': SimpleUploadedFile('x.csv', b'a,b')})
+        self.assertEqual(bad.status_code, 400)
+        self.assertTrue({x['name']: x for x in bad.json()['upload']['fields']}['file']['errors'])

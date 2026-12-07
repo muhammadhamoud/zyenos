@@ -1,3 +1,4 @@
+import { GoLink } from '../../shared/go-link';
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -11,7 +12,7 @@ import { ProfileCell, Profiles } from './properties.models';
  *  filters by attribute, inline editing for Owners and Admins. */
 @Component({
   selector: 'app-profiles',
-  imports: [RouterLink, Pager, ProfileCellComponent],
+  imports: [RouterLink, Pager, ProfileCellComponent, GoLink],
   templateUrl: './profiles.html',
 })
 export class ProfilesPage {
@@ -22,6 +23,7 @@ export class ProfilesPage {
   /** Every query parameter (q, page, status, f_<key>) goes to the API as it is. */
   private readonly query = toSignal(this.route.queryParams, { initialValue: {} as Record<string, string> });
   readonly data = signal<Profiles | null>(null);
+  readonly notice: string = history.state?.notice ?? '';   // e.g. "<property> saved." from the property page
   readonly term = signal('');
   readonly showFilters = signal(false);
   readonly loading = signal(false);

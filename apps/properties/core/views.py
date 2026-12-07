@@ -6,6 +6,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponse
+from django.template.response import TemplateResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.views import View
@@ -135,7 +136,8 @@ class PropertyCreateView(PropertyBreadcrumbMixin, LoginRequiredMixin, CreateView
     def get(self, request, *args, **kwargs):
         if not self.opera and not self.manual:  # step 1: choose the Opera resort (or, site owner, by hand)
             self.object = None
-            return render(request, self.template_name, {
+            # TemplateResponse (not render): the Angular API reads its context (apps/api/app/property_pages.py)
+            return TemplateResponse(request, self.template_name, {
                 **self.get_context_data_base(), 'resorts': self.resorts, 'step': 1,
                 'can_create_manually': user_is_site_owner(request.user),
             })
@@ -177,7 +179,8 @@ class PropertySetupView(PropertyBreadcrumbMixin, LoginRequiredMixin, View):
         return super().dispatch(request, *args, **kwargs)
 
     def page(self, request, gen=None, upload=None, report=None, failure='', checked=False, status=200):
-        return render(request, self.template_name, {
+        # TemplateResponse (not render): the Angular API reads its context (apps/api/app/property_pages.py)
+        return TemplateResponse(request, self.template_name, {
             'breadcrumbs': self.get_breadcrumbs(), 'gen': gen or SetupTemplateForm(user=request.user),
             'upload': upload or SetupUploadForm(), 'report': report, 'failure': failure, 'checked': checked,
         }, status=status)

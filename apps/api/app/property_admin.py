@@ -30,10 +30,13 @@ from apps.core.common.access import can_manage_mappings, user_is_site_owner
 from apps.properties.core import views as pv
 
 
-def _target(url: str | None) -> str | None:
-    """An Angular route for a Django URL when its page is ported, else the URL."""
-    t = link_for_url(url)
-    return t['route'] or t['href']
+def _target(url: str | None) -> dict:
+    """{route, href}: the Angular route of a Django URL when its page is ported, else the URL."""
+    return link_for_url(url)
+
+
+def _route(route: str) -> dict:
+    return {'route': route, 'href': None}
 
 
 def _may_create_cluster(user):
@@ -105,7 +108,7 @@ class EntityFormView(AppAPIView):
         nxt = request.query_params.get('next', '')
         return {'kind': kind, 'id': obj.pk if obj else None, 'title': spec['title'](obj), 'subtitle': spec['subtitle'],
                 'form': form_json(form, wide=spec['wide']),
-                'cancel': _target(nxt) if nxt.startswith('/') and not nxt.startswith('//') else spec['cancel'](obj),
+                'cancel': _target(nxt) if nxt.startswith('/') and not nxt.startswith('//') else _route(spec['cancel'](obj)),
                 'can_delete': kind == 'attribute' and obj is not None}
 
     def get(self, request, kind, pk=None):
@@ -128,7 +131,7 @@ class EntityFormView(AppAPIView):
         spec, view, obj = self._setup(request, kind, pk)
         label = obj.label
         obj.delete()
-        return Response({'message': f'Attribute "{label}" and its values deleted.', 'next': '/attributes'})
+        return Response({'message': f'Attribute "{label}" and its values deleted.', 'next': _route('/attributes')})
 
 
 class AttributesView(AppAPIView):
