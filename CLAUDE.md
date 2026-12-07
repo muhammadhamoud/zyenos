@@ -37,3 +37,4 @@ STATIC_ROOT=<scratch>/s .venv/Scripts/python manage.py collectstatic --noinput  
 - Never read `.env` or print secrets. The server does `git pull`, `collectstatic`, restart: no npm, so commit `frontend/dist` and `static/vendor`.
 - `collectstatic` checks every `url()` and `@import` in CSS and every source map in JS: a vendored file must not name a file we don't ship.
 - Untracked `apps/insights/` and `apps/usage/` are the user's work in progress: leave them alone.
+- Never use the browser's `confirm()`, `alert()` or `prompt()`: Angular uses `askConfirm()` (`frontend/src/app/shared/confirm.ts`), Django pages `data-confirm` (`static/js/confirm_dialog.js`), both the same themed dialog.

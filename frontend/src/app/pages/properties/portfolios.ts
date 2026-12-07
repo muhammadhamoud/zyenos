@@ -4,6 +4,7 @@ import { SessionStore } from '../../core/session.store';
 import { Pager } from '../../shared/pager';
 import { PropertiesApi } from './properties.api';
 import { PortfolioItem, Portfolios } from './properties.models';
+import { askConfirm } from '../../shared/confirm';
 
 /** Portfolios (templates/properties/portfolio_list.html). */
 @Component({
@@ -83,8 +84,8 @@ export class PortfoliosPage {
     this.router.navigate([], { queryParams: { q: q.trim() || null, mine: mine ? '1' : null, page: page > 1 ? page : null } });
   }
 
-  remove(p: PortfolioItem) {
-    if (!confirm(`Delete the portfolio "${p.name}"? Its properties are not affected.`)) return;
+  async remove(p: PortfolioItem) {
+    if (!await askConfirm({ title: 'Delete portfolio', message: `Delete the portfolio "${p.name}"? Its properties are not affected.`, ok: 'Delete', tone: 'danger' })) return;
     this.api.deletePortfolio(p.id).subscribe(() => {
       this.data.update(d => d && { ...d, items: d.items.filter(x => x.id !== p.id) });
       if (this.session.scope()?.value === `portfolio:${p.id}`) location.reload();   // it was the working scope

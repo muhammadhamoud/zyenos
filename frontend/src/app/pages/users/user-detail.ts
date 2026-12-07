@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { PageHeading } from '../../core/page-heading';
 import { AccessBadges } from '../../shared/access-badges';
 import { UserDetail, UsersApi } from './users.api';
+import { askConfirm } from '../../shared/confirm';
 
 /** One user (templates/users/detail.html): account facts, access, edit, activate / deactivate, welcome e-mail. */
 @Component({
@@ -69,9 +70,9 @@ export class UserDetailPage {
     });
   }
 
-  welcome() {
+  async welcome() {
     const u = this.user()!;
-    if (!confirm(`${u.email} receives the welcome e-mail again: sign-in link, username, role, their properties and a one-time link to choose a password.`)) return;
+    if (!await askConfirm({ title: 'Send the welcome e-mail again', ok: 'Send', message: `${u.email} receives the welcome e-mail again: sign-in link, username, role, their properties and a one-time link to choose a password.` })) return;
     this.busy.set(true);
     this.api.sendWelcome(u.id).subscribe({
       next: r => { this.busy.set(false); this.notice.set(r.message); },

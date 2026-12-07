@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AccessBadges } from '../../shared/access-badges';
 import { Pager } from '../../shared/pager';
 import { UserList, UserRow, UsersApi } from './users.api';
+import { askConfirm } from '../../shared/confirm';
 
 /** Users (templates/users/list.html): search, role, property and status filters; send the welcome e-mail again
  *  (site owner), edit, view. Only the users you manage are listed (the server decides). */
@@ -104,8 +105,8 @@ export class UsersPage {
 
   clear() { this.f.set({ q: '', role: '', property: '', status: '' }); this.go(1); }
 
-  welcome(u: UserRow) {
-    if (!confirm(`${u.email} receives the welcome e-mail again: sign-in link, username, role, their properties and a one-time link to choose a password. Their current password keeps working until they choose a new one.`)) return;
+  async welcome(u: UserRow) {
+    if (!await askConfirm({ title: 'Send the welcome e-mail again', ok: 'Send', message: `${u.email} receives the welcome e-mail again: sign-in link, username, role, their properties and a one-time link to choose a password. Their current password keeps working until they choose a new one.` })) return;
     this.api.sendWelcome(u.id).subscribe({ next: r => this.notice.set(r.message), error: () => this.notice.set('The welcome e-mail could not be sent.') });
   }
 }

@@ -7,6 +7,7 @@ import { ClickOutside } from '../../shared/click-outside';
 import { DataOpsTabs } from '../dataops/dataops-tabs';
 import { ExchangeApi } from './exchange.api';
 import { ExchangeTable, SaveResult } from './exchange.models';
+import { askConfirm } from '../../shared/confirm';
 
 /** One exchange rate table (templates/planning/exchange/table.html): currencies × months of a year (one column for a
  *  constant table), Import/Export, new version or constant copy, details, remove a currency. */
@@ -85,15 +86,15 @@ export class ExchangeTablePage {
     });
   }
 
-  deleteTable() {
+  async deleteTable() {
     const d = this.data()!;
-    if (!confirm(`Delete the table "${d.table.name}" and all its rates?`)) return;
+    if (!await askConfirm({ title: 'Delete table', message: `Delete the table "${d.table.name}" and all its rates?`, ok: 'Delete', tone: 'danger' })) return;
     this.busy.set(true);
     this.api.delete(d.table.id).subscribe({ next: () => this.router.navigate(['/exchange']), error: e => this.fail(e) });
   }
 
-  removeCurrency(code: string) {
-    if (!confirm(`Remove ${code} and all its rates from this table?`)) return;
+  async removeCurrency(code: string) {
+    if (!await askConfirm({ title: 'Remove currency', message: `Remove ${code} and all its rates from this table?`, ok: 'Remove', tone: 'danger' })) return;
     this.busy.set(true);
     this.api.remove(this.data()!.table.id, code).subscribe({ next: () => this.reload(`${code} and its rates removed from the table.`), error: e => this.fail(e) });
   }

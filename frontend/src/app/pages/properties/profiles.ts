@@ -7,6 +7,7 @@ import { Pager } from '../../shared/pager';
 import { ProfileCellComponent } from './profile-cell';
 import { PropertiesApi } from './properties.api';
 import { ProfileCell, Profiles } from './properties.models';
+import { askConfirm } from '../../shared/confirm';
 
 /** Property profiles (templates/properties/profile_list.html): every property of the scope with its attributes;
  *  filters by attribute, inline editing for Owners and Admins. */
@@ -62,8 +63,8 @@ export class ProfilesPage {
     this.data.update(d => d && { ...d, rows: d.rows.map(r => r.id === rowId ? { ...r, cells: r.cells.map((c, i) => i === index ? cell : c) } : r) });
   }
 
-  reactivate(id: number, name: string) {
-    if (!confirm(`Reactivate ${name}? It shows again for everyone with access to it.`)) return;
+  async reactivate(id: number, name: string) {
+    if (!await askConfirm({ title: 'Reactivate property', message: `Reactivate ${name}? It shows again for everyone with access to it.`, ok: 'Reactivate' })) return;
     this.api.reactivate(id).subscribe(() => this.load(this.query() as Record<string, string>));
   }
 
