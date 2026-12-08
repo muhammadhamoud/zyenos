@@ -121,7 +121,7 @@
                     <div><h2>Runs</h2><p>The latest {{ history|length }} runs of {{ prop.resort }}. Lines are kept for the last 10.</p></div>
                 </header>
                 <ul class="db-list">
-                    {% for h in history %}<li><div class="db-row"><span>As of {{ h.as_of|date:"j M Y" }} <em>· {{ h.created_at|date:"j M H:i" }}{% if h.created_by %} · {{ h.created_by.get_full_name|default:h.created_by.email }}{% endif %}{% if h.info.seconds %} · {{ h.info.seconds|floatformat:0 }} s{% endif %}</em></span>{% if h.is_latest %}<span class="dm-chip tone-ok">Current</span>{% endif %}</div></li>{% endfor %}
+                    {% for h in history %}<li><div class="db-row"><span>As of {{ h.as_of|date:"j M Y" }} <em>· {{ h.created_at|date:"j M H:i" }}{% if h.created_by %} · {{ h.created_by.get_full_name|default:h.created_by.email }}{% endif %}{% if h.info.seconds %} · {{ h.info.seconds|floatformat:0 }}&nbsp;s{% endif %}</em></span>{% if h.is_latest %}<span class="dm-chip tone-ok">Current</span>{% endif %}</div></li>{% endfor %}
                 </ul>
             </article>
         </div>

@@ -759,6 +759,7 @@ a.dm-cell:hover { outline: 2px solid var(--tone-fg); outline-offset: 1px; }
 .pl-grid { min-width: 62rem; }
 .pl-grid th, .pl-grid td { padding-left: .3rem; padding-right: .3rem; }
 .db-list a > .dm-chip, .db-row > .dm-chip { flex: none; }
+.db-row > .dm-chip { margin-left: .75rem; }   /* clear space between a row's text and its chip (≈ 22 px with the row gap) */
 .pl-grid.is-saving { opacity: .6; pointer-events: none; }
 .pl-grid .pl-sticky { position: sticky; left: 0; background: #fff; z-index: 1; min-width: 12.5rem; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; padding-left: .9rem; }
 .dark .pl-grid .pl-sticky { background: #0b1220; }
