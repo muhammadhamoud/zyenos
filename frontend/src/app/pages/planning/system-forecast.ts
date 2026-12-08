@@ -129,7 +129,7 @@ import { Snackbar } from '../../shared/snackbar';
                 <div><h2>Runs</h2><p>The latest {{ d.history.length }} runs of {{ d.property?.resort }}. Lines are kept for the last 10.</p></div>
               </header>
               <ul class="db-list">
-                @for (h of d.history; track $index) { <li><span>As of {{ h.as_of | date: 'd MMM y' }} <em>· {{ h.created_at | date: 'd MMM HH:mm' }}@if (h.by) { · {{ h.by }}}@if (h.seconds) { · {{ h.seconds | number: '1.0-0' }} s}</em></span>@if (h.is_latest) { <span class="dm-chip tone-ok">Current</span> }</li> }
+                @for (h of d.history; track $index) { <li><div class="db-row"><span>As of {{ h.as_of | date: 'd MMM y' }} <em>· {{ h.created_at | date: 'd MMM HH:mm' }}@if (h.by) { · {{ h.by }}}@if (h.seconds) { · {{ h.seconds | number: '1.0-0' }} s}</em></span>@if (h.is_latest) { <span class="dm-chip tone-ok">Current</span> }</div></li> }
               </ul>
             </article>
           </div>
