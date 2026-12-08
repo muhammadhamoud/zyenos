@@ -48,24 +48,26 @@ import { Snackbar } from '../../shared/snackbar';
       } @else {
         @let run = d.run; @let t = d.table;
         <section>
-          <div class="db-section-head" style="flex-wrap:wrap;gap:.5rem">
+          <div class="db-section-head fc-head">
             <h2>@if (d.view === 'day') { {{ d.month | date: 'MMMM y' }} by day } @else { By month }</h2>
-            <nav class="db-seg db-seg-sm" aria-label="View">
-              <a [routerLink]="[]" [queryParams]="q({ view: 'month' })" [class.is-active]="d.view === 'month'">Months</a>
-              <a [routerLink]="[]" [queryParams]="q({ view: 'day' })" [class.is-active]="d.view === 'day'">Days</a>
-            </nav>
-            <nav class="db-seg db-seg-sm" aria-label="Rows">
-              <a [routerLink]="[]" [queryParams]="q({ by: 'segment' })" [class.is-active]="d.by === 'segment'">Segments</a>
-              <a [routerLink]="[]" [queryParams]="q({ by: 'market' })" [class.is-active]="d.by === 'market'">Market codes</a>
-            </nav>
-            <nav class="db-seg db-seg-sm" aria-label="Measure">
-              @for (m of d.metric_choices; track m[0]) { <a [routerLink]="[]" [queryParams]="q({ metric: m[0] })" [class.is-active]="d.metric === m[0]">{{ m[1] }}</a> }
-            </nav>
-            @if (d.view === 'day') {
-              <nav class="db-seg db-seg-sm" aria-label="Month">
-                @for (m of d.months; track m) { <a [routerLink]="[]" [queryParams]="q({ month: m.slice(0, 7) })" [class.is-active]="m === d.month">{{ m | date: 'MMM yy' }}</a> }
+            <div class="db-section-tools">
+              <nav class="db-seg db-seg-sm" aria-label="View">
+                <a [routerLink]="[]" [queryParams]="q({ view: 'month' })" [class.is-active]="d.view === 'month'">Months</a>
+                <a [routerLink]="[]" [queryParams]="q({ view: 'day' })" [class.is-active]="d.view === 'day'">Days</a>
               </nav>
-            }
+              <nav class="db-seg db-seg-sm" aria-label="Rows">
+                <a [routerLink]="[]" [queryParams]="q({ by: 'segment' })" [class.is-active]="d.by === 'segment'">Segments</a>
+                <a [routerLink]="[]" [queryParams]="q({ by: 'market' })" [class.is-active]="d.by === 'market'">Market codes</a>
+              </nav>
+              <nav class="db-seg db-seg-sm" aria-label="Measure">
+                @for (m of d.metric_choices; track m[0]) { <a [routerLink]="[]" [queryParams]="q({ metric: m[0] })" [class.is-active]="d.metric === m[0]">{{ m[1] }}</a> }
+              </nav>
+              @if (d.view === 'day') {
+                <nav class="db-seg db-seg-sm" aria-label="Month">
+                  @for (m of d.months; track m) { <a [routerLink]="[]" [queryParams]="q({ month: m.slice(0, 7) })" [class.is-active]="m === d.month">{{ m | date: 'MMM yy' }}</a> }
+                </nav>
+              }
+            </div>
           </div>
           <div class="db-panel pl-table-wrap">
             <table class="pl-table fc-table">
@@ -104,38 +106,52 @@ import { Snackbar } from '../../shared/snackbar';
         </section>
 
         <div class="pl-steps">
-          <article class="db-panel pl-step">
-            <header class="db-panel-head">
-              <span class="db-icon tone-ok"><i class="fas fa-file-import"></i></span>
-              <div><h2>Apply to a forecast version</h2>
-                <p>Copy this forecast into a draft forecast version: actuals up to {{ run.as_of | date: 'd MMM' }}, the system forecast after, by segment, by month or by day as the property is in the version. Then adjust it in the editor.</p></div>
-            </header>
-            @if (d.drafts.length && d.can_run) {
-              <form class="pl-form pl-form-grid" (submit)="apply($event, ver.value, from.value)">
-                <label class="pl-wide">Version <select #ver>@for (v of d.drafts; track v.id) { <option [value]="v.id">{{ v.name }}</option> }</select></label>
-                <label>From month <select #from>@for (m of d.month_options; track m[0]) { <option [value]="m[0]" [selected]="m[0] === d.this_month">{{ m[1] }}</option> }</select></label>
-                <label>&nbsp;<button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">Apply</button></label>
-              </form>
-            } @else if (d.can_run) { <p class="db-empty">No draft forecast version covers {{ d.property?.resort }}. Create one under <a class="pl-link" [routerLink]="d.links.home.route" fragment="step-versions">Forecast › versions</a> (empty, or as a copy of a budget).</p> }
-            @else { <p class="db-empty">Only an Owner, Admin or Manager can change forecasts.</p> }
-          </article>
+          <div class="pl-stack">
+            <article class="db-panel pl-step">
+              <header class="db-panel-head">
+                <span class="db-icon tone-ok"><i class="fas fa-file-import"></i></span>
+                <div><h2>Apply to a forecast version</h2>
+                  <p>Copy this forecast into a draft forecast version: actuals up to {{ run.as_of | date: 'd MMM' }}, the system forecast after, by segment, by month or by day as the property is in the version. Then adjust it in the editor.</p></div>
+              </header>
+              @if (d.drafts.length && d.can_run) {
+                <form class="pl-form pl-form-grid" (submit)="apply($event, ver.value, from.value)">
+                  <label class="pl-wide">Version <select #ver>@for (v of d.drafts; track v.id) { <option [value]="v.id">{{ v.name }}</option> }</select></label>
+                  <label>From month <select #from>@for (m of d.month_options; track m[0]) { <option [value]="m[0]" [selected]="m[0] === d.this_month">{{ m[1] }}</option> }</select></label>
+                  <label>&nbsp;<button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">Apply</button></label>
+                </form>
+              } @else if (d.can_run) { <p class="db-empty">No draft forecast version covers {{ d.property?.resort }}. Create one under <a class="pl-link" [routerLink]="d.links.home.route" fragment="step-versions">Forecast › versions</a> (empty, or as a copy of a budget).</p> }
+              @else { <p class="db-empty">Only an Owner, Admin or Manager can change forecasts.</p> }
+            </article>
 
-          <article class="db-panel pl-step">
+            <article class="db-panel pl-step">
+              <header class="db-panel-head">
+                <span class="db-icon tone-idle"><i class="fas fa-history"></i></span>
+                <div><h2>Runs</h2><p>The latest {{ d.history.length }} runs of {{ d.property?.resort }}. Lines are kept for the last 10.</p></div>
+              </header>
+              <ul class="db-list">
+                @for (h of d.history; track $index) { <li><span>As of {{ h.as_of | date: 'd MMM y' }} <em>· {{ h.created_at | date: 'd MMM HH:mm' }}@if (h.by) { · {{ h.by }}}@if (h.seconds) { · {{ h.seconds | number: '1.0-0' }} s}</em></span>@if (h.is_latest) { <span class="dm-chip tone-ok">Current</span> }</li> }
+              </ul>
+            </article>
+          </div>
+
+          <article class="db-panel pl-step pl-step-wide">
             <header class="db-panel-head">
               <span class="db-icon tone-info"><i class="fas fa-bullseye"></i></span>
               <div><h2>How accurate it has been</h2>
                 <p>Backtest: the forecast made 28, 63, 119 and 182 days ago against what happened. WAPE = total error ÷ actual room nights per day (lower is better). Each horizon uses its best method.</p></div>
             </header>
-            <table class="pl-table">
-              <thead><tr><th>Days ahead</th>@for (m of d.method_heads; track m) { <th>{{ m }}</th> }<th title="Room revenue, ML">Revenue</th></tr></thead>
-              <tbody>
-                @for (row of d.metrics_rows; track row.bucket) {
-                  <tr><td>{{ row.bucket }}</td>
-                    @for (x of row.methods; track x.key) { <td [class.fc-best]="x.key === row.chosen" [attr.title]="x.key === row.chosen ? 'Used' : null">{{ x.text }}</td> }
-                    <td>{{ row.revenue_text }}</td></tr>
-                }
-              </tbody>
-            </table>
+            <div class="table-wrap fc-backtest">
+              <table class="pl-table">
+                <thead><tr><th>Days ahead</th>@for (m of d.method_heads; track m) { <th>{{ m }}</th> }<th title="Room revenue, ML">Revenue</th></tr></thead>
+                <tbody>
+                  @for (row of d.metrics_rows; track row.bucket) {
+                    <tr><td>{{ row.bucket }}</td>
+                      @for (x of row.methods; track x.key) { <td [class.fc-best]="x.key === row.chosen" [attr.title]="x.key === row.chosen ? 'Used' : null">{{ x.text }}</td> }
+                      <td>{{ row.revenue_text }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
             <p class="db-small db-muted">Highlighted: the method used. ML = LightGBM; Pickup = on the books + average pickup; Pickup × = on the books × pickup ratio; LY = last year.</p>
           </article>
 
@@ -151,15 +167,6 @@ import { Snackbar } from '../../shared/snackbar';
             <p class="db-small db-muted">Calendars: <a class="pl-link" [appGo]="d.links.special_days">Special days</a> · <a class="pl-link" [appGo]="d.links.special_events">Special events</a> · <a class="pl-link" [appGo]="d.links.calendar_property">see them on a calendar</a>. Estimated dates are marked: check them.</p>
           </article>
 
-          <article class="db-panel pl-step">
-            <header class="db-panel-head">
-              <span class="db-icon tone-idle"><i class="fas fa-history"></i></span>
-              <div><h2>Runs</h2><p>The latest {{ d.history.length }} runs of {{ d.property?.resort }}. Lines are kept for the last 10.</p></div>
-            </header>
-            <ul class="db-list">
-              @for (h of d.history; track $index) { <li><span>As of {{ h.as_of | date: 'd MMM y' }} <em>· {{ h.created_at | date: 'd MMM HH:mm' }}@if (h.by) { · {{ h.by }}}@if (h.seconds) { · {{ h.seconds | number: '1.0-0' }} s}</em></span>@if (h.is_latest) { <span class="dm-chip tone-ok">Current</span> }</li> }
-            </ul>
-          </article>
         </div>
       }
     </div>
