@@ -38,7 +38,7 @@
           @if (a.votes) { <span class="help-muted">{{ a.votes.yes }} yes · {{ a.votes.no }} no</span> }
         </div>
         @if (thanks()) { <p class="help-muted mt-2"><i class="fas fa-check-circle text-emerald-500"></i> {{ thanks() }}</p> }
-        <p class="help-muted mt-2">Still stuck? <a class="link" routerLink="/help/tickets/new" [queryParams]="{ subject: a.title, page: '/app/help/articles/' + a.slug }">Open a ticket about this</a>.</p>
+        <p class="help-muted mt-2">Still stuck? <a class="link" routerLink="/help/tickets/new" [queryParams]="{ subject: a.title, page: '/help/articles/' + a.slug }">Open a ticket about this</a>.</p>
       </section>
     </article>
     <aside class="help-side">
@@ -57,7 +57,7 @@
       <div class="card p-4 mt-4">
         <p class="help-h4">Need a person?</p>
         <p class="help-muted">The support team answers tickets in the portal; you get a notice in the bell.</p>
-        <a routerLink="/help/tickets/new" [queryParams]="{ subject: a.title, page: '/app/help/articles/' + a.slug }" class="btn btn-primary btn-sm mt-3"><i class="fas fa-ticket-alt"></i> Open a ticket</a>
+        <a routerLink="/help/tickets/new" [queryParams]="{ subject: a.title, page: '/help/articles/' + a.slug }" class="btn btn-primary btn-sm mt-3"><i class="fas fa-ticket-alt"></i> Open a ticket</a>
       </div>
     </aside>
   </div>

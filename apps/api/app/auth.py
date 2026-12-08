@@ -1,5 +1,5 @@
 """
-Sign-in and account pages of the Angular app (/app/login, /app/password-reset, /app/reset/<uid>/<token>, …).
+Sign-in and account pages of the Angular app (/login, /password-reset, /reset/<uid>/<token>, …).
 
 The same rules as the Django pages (apps/usermanagement/users/auth_urls.py), with the same forms: the sign-in form
 locks out after LOGIN_FAILURE_LIMIT failures per user and IP (TailwindAuthenticationForm), the reset form sends the
@@ -23,7 +23,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from apps.api.app.views import AppAPIView
 
-HOME = '/app/'
+HOME = '/'
 
 
 def site_json() -> dict:
@@ -108,7 +108,7 @@ class LogoutView(OpenAPIView):
 
     def post(self, request):
         logout(request)
-        return Response({'next': '/app/signed-out'})
+        return Response({'next': '/signed-out'})
 
 
 class PasswordResetView(OpenAPIView):
@@ -132,7 +132,7 @@ class PasswordResetView(OpenAPIView):
             html_email_template_name='registration/password_reset_email_html.html',
             extra_email_context={'app_name': site.site_name, 'app_slogan': site.slogan, 'site': site},
         )
-        return Response({'next': '/app/password-reset/sent'})
+        return Response({'next': '/password-reset/sent'})
 
 
 def _link_user(uidb64, token):
@@ -168,4 +168,4 @@ class PasswordSetView(OpenAPIView):
         form.save()
         if request.user.is_authenticated and request.user.pk == user.pk:
             update_session_auth_hash(request, user)
-        return Response({'next': '/app/reset/complete'})
+        return Response({'next': '/reset/complete'})

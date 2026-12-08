@@ -76,8 +76,8 @@ INSTALLED_APPS = [
     'apps.api.apps.ApiConfig',
     'apps.jobs.apps.JobsConfig',            # background jobs (code syncs, standard mappings): apps/jobs/runner.py
     'apps.demos.apps.DemosConfig',          # demo data and load tests (commands refuse unless DEMOS_ALLOWED)
-    'apps.usage.apps.UsageConfig',          # usage report: page views and sign-ins (/app/usage)
-    'apps.finance.apps.FinanceConfig',      # plans, contracts, invoices, payments (/app/finance, public /billing/...)
+    'apps.usage.apps.UsageConfig',          # usage report: page views and sign-ins (/usage)
+    'apps.finance.apps.FinanceConfig',      # plans, contracts, invoices, payments (/finance, public /billing/...)
 ]
 
 MIDDLEWARE = [
@@ -88,7 +88,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'apps.api.app.middleware.AngularRedirectMiddleware',  # Django pages with an Angular version -> /app/...
+    'apps.api.app.middleware.AngularRedirectMiddleware',  # Django pages with an Angular version -> the app's page
     'apps.core.common.middleware.UserPreferencesMiddleware',  # profile language + timezone
     'apps.core.common.middleware.DownloadDoneCookieMiddleware',  # stops the navbar loader after a file download
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -290,13 +290,13 @@ if len(sys.argv) > 1 and sys.argv[1] == 'test':
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = 'login'
-# The Angular app is the front end (apps/api/app/middleware.py): Django pages it has redirect to /app/...; the Django
+# The Angular app is the front end (apps/api/app/middleware.py): Django pages it has redirect to its page; the Django
 # templates stay as the backup (ANGULAR_FRONTEND=False for everyone, ?classic=1 for one session).
 ANGULAR_FRONTEND = os.getenv('ANGULAR_FRONTEND', 'True').lower() in ('1', 'true', 'yes')
 # Usage report (apps/usage): page views and sign-ins, kept USAGE_RETENTION_DAYS (manage.py prune_usage).
 USAGE_TRACKING = env_bool('USAGE_TRACKING', True)
 USAGE_RETENTION_DAYS = int(os.getenv('USAGE_RETENTION_DAYS', '400'))
-LOGIN_REDIRECT_URL = '/app/' if ANGULAR_FRONTEND else 'analytics:metrics'   # the Dashboard page
+LOGIN_REDIRECT_URL = '/' if ANGULAR_FRONTEND else 'analytics:metrics'   # the Dashboard page
 LOGOUT_REDIRECT_URL = 'login'
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Zyenth <noreply@example.com>')

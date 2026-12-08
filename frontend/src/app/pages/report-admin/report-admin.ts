@@ -19,7 +19,7 @@ type Draft = { kind: 'group'; value: AdminGroup } | { kind: 'report'; value: Adm
 const BASE = '/api/app/report-admin';
 
 /** Reports & groups (site owner, account menu): the Power BI report catalog. Who sees a group is set on
- *  Subscriptions (/app/subscriptions). API: apps/api/app/report_admin.py. */
+ *  Subscriptions (/subscriptions). API: apps/api/app/report_admin.py. */
 @Component({
   selector: 'app-report-admin',
   imports: [RouterLink],

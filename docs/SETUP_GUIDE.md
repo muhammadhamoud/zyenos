@@ -206,7 +206,7 @@ So the order to set up a new client is: build the Standard once, create the clie
 | From Opera | A resort the loader already loads: name, rooms, country and currency come from Opera | *Properties > New property*, pick the resort |
 | By hand (site owner) | A property before its Opera data arrives | *New property > Create by hand* |
 | Load from Excel (site owner) | Many properties at once, with their attributes and all their mappings | *New property > Load from Excel* (`/properties/properties/setup/`) |
-| Import from Excel (site owner) | A list of properties (one or many) with the organization's attribute columns | *New property > Import properties* (`/app/properties/import`): download the organization's template, fill it in, *Check*, then *Import* |
+| Import from Excel (site owner) | A list of properties (one or many) with the organization's attribute columns | *New property > Import properties* (`/properties/import`): download the organization's template, fill it in, *Check*, then *Import* |
 
 Each way ends the same: the property's source codes are read from Opera when its resort is there, and the mappings are applied from the source you chose (section 7).
 

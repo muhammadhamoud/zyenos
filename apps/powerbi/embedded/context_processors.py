@@ -40,9 +40,9 @@ def ai_insights_group():
         "slug": "ai-insights",
         "icon": "fa-magic",
         "color": "violet",
-        "url": "/app/insights",
+        "url": "/insights",
         "items": [
-            {"title": "AI Insights", "slug": "ai-insights-overview", "icon": "fa-lightbulb", "url": "/app/insights"},
+            {"title": "AI Insights", "slug": "ai-insights-overview", "icon": "fa-lightbulb", "url": "/insights"},
         ],
     }
 

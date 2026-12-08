@@ -218,7 +218,7 @@ def build_sidebar_menu(request) -> list[dict]:
                 {
                     "label": item["label"],
                     "icon": item.get("icon"),
-                    "url": "/app" + item["app_route"] if item.get("app_route") else safe_reverse(item["url_name"]),
+                    "url": item["app_route"] if item.get("app_route") else safe_reverse(item["url_name"]),
                     "active": item_is_active(request, item),
                     "icon_classes": item.get(
                         "icon_classes",

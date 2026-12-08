@@ -11,7 +11,7 @@ export const routes: Routes = [
   {
     path: '',
     loadComponent: () => import('./pages/account/account-layout').then(m => m.AccountLayout),
-    // Only with a path after /app/: an empty-path group with children otherwise also matches /app/ itself (as an
+    // Only with a path after /: an empty-path group with children otherwise also matches / itself (as an
     // empty page), and the shell's redirect to the Dashboard never runs.
     canMatch: [(_route: Route, segments: UrlSegment[]) => segments.length > 0],
     children: [

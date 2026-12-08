@@ -22,9 +22,9 @@ class AppApiTests(TestCase):
     def test_signed_out(self):
         c = Client()
         self.assertEqual(c.get('/api/app/bootstrap/').status_code, 403)
-        r = c.get('/app/dashboard')
+        r = c.get('/dashboard')
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(r['Location'], '/app/login?next=%2Fapp%2Fdashboard')
+        self.assertEqual(r['Location'], '/login?next=%2Fdashboard')
 
     def test_bootstrap(self):
         c = self.client_for(self.owner)
@@ -33,7 +33,7 @@ class AppApiTests(TestCase):
         data = r.json()
         self.assertEqual(data['user']['email'], 'owner@example.com')
         self.assertTrue(data['user']['is_site_owner'])
-        self.assertEqual(data['links']['property_create'], '/app/properties/new')   # opens inside the app
+        self.assertEqual(data['links']['property_create'], '/properties/new')   # opens inside the app
         self.assertIn('csrftoken', c.cookies)
         from apps.api.app.navigation import ANGULAR_ROUTES
         items = [i for s in data['sidebar'] for i in s['items']]
@@ -535,7 +535,7 @@ class AppProfileApiTests(TestCase):
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
 class AngularRedirectTests(TestCase):
-    """Django pages that have an Angular version redirect to /app/...; ?classic=1 / ANGULAR_FRONTEND=False keep them."""
+    """Django pages that have an Angular version redirect to the app's page (at the root); ?classic=1 / ANGULAR_FRONTEND=False keep them."""
 
     @classmethod
     def setUpTestData(cls):
@@ -548,18 +548,28 @@ class AngularRedirectTests(TestCase):
 
     def test_redirects(self):
         from django.urls import reverse
-        self.assertEqual(self.c.get('/')['Location'], '/app/')
+        self.assertEqual(self.c.get('/').status_code, 200)                              # the app, at the root
         r = self.c.get(reverse('analytics:metrics'))
-        self.assertEqual((r.status_code, r['Location']), (302, '/app/dashboard'))
+        self.assertEqual((r.status_code, r['Location']), (302, '/dashboard'))
         r = self.c.get(reverse('exchange:table', args=[12]) + '?year=2027')
-        self.assertEqual(r['Location'], '/app/exchange/12?year=2027')
-        self.assertEqual(self.c.get(reverse('profiles:detail'))['Location'], '/app/profile')
-        self.assertEqual(self.c.get(reverse('budget:home') + '?year=2027')['Location'], '/app/planning/budget?year=2027')
-        self.assertEqual(self.c.get(reverse('forecast:editor', args=[3]))['Location'], '/app/planning/forecast/versions/3/edit')
+        self.assertEqual(r['Location'], '/exchange/12?year=2027')
+        self.assertEqual(self.c.get(reverse('profiles:detail'))['Location'], '/profile')
+        self.assertEqual(self.c.get(reverse('budget:home') + '?year=2027')['Location'], '/planning/budget?year=2027')
+        self.assertEqual(self.c.get(reverse('forecast:editor', args=[3]))['Location'], '/planning/forecast/versions/3/edit')
         self.assertEqual(self.c.get(reverse('settings_mappings:domain-list', args=['special-days'])).status_code, 302)
-        self.assertEqual(self.c.get(reverse('users:detail', args=[5]))['Location'], '/app/users/5')
-        self.assertEqual(self.c.get('/dashboard/')['Location'], '/app/dashboard')        # not a Django URL, an Angular path
-        self.assertEqual(self.c.get('/no-such-page/').status_code, 404)
+        self.assertEqual(self.c.get(reverse('users:detail', args=[5]))['Location'], '/users/5')
+        # The app's own paths are served, not redirected (no loop between /users/5/ and /users/5).
+        for path in ('/dashboard', '/dashboard/', '/users/5', '/exchange/12', '/planning/budget', '/finance/contracts/3'):
+            self.assertEqual(self.c.get(path).status_code, 200, path)
+        self.assertEqual(self.c.get('/no-such-page/').status_code, 200)                # the app's own "not found" page
+        # A Django page asked for without its slash goes on to it, as APPEND_SLASH did.
+        self.assertEqual(self.c.get('/jobs')['Location'], '/jobs/')
+        self.assertEqual(self.c.get('/analytics/metrics')['Location'], '/dashboard')
+        self.assertEqual(self.c.get('/accounts/login').status_code, 302)
+        # The app's old address (/app/...) moves to the same page at the root, its query kept.
+        self.assertEqual(self.c.get('/app/')['Location'], '/')
+        self.assertEqual(self.c.get('/app')['Location'], '/')
+        self.assertEqual(self.c.get('/app/finance/invoices?status=draft')['Location'], '/finance/invoices?status=draft')
         self.assertEqual(self.c.get(reverse('analytics:metrics'), HTTP_HX_REQUEST='true').status_code, 200)   # htmx
 
     def test_classic_backup(self):
@@ -595,19 +605,20 @@ class AppAuthApiTests(TestCase):
     def test_open_pages(self):
         self.assertFalse(self.state['authenticated'])
         self.assertIn('sign_in_title', self.state['site'])
-        for path in ('/app/login', '/app/password-reset', '/app/password-reset/sent', '/app/reset/MQ/abc-123',
-                     '/app/reset/complete', '/app/signed-out'):
+        for path in ('/login', '/password-reset', '/password-reset/sent', '/reset/MQ/abc-123',
+                     '/reset/complete', '/signed-out'):
             self.assertEqual(self.c.get(path).status_code, 200, path)
-        self.assertEqual(self.c.get('/app/users')['Location'], '/app/login?next=%2Fapp%2Fusers')
-        self.assertEqual(self.c.get('/app/')['Location'], '/app/login')
+        self.assertEqual(self.c.get('/users')['Location'], '/login?next=%2Fusers')
+        self.assertEqual(self.c.get('/')['Location'], '/login')
+        self.assertEqual(self.c.get('/app/login')['Location'], '/login')               # the old address
         # The Django account pages send on to the Angular ones, `next` included.
-        self.assertEqual(self.c.get('/accounts/login/?next=/planning/budget/')['Location'], '/app/login?next=%2Fplanning%2Fbudget%2F')
-        self.assertEqual(self.c.get('/accounts/password-reset/')['Location'], '/app/password-reset')
-        self.assertEqual(self.c.get('/accounts/reset/MQ/abc-123/')['Location'], '/app/reset/MQ/abc-123')
+        self.assertEqual(self.c.get('/accounts/login/?next=/planning/budget/')['Location'], '/login?next=%2Fplanning%2Fbudget%2F')
+        self.assertEqual(self.c.get('/accounts/password-reset/')['Location'], '/password-reset')
+        self.assertEqual(self.c.get('/accounts/reset/MQ/abc-123/')['Location'], '/reset/MQ/abc-123')
 
     def test_login(self):
         import json
-        body = {'username': 'anna', 'password': 'Old-pass-123', 'next': '/app/planning/budget'}
+        body = {'username': 'anna', 'password': 'Old-pass-123', 'next': '/planning/budget'}
         r = self.c.post('/api/app/auth/login/', json.dumps(body), content_type='application/json')
         self.assertEqual(r.status_code, 403)                                           # no CSRF token
         r = self.post('/api/app/auth/login/', {**body, 'password': 'wrong'})
@@ -615,19 +626,19 @@ class AppAuthApiTests(TestCase):
         self.assertIn('__all__', r.json()['errors'])
         self.assertEqual(self.c.get('/api/app/bootstrap/').status_code, 403)
         r = self.post('/api/app/auth/login/', body)
-        self.assertEqual(r.json(), {'next': '/app/planning/budget'})
+        self.assertEqual(r.json(), {'next': '/planning/budget'})
         self.assertEqual(self.c.get('/api/app/bootstrap/').status_code, 200)
-        self.assertEqual(self.c.get('/app/login?next=/app/users')['Location'], '/app/users')   # signed in: straight on
+        self.assertEqual(self.c.get('/login?next=/users')['Location'], '/users')   # signed in: straight on
         r = self.post('/api/app/auth/logout/', {})
-        self.assertEqual(r.json()['next'], '/app/signed-out')
+        self.assertEqual(r.json()['next'], '/signed-out')
         self.assertEqual(self.c.get('/api/app/bootstrap/').status_code, 403)
 
     def test_next_stays_on_site(self):
         for bad in ('https://evil.example/x', '//evil.example/x', 'javascript:alert(1)', ''):
-            self.assertEqual(self.c.get('/api/app/auth/', {'next': bad}).json()['next'], '/app/', bad)
+            self.assertEqual(self.c.get('/api/app/auth/', {'next': bad}).json()['next'], '/', bad)
             self.c.cookies.pop('sessionid', None)
             r = self.post('/api/app/auth/login/', {'username': 'anna', 'password': 'Old-pass-123', 'next': bad})
-            self.assertEqual(r.json()['next'], '/app/', bad)
+            self.assertEqual(r.json()['next'], '/', bad)
 
     def test_lockout(self):
         from django.test import override_settings as o
@@ -644,10 +655,10 @@ class AppAuthApiTests(TestCase):
         r = self.post('/api/app/auth/password-reset/', {'email': 'nobody@example.com'})
         self.assertEqual((r.status_code, len(mail.outbox)), (200, 0))                 # same answer, no e-mail
         r = self.post('/api/app/auth/password-reset/', {'email': 'anna@example.com'})
-        self.assertEqual(r.json()['next'], '/app/password-reset/sent')
+        self.assertEqual(r.json()['next'], '/password-reset/sent')
         self.assertEqual(len(mail.outbox), 1)
         uid, token = re.search(r'/accounts/reset/([^/]+)/([^/]+)/', mail.outbox[0].body).groups()
-        self.assertEqual(self.c.get(f'/accounts/reset/{uid}/{token}/')['Location'], f'/app/reset/{uid}/{token}')
+        self.assertEqual(self.c.get(f'/accounts/reset/{uid}/{token}/')['Location'], f'/reset/{uid}/{token}')
         api = f'/api/app/auth/reset/{uid}/{token}/'
         self.assertTrue(self.c.get(api).json()['valid'])
         self.assertFalse(self.c.get(f'/api/app/auth/reset/{uid}/wrong-token/').json()['valid'])
@@ -655,7 +666,7 @@ class AppAuthApiTests(TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertIn('new_password2', r.json()['errors'])
         r = self.post(api, {'new_password1': 'New-pass-456!', 'new_password2': 'New-pass-456!'})
-        self.assertEqual(r.json()['next'], '/app/reset/complete')
+        self.assertEqual(r.json()['next'], '/reset/complete')
         self.assertFalse(self.c.get(api).json()['valid'])                                # works once
         self.assertEqual(self.post(api, {'new_password1': 'x', 'new_password2': 'x'}).status_code, 400)
         r = self.post('/api/app/auth/login/', {'username': 'anna@example.com', 'password': 'New-pass-456!'})
@@ -889,9 +900,9 @@ class AppMappingListApiTests(TestCase):
         from unittest import mock
         c = self.login(self.admin)
         with mock.patch('apps.settings.mappings.services.workbook.start_import', return_value=('success', 'Queued.')) as start:
-            c.post('/api/app/mappings/import/', {'next': '/app/mappings/room-types/detail?property=1'})
+            c.post('/api/app/mappings/import/', {'next': '/mappings/room-types/detail?property=1'})
             c.post('/api/app/mappings/import/', {'next': 'https://evil.example/'})
-        self.assertEqual([call.args[3] for call in start.call_args_list], ['/app/mappings/room-types/detail?property=1', '/app/mappings'])
+        self.assertEqual([call.args[3] for call in start.call_args_list], ['/mappings/room-types/detail?property=1', '/mappings'])
 
     def test_inline_and_bulk(self):
         url = f'/api/app/mappings/room-types/detail/{self.d1.pk}/mapping/'
@@ -1474,8 +1485,8 @@ class AppPlanningApiTests(TestCase):
         # the Django URLs open the Angular pages; the classic pages still render
         from django.test import override_settings
         from django.urls import reverse
-        self.assertEqual(m.get(reverse('actual:home'))['Location'], '/app/planning/actual')
-        self.assertEqual(m.get(reverse('actual:editor', args=[version.pk]))['Location'], f'/app/planning/actual/versions/{version.pk}/edit')
+        self.assertEqual(m.get(reverse('actual:home'))['Location'], '/planning/actual')
+        self.assertEqual(m.get(reverse('actual:editor', args=[version.pk]))['Location'], f'/planning/actual/versions/{version.pk}/edit')
         with override_settings(ANGULAR_FRONTEND=False):
             for name, args in (('actual:home', []), ('actual:version', [version.pk]), ('actual:editor', [version.pk])):
                 self.assertEqual(m.get(reverse(name, args=args)).status_code, 200, name)
@@ -1646,8 +1657,8 @@ class InstallableAppTests(TestCase):
         self.dist = Path(tempfile.mkdtemp())
         (self.dist / 'icons').mkdir()
         (self.dist / 'index.html').write_text('<html></html>')
-        (self.dist / 'manifest.webmanifest').write_text('{"name": "Build name", "short_name": "Build name", "start_url": "/app/"}')
-        for name in ('ngsw-worker.js', 'ngsw.json', 'main-OMHYWGQK.js', 'chunk-BRfHxb-H.js', 'icons/icon-192.png'):
+        (self.dist / 'manifest.webmanifest').write_text('{"name": "Build name", "short_name": "Build name", "start_url": "/"}')
+        for name in ('ngsw-worker.js', 'ngsw.json', 'safety-worker.js', 'main-OMHYWGQK.js', 'chunk-BRfHxb-H.js', 'icons/icon-192.png'):
             (self.dist / name).write_bytes(b'x')
         patcher = mock.patch.object(spa, 'DIST', self.dist)
         patcher.start()
@@ -1655,23 +1666,32 @@ class InstallableAppTests(TestCase):
 
     def test_manifest_carries_the_site_name(self):
         from apps.core.siteinfo.services import get_site_info
-        r = Client().get('/app/manifest.webmanifest')
+        r = Client().get('/manifest.webmanifest')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r['Content-Type'], 'application/manifest+json')
         self.assertEqual(r['Cache-Control'], 'no-cache')
         data = r.json()
         self.assertEqual(data['name'], get_site_info().site_name)
         self.assertEqual(data['short_name'], data['name'])
-        self.assertEqual(data['start_url'], '/app/')
+        self.assertEqual(data['start_url'], '/')
 
     def test_worker_and_icons_revalidate_hashed_files_cache(self):
         c = Client()   # signed out: the browser fetches these without a session
         for path in ('ngsw-worker.js', 'ngsw.json', 'icons/icon-192.png'):
-            r = c.get('/app/' + path)
+            r = c.get('/' + path)
             self.assertEqual(r.status_code, 200, path)
             self.assertEqual(r['Cache-Control'], 'no-cache', path)
         for path in ('main-OMHYWGQK.js', 'chunk-BRfHxb-H.js'):
-            self.assertIn('immutable', c.get('/app/' + path)['Cache-Control'], path)
+            self.assertIn('immutable', c.get('/' + path)['Cache-Control'], path)
+
+    def test_the_old_worker_is_retired(self):
+        """Browsers that installed the app at /app/ update its worker from /app/ngsw-worker.js: the safety worker."""
+        (self.dist / 'safety-worker.js').write_bytes(b'// safety')
+        c = Client()
+        r = c.get('/app/ngsw-worker.js')
+        self.assertEqual((r.status_code, b''.join(r.streaming_content)), (200, b'// safety'))
+        self.assertEqual(c.get('/app/ngsw.json').status_code, 404)
+        self.assertEqual(c.get('/app/main-OMHYWGQK.js')['Location'], '/main-OMHYWGQK.js')
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
@@ -1718,7 +1738,7 @@ class AppUsageApiTests(TestCase):
         c = self.login(self.staff)
         self.assertEqual(c.post('/api/app/usage/view/', {'path': '/reports/groups/x?tab=1'}, content_type='application/json').status_code, 204)
         pv = PageView.objects.get(user=self.staff)
-        self.assertEqual((pv.path, pv.view_name), ('/app/reports/groups/x', 'app:reports'))
+        self.assertEqual((pv.path, pv.view_name), ('/reports/groups/x', 'app:reports'))
         Client().post('/api/app/auth/login/', {'username': 'staff', 'password': 'wrong'}, content_type='application/json')
         self.assertTrue(SignIn.objects.filter(user=self.staff, success=False).exists())
         d = self.login(self.admin).get(f'/api/app/usage/?user={self.staff.pk}').json()

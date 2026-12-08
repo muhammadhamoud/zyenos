@@ -1,13 +1,15 @@
 """
 The Angular app is the front end: a browser opening a Django page that has an Angular version is redirected to it,
-e.g. /dashboard/ -> /app/dashboard, /exchange/12/?year=2027 -> /app/exchange/12?year=2027 (the pages are in
+e.g. /analytics/ -> /dashboard, /exchange/12/?year=2027 -> /exchange/12?year=2027 (the pages are in
 navigation.ANGULAR_ROUTES). The Django templates stay as the backup:
 
 - settings.ANGULAR_FRONTEND = False (.env ANGULAR_FRONTEND=False) turns the redirects off for everyone;
 - ?classic=1 on any page turns them off for your session (the Django pages again), ?classic=0 turns them back on.
 
-Only page views are redirected: GET/HEAD, not htmx requests, not /app/, /api/, /admin/, /static/ or /media/. Form
-posts, downloads and the pages not ported yet (their own URL names) stay on Django.
+The app is served at the site root (apps/api/app/spa.py): its routes have no trailing slash, the Django pages do, so
+/exchange/12/ is the Django page and /exchange/12 the app's. Only page views are redirected: GET/HEAD, not htmx
+requests, not /api/, /admin/, /static/ or /media/, not the app's own paths. Form posts, downloads and the pages not
+ported yet (their own URL names) stay on Django.
 """
 
 from django.conf import settings
@@ -17,18 +19,17 @@ from django.urls import Resolver404, resolve
 from apps.api.app.navigation import ANGULAR_ROUTES
 
 CLASSIC_SESSION_KEY = 'classic_pages'
-SKIP = ('/app/', '/api/', '/admin/', '/static/', '/media/', '/__')
-STATIC_ROUTES = {r for r in ANGULAR_ROUTES.values() if '{' not in r}
+SKIP = ('/api/', '/admin/', '/static/', '/media/', '/__')
 
 
 def angular_url(path: str, query: str = '') -> str | None:
-    """'/app/<route>[?query]' for a Django page path that has an Angular page, else None."""
+    """'/<route>[?query]' for a Django page path that has an Angular page, else None."""
     try:
         match = resolve(path)
     except Resolver404:
-        # Not a Django page, but the path of an Angular one (e.g. /dashboard/, /exchange): open that.
-        short = '/' + path.strip('/')
-        return '/app' + short + (f'?{query}' if query else '') if short in STATIC_ROUTES else None
+        return None
+    if match.url_name in ('spa', 'spa-path', 'spa-legacy', 'root'):
+        return None   # already the app (or its old address, which moves on by itself)
     route = ANGULAR_ROUTES.get(match.view_name)
     if not route:
         return None
@@ -36,7 +37,7 @@ def angular_url(path: str, query: str = '') -> str | None:
         route = route.format(**match.kwargs)
     except (KeyError, IndexError):
         return None
-    return '/app' + route + (f'?{query}' if query else '')
+    return route + (f'?{query}' if query else '')
 
 
 class AngularRedirectMiddleware:

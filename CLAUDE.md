@@ -10,7 +10,7 @@ read only the section you need (`grep -n "^## \|^### " README.md`), never the wh
 | `config/settings/base.py` | All settings from `.env`. Two databases: `default` = portal (`DB_*`, any engine), `opera` = hotel data (`OPERA_DB_*`, PostgreSQL, read-only except `dashboard.*`). `config/db_router.py`, `config/storage.py` (static) |
 | `apps/core/common/dbvendor.py` | The only way to reach hotel data: `opera_data_available()`, `opera_cursor()`, `opera_atomic()`. Never join portal and opera tables in one SQL statement |
 | `apps/api/app/` | The Angular app's API (`/api/app/`), one module per section: `views.py` (bootstrap, scope, dashboard, reports), `inbox.py`, `help.py`, `dataops.py`, `exchange.py`, `properties.py`. `navigation.py` `ANGULAR_ROUTES` = which Django URL names have an Angular page. `tests.py` covers all of it |
-| `frontend/` | Angular app, served by Django at `/app/` (`apps/api/app/spa.py`). `src/app/pages/<section>/`, routes in `src/app/app.routes.ts`. Its build `frontend/dist` is committed |
+| `frontend/` | Angular app, served by Django at the site root (`/dashboard`; `apps/api/app/spa.py`, the last pattern of `config/urls.py`). Its routes have no trailing slash, Django pages do. Old `/app/...` links redirect. `src/app/pages/<section>/`, routes in `src/app/app.routes.ts`. Its build `frontend/dist` is committed |
 | `static/vendor/` | htmx, Alpine, Font Awesome, Inter, Chart.js, Power BI client, copied by `npm run vendor` (`scripts/vendor.mjs`), committed |
 
 ## Commands

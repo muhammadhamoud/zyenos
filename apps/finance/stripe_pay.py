@@ -161,7 +161,7 @@ def _overpaid(op: OnlinePayment, extra: Decimal) -> None:
            f'(payment {op.payment_intent or op.session_id}).')
     log('payment', msg, invoice=inv, contract=inv.contract)
     notify._bell(notify._site_team(), title=f'Refund needed: {inv.label}', message=msg,
-                 link=f'/app/finance/invoices/{inv.pk}', level='warning')
+                 link=f'/finance/invoices/{inv.pk}', level='warning')
 
 
 def verify_webhook(payload: bytes, header: str) -> dict:

@@ -31,7 +31,7 @@ AREAS = {
 }
 
 
-# Angular pages (/app/<segment>/...): recorded with view_name "app:<segment>"; their area, by that first segment.
+# Angular pages (/<segment>/...): recorded with view_name "app:<segment>"; their area, by that first segment.
 APP_AREAS = {
     'dashboard': 'Dashboard', 'reports': 'Reports', 'insights': 'AI insights',
     'planning': 'Budget & forecast', 'dataops': 'Data management', 'exchange': 'Data management',
@@ -49,7 +49,7 @@ def record_app_view(user, path: str):
         return None
     path = '/' + (path or '').split('?')[0].split('#')[0].strip().strip('/')
     segment = path.strip('/').split('/')[0] or 'dashboard'
-    return PageView.objects.create(user=user, path=('/app' + path)[:300], view_name=f'app:{segment}'[:120])
+    return PageView.objects.create(user=user, path=path[:300], view_name=f'app:{segment}'[:120])
 
 
 def can_view(user) -> bool:

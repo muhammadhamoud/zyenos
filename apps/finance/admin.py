@@ -1,4 +1,4 @@
-"""Django admin for finance (the backup: the site owner works in the app, /app/finance)."""
+"""Django admin for finance (the backup: the site owner works in the app, /finance)."""
 
 from django.contrib import admin
 

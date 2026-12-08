@@ -2,6 +2,20 @@
   "$schema": "./node_modules/@angular/service-worker/config/schema.json",
   "index": "/index.html",
   "navigationRequestStrategy": "freshness",
+  "navigationUrls": [
+    "/**",
+    "!/**/*.*",
+    "!/**/*__*",
+    "!/**/*__*/**",
+    "!/api/**",
+    "!/admin/**",
+    "!/accounts/**",
+    "!/billing/**",
+    "!/legal/**",
+    "!/static/**",
+    "!/media/**",
+    "!/app/**"
+  ],
   "assetGroups": [
     {
       "name": "app",

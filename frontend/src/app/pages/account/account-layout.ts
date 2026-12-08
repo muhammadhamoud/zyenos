@@ -82,7 +82,7 @@ export class AccountLayout implements OnInit {
     try {
       const st = await this.api.load();
       // Signed in already (e.g. the back button after signing in): straight on, except on the signed-out page.
-      if (st.authenticated && location.pathname.replace(/\/$/, '') === '/app/login') location.replace(st.next);
+      if (st.authenticated && location.pathname.replace(/\/$/, '') === '/login') location.replace(st.next);
     } catch {
       this.failed.set(true);
     }

@@ -6,7 +6,6 @@ from django.shortcuts import redirect
 from apps.api.app import spa
 from django.urls import include, path, re_path
 from django.utils.functional import lazy
-from django.views.generic import RedirectView
 from django.views.static import serve as serve_media
 
 
@@ -28,7 +27,9 @@ admin.site.index_title = 'Platform administration'
 
 def root_redirect(request):
     from django.conf import settings
-    return redirect('/app/' if settings.ANGULAR_FRONTEND else 'analytics:metrics')   # the Dashboard page
+    if settings.ANGULAR_FRONTEND:
+        return spa.index(request)   # the Angular app, which opens the Dashboard
+    return redirect('analytics:metrics')
 
 
 urlpatterns = [
@@ -37,9 +38,8 @@ urlpatterns = [
     path('api/v1/', include(('apps.api.v1.urls', 'api-v1'), namespace='api-v1')),
     path('api/app/', include('apps.api.app.urls')),          # the Angular app's API (session auth)
     # Browsers ask for /favicon.ico on their own (JSON pages, admin, file downloads): the app's icon, not a 404.
-    path('favicon.ico', RedirectView.as_view(url='/app/favicon.ico', permanent=True)),
-    path('app/', spa.index, name='spa'),                     # the Angular app (frontend/, built)
-    re_path(r'^app/(?P<path>.*)$', spa.index, name='spa-path'),
+    # The Angular app used to live under /app/: old links, bookmarks and installed apps move to the same page at the root.
+    re_path(r'^app(?:/(?P<path>.*))?$', spa.legacy, name='spa-legacy'),
     path('accounts/', include('apps.usermanagement.users.auth_urls')),
     path('legal/', include('apps.core.siteinfo.urls')),   # Terms of Use, Privacy Policy (Django admin > Site information)
     path('users/', include(('apps.usermanagement.users.urls', 'usercore'), namespace='users')),
@@ -67,3 +67,7 @@ if settings.DEBUG:
 elif settings.SERVE_MEDIA:
     # Uploaded files (avatars, logos) on a host with no front server for /media/ (see SERVE_MEDIA).
     urlpatterns.append(re_path(r'^%s(?P<path>.*)$' % settings.MEDIA_URL.lstrip('/'), serve_media, {'document_root': settings.MEDIA_ROOT}))
+
+# Last: every other path is the Angular app (frontend/, built), served at the site root: its pages (/dashboard,
+# /reports/groups/x), its build files (/main-ABC.js, /ngsw-worker.js, /favicon.ico) and its 404 page.
+urlpatterns.append(re_path(r'^(?P<path>.*)$', spa.index, name='spa-path'))

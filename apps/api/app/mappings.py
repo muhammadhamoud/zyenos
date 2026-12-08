@@ -127,7 +127,7 @@ class MappingsImportView(MappingsAPIView):
         self.require_manage(request)
         check_only = str(request.data.get('check_only', '')).lower() in ('1', 'true', 'on')
         back = str(request.data.get('next') or '')   # the page the import was started from (a mapping list)
-        back = back if back.startswith('/app/mappings') and '//' not in back else '/app/mappings'
+        back = back if back.startswith('/mappings') and '//' not in back else '/mappings'
         level, message = workbook.start_import(request.user, request.FILES.get('file'), check_only, back)
         return Response({'level': level, 'message': message, **_import_status(request.user)},
                         status=200 if level != 'error' else 400)

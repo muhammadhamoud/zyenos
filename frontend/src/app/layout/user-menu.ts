@@ -74,24 +74,26 @@ export class UserMenu {
   rows(): MenuRow[] {
     const l = this.links(), can = this.session.can();
     return [
-      { label: 'My Profile', icon: 'fa-user-cog', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/app/profile', show: true },
-      { label: 'Property profiles', icon: 'fa-id-card', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/app/properties', show: true },
-      { label: 'Portfolios', icon: 'fa-layer-group', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/app/portfolios', show: true },
+      { label: 'My Profile', icon: 'fa-user-cog', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/profile', show: true },
+      { label: 'Property profiles', icon: 'fa-id-card', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/properties', show: true },
+      { label: 'Portfolios', icon: 'fa-layer-group', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/portfolios', show: true },
       { label: 'Create Property', icon: 'fa-building', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: l['property_create'], show: !!can?.create_properties },
-      { label: 'User Management', icon: 'fa-users-cog', tone: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400', link: '/app/users', show: !!can?.manage_users },
-      { label: 'Reports & groups', icon: 'fa-folder-open', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: '/app/report-admin', show: !!this.session.user()?.is_site_owner },
-      { label: 'Subscriptions', icon: 'fa-key', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/app/subscriptions', show: !!this.session.user()?.is_site_owner },
-      { label: 'Finance', icon: 'fa-file-invoice-dollar', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/app/finance', show: !!can?.manage_finance },
-      { label: 'Billing', icon: 'fa-file-invoice-dollar', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/app/billing', show: !!can?.view_billing },
-      { label: 'Usage', icon: 'fa-chart-bar', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/app/usage', show: !!can?.view_usage },
-      { label: 'Help and support', icon: 'fa-life-ring', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: '/app/help', show: true },
+      { label: 'User Management', icon: 'fa-users-cog', tone: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400', link: '/users', show: !!can?.manage_users },
+      { label: 'Reports & groups', icon: 'fa-folder-open', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: '/report-admin', show: !!this.session.user()?.is_site_owner },
+      { label: 'Subscriptions', icon: 'fa-key', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400', link: '/subscriptions', show: !!this.session.user()?.is_site_owner },
+      { label: 'Finance', icon: 'fa-file-invoice-dollar', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/finance', show: !!can?.manage_finance },
+      { label: 'Billing', icon: 'fa-file-invoice-dollar', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/billing', show: !!can?.view_billing },
+      { label: 'Usage', icon: 'fa-chart-bar', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400', link: '/usage', show: !!can?.view_usage },
+      { label: 'Help and support', icon: 'fa-life-ring', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400', link: '/help', show: true },
     ];
   }
 
-  /** '/app/profile#preferences' -> {path: '/profile', fragment: 'preferences'}: opened inside the app (no reload). */
+  /** '/profile#preferences' -> {path: '/profile', fragment: 'preferences'}: opened inside the app (no reload). A Django
+   *  page (its path ends with a slash, e.g. /jobs/) or another site is a plain link. */
   inApp(link: string | undefined): { path: string; fragment: string | undefined } | null {
-    if (!link?.startsWith('/app/')) return null;
-    const [path, fragment] = link.slice(4).split('#');
+    if (!link?.startsWith('/') || link.startsWith('//')) return null;
+    const [path, fragment] = link.split('#');
+    if (path.split('?')[0].endsWith('/')) return null;
     return { path, fragment };
   }
 

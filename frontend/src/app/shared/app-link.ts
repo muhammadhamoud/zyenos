@@ -10,7 +10,7 @@ import { Router } from '@angular/router';
 export class AppLink {
   private router = inject(Router);
   readonly appLink = input.required<string>();
-  readonly href = computed(() => '/app' + this.router.serializeUrl(this.router.parseUrl(this.appLink())));
+  readonly href = computed(() => this.router.serializeUrl(this.router.parseUrl(this.appLink())));
 
   onClick(e: MouseEvent) {
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // let the browser open a new tab

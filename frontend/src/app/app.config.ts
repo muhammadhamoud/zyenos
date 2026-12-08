@@ -11,7 +11,7 @@ import { scopeRefreshInterceptor } from './core/scope-refresh.interceptor';
 import { shellRefreshInterceptor } from './core/shell-refresh.interceptor';
 
 /** The sign-in and account pages (app.routes.ts, first group): no session, so no bootstrap. */
-export const PUBLIC_PATHS = /^\/app\/(login|signed-out|password-reset(\/sent)?|reset\/complete|reset\/[^/]+\/[^/]+)\/?$/;
+export const PUBLIC_PATHS = /^\/(login|signed-out|password-reset(\/sent)?|reset\/complete|reset\/[^/]+\/[^/]+)\/?$/;
 
 export const appConfig: ApplicationConfig = {
   providers: [

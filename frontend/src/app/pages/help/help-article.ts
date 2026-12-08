@@ -62,6 +62,6 @@ export class HelpArticlePage {
     });
   }
 
-  /** Same-page anchor links in the table of contents (the base href would send them to /app/#id). */
+  /** Same-page anchor links in the table of contents (the base href would send them to /#id). */
   scrollTo(e: Event, id: string) { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }
 }

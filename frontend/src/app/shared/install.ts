@@ -86,7 +86,7 @@ export class AppUpdates {
     sw.versionUpdates.pipe(filter(e => e.type === 'VERSION_READY')).subscribe(() => this.ready = true);
     sw.unrecoverable.subscribe(() => location.reload());
     inject(Router).events.pipe(filter(e => e instanceof NavigationStart)).subscribe(e => {
-      if (this.ready) location.assign('/app' + (e as NavigationStart).url);
+      if (this.ready) location.assign((e as NavigationStart).url);
     });
     // an app left open for days still notices new builds
     setInterval(() => sw.checkForUpdate().catch(() => undefined), 60 * 60 * 1000);

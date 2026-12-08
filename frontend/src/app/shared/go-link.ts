@@ -11,7 +11,7 @@ import { Link } from '../core/models';
 export class GoLink {
   private router = inject(Router);
   readonly appGo = input.required<Link | null | undefined>();
-  readonly url = computed(() => { const l = this.appGo(); return l?.route ? '/app' + l.route : l?.href ?? null; });
+  readonly url = computed(() => { const l = this.appGo(); return l?.route ? l.route : l?.href ?? null; });
 
   onClick(e: MouseEvent) {
     const route = this.appGo()?.route;

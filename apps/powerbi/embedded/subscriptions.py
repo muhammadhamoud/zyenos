@@ -1,5 +1,5 @@
 """
-Report group subscriptions, managed by the site team (Angular /app/subscriptions, apps/api/app/report_admin.py).
+Report group subscriptions, managed by the site team (Angular /subscriptions, apps/api/app/report_admin.py).
 
 Access is always decided by the property rows (PropertyReportGroupSubscription, selectors.current_q):
 

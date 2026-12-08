@@ -4,7 +4,8 @@ URL arguments, e.g. {slug}). Every link the API sends goes through link() or lin
 `route` when the page is ported, else keeps its Django `href` and opens the Django page. As sections are ported, add
 their URL names here and the menus, tiles and links switch over by themselves.
 
-The Angular routes mirror the Django paths, so /app/<django path> is the same page in both.
+The Angular routes mirror the Django paths without the trailing slash (the app is served at the site root), so
+/exchange/12 is the app's page and /exchange/12/ the Django one.
 """
 
 from django.urls import NoReverseMatch, Resolver404, resolve, reverse
@@ -118,12 +119,14 @@ def link_for_url(href: str | None) -> dict:
     if not href:
         return {'route': None, 'href': None}
     path, _, query = href.partition('?')
-    if path.startswith('/app/'):   # already a page of the Angular app (e.g. the AI Insights menu group)
+    if path.startswith('/app/'):   # the app's old address (links saved before it moved to the root)
         return {'route': href[4:], 'href': None}
     try:
         match = resolve(path)
     except Resolver404:
         return {'route': None, 'href': href}
+    if match.url_name == 'spa-path':   # no Django page: a page of the app itself (e.g. /finance/contracts/3)
+        return {'route': href, 'href': None}
     target = link(match.view_name, **match.kwargs)
     if target['route']:
         return {'route': target['route'] + (f'?{query}' if query else ''), 'href': None}

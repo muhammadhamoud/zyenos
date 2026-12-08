@@ -3,7 +3,7 @@
 The new frontend of the portal: Angular 22, standalone components, signals, no zone.js, Tailwind v4 with the
 Django design CSS (`../static/css`, `../static/src/tokens.css`), so it looks the same as the Django pages.
 
-It is served by Django at **/app/** on the same domain and talks to the API at **/api/app/** (`apps/api/app/`),
+It is served by Django at the **site root** (`/dashboard`, `/reports/groups/x`) on the same domain and talks to the API at **/api/app/** (`apps/api/app/`),
 signed in with Django's session cookie and protected by Django's CSRF token. Pages not ported yet open their
 Django version: the menus get an Angular route or a Django URL per item from the API (`apps/api/app/navigation.py`).
 
@@ -14,7 +14,7 @@ Needs Node 22.22+ / 24 / 26. Start Django on port 8000, then:
 ```powershell
 cd frontend
 npm install
-npm start            # ng serve on http://localhost:4200/app/, passes /api, /accounts, /static and the Django pages to :8000
+npm start            # ng serve on http://localhost:4200/, passes /api, /accounts, /static and the Django pages (paths ending in /) to :8000
 ```
 
 Sign in through the Django login (it opens by itself) and you land back in the app.
@@ -22,7 +22,7 @@ Sign in through the Django login (it opens by itself) and you land back in the a
 ## Build (before every commit that changes the app)
 
 ```powershell
-npm run build        # writes dist/zyenos-app/browser, which Django serves at /app/ (apps/api/app/spa.py)
+npm run build        # writes dist/zyenos-app/browser, which Django serves at the site root (apps/api/app/spa.py)
 ```
 
 The build is committed because the server only runs `git pull` and `collectstatic`. Each build replaces the hashed
@@ -32,13 +32,13 @@ files, so stage it with `git add -A frontend/dist` (old files removed, new ones 
 
 | File | What |
 |---|---|
-| `public/manifest.webmanifest` | Name, start URL `/app/`, scope `/` (Django pages stay in the app window), colours, icons. Django replaces the name with the site's (`apps/api/app/spa.py`) |
+| `public/manifest.webmanifest` | Name, start URL `/` (id stays `/app/`, so installed apps update in place), scope `/` (Django pages stay in the app window), colours, icons. Django replaces the name with the site's (`apps/api/app/spa.py`) |
 | `public/icons/` | `icon-192/512.png` (desktop, rounded tile), `icon-maskable-192/512.png` (Android, logo inside the safe circle), `apple-touch-icon.png` (180, opaque) |
 | `ngsw-config.json` | Angular service worker: the start files are prefetched, lazy chunks and images cached when used, navigations network-first. The manifest is left out on purpose (Django changes it, the worker would refuse the hash) |
 | `src/app/shared/install.ts` | `InstallService` (install offer, iPhone detection), `InstallBanner` (first visit only), `AppUpdates` (a new build loads at the next page change) |
 
 The service worker is only in the production build (`ng build`), not in `ng serve`. To try it locally, build and open
-`http://localhost:8000/app/` (localhost counts as secure; elsewhere it needs HTTPS).
+`http://localhost:8000/` (localhost counts as secure; elsewhere it needs HTTPS).
 
 ## Layout
 

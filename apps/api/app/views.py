@@ -165,7 +165,7 @@ class BootstrapView(AppAPIView):
                 'users': reverse('users:list'),
                 'property_profiles': reverse('properties:profile-list'),
                 'portfolios': reverse('properties:portfolio-list'),
-                'property_create': '/app' + navigation.link('properties:property-create')['route'],   # in-app route
+                'property_create': navigation.link('properties:property-create')['route'],   # in-app route
                 'dataops': reverse('dataops:dashboard'),
                 'dataops_requests': reverse('dataops:requests'),
                 'reports': reverse('powerbi:group-list'),

@@ -22,7 +22,7 @@ from .services import fmt_date, fmt_money, log, preview_next
 
 logger = logging.getLogger(__name__)
 
-CUSTOMER_LINK = '/app/billing'
+CUSTOMER_LINK = '/billing'
 
 
 def public_url(obj) -> str:
@@ -174,7 +174,7 @@ def drafts_to_review(contract_pk: int, n: int) -> None:
     if c:
         _bell(_site_team(), title=f'{n} invoice draft{"s" if n != 1 else ""} to review',
               message=f'{c.number} {c.organization.name}: issue them on Finance > Invoices.',
-              link='/app/finance/invoices?status=draft')
+              link='/finance/invoices?status=draft')
 
 
 # ---------------------------------------------------------------------------------------------- contracts
@@ -220,7 +220,7 @@ def renewal_notice(contract_pk: int) -> None:
         text = f'Your subscription ends on {end} and its reports will then stop.'
         ask = 'To keep them, please tell us before that date and we will renew it.'
     _bell(access.recipients(c.organization), title=title, message=f'{text} {ask}', link=CUSTOMER_LINK)
-    _bell(_site_team(), title=title, message=f'{c.organization.name}: {text}', link=f'/app/finance/contracts/{c.pk}')
+    _bell(_site_team(), title=title, message=f'{c.organization.name}: {text}', link=f'/finance/contracts/{c.pk}')
     to, cc = _addresses(c.billing_email, c.billing_cc)
     rows = [('Contract', c.number), ('Organization', c.organization.name), ('Term ends', end),
             ('After that', 'Renews automatically' if c.auto_renew else 'Ends')]
@@ -254,7 +254,7 @@ def contract_signed(pk: int) -> None:
         return
     _bell(_site_team(), title=f'Contract {c.number} signed', level='success',
           message=f'{c.organization.name}: signed by {c.signed_by_name}. Reports are on and billing has started.',
-          link=f'/app/finance/contracts/{c.pk}')
+          link=f'/finance/contracts/{c.pk}')
     _bell(access.recipients(c.organization), title=f'Contract {c.number} signed', level='success',
           message='Thank you. Your reports are now available; invoices will follow the billing cycle on the Billing page.',
           link=CUSTOMER_LINK)

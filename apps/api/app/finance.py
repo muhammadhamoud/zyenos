@@ -168,7 +168,7 @@ class RunView(SiteOwnerView):
             return Response({**r.as_dict(), 'message': r.summary()})
         from apps.jobs.runner import submit
         job, created = submit('finance_billing', {'day': _d(day), 'user_id': request.user.pk}, user=request.user,
-                              title='Billing run', dedupe_key='finance_billing', link_url='/app/finance')
+                              title='Billing run', dedupe_key='finance_billing', link_url='/finance')
         return Response({'job': job.pk, 'message': 'Billing run started: the bell tells you when it is done.' if created
                          else 'A billing run is already going.'})
 

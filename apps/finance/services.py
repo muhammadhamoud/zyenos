@@ -565,7 +565,7 @@ def add_new_property(property_obj) -> list[str]:
         msg = (f'{property_obj.name} was created: ' + ('added to ' + '; '.join(done) + '.' if done else 'not added to a contract.')
                + (' Add by hand: ' + '; '.join(skipped) + '.' if skipped else '') + ' One-time fees were not added.')
         transaction.on_commit(lambda: notify._bell(notify._site_team(), title=f'New property: {property_obj.name}',
-                                                   message=msg, link='/app/finance/contracts',
+                                                   message=msg, link='/finance/contracts',
                                                    level='warning' if skipped else 'info'))
     return done + skipped
 
