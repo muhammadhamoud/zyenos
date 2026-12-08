@@ -4,8 +4,8 @@
 -- VS Code or psql:   psql -d opera -f scripts/dashboard_views.sql
 -- Safe to run again: it creates or replaces the views, creates dashboard.budget if missing (its rows are kept)
 -- and re-grants access.
--- dashboard.budget, dashboard.forecast and dashboard.system_forecast are written by the portal (the only tables
--- here it may change). Nothing here reads the portal's database: it may be on another server.
+-- dashboard.budget, dashboard.forecast, dashboard.actual_adjustment and dashboard.system_forecast are written by the
+-- portal (the only tables here it may change). Nothing here reads the portal's database: it may be on another server.
 --
 -- Definitions match the Power BI model (powerbi/.../reservation measures.tmdl):
 --   room nights   = sum(reservation_daily.room_nights)
@@ -134,6 +134,19 @@ CREATE INDEX IF NOT EXISTS forecast_in_force_currency_idx ON dashboard.forecast 
 COMMENT ON TABLE dashboard.forecast IS
     'User forecast versions loaded by the portal (Forecast page): same columns as dashboard.budget. in_force = the forecast of that property (most specific active version). Filter one currency.';
 GRANT SELECT, INSERT, UPDATE, DELETE ON dashboard.forecast TO portal_app;
+
+-- dashboard.actual_adjustment: ACTUAL UPDATES (Budget & Forecast > Actual update, versions of kind actual): adjustments
+-- the team makes to past actuals, loaded by the portal exactly like dashboard.budget (same columns). Only the four
+-- extra lines (line_type service_charge / adjustment / rebate / hedge, a signed amount in other_revenue and
+-- total_revenue), by month (spread evenly over the days), for months that have started. in_force = the actual update
+-- of that property (most specific active version): Power BI adds its rows to the actual total revenue.
+CREATE TABLE IF NOT EXISTS dashboard.actual_adjustment (LIKE dashboard.budget INCLUDING DEFAULTS);
+CREATE INDEX IF NOT EXISTS actual_adjustment_version_property_idx ON dashboard.actual_adjustment (version_id, property_id);
+CREATE INDEX IF NOT EXISTS actual_adjustment_in_force_resort_date_idx ON dashboard.actual_adjustment (resort, stay_date) WHERE in_force;
+CREATE INDEX IF NOT EXISTS actual_adjustment_in_force_currency_idx ON dashboard.actual_adjustment (resort, currency, stay_date) WHERE in_force;
+COMMENT ON TABLE dashboard.actual_adjustment IS
+    'Actual updates loaded by the portal (Budget & Forecast > Actual update): adjustments to past actuals (service charges, adjustment, rebate, hedge), same columns as dashboard.budget. in_force = the actual update of that property. Add total_revenue to the actual total revenue; filter one currency.';
+GRANT SELECT, INSERT, UPDATE, DELETE ON dashboard.actual_adjustment TO portal_app;
 
 -- dashboard.system_forecast: a TABLE the portal loads with the latest SYSTEM forecast (machine learning + pickup) of
 -- every property, per stay date and market code, with its standard segment. Days after the as-of date only; room

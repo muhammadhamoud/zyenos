@@ -1,6 +1,7 @@
 """
-Load budget versions into the database table `dashboard.budget`, and forecast versions (kind forecast)
-into `dashboard.forecast` (same columns; both created by scripts/dashboard_views.sql).
+Load budget versions into the database table `dashboard.budget`, forecast versions (kind forecast) into
+`dashboard.forecast` and actual updates (kind actual: adjustments to past actuals) into
+`dashboard.actual_adjustment` (same columns; all three created by scripts/dashboard_views.sql).
 
 Every version is kept in the table (draft, approved, locked), one row per property, day, budget line and
 currency (`currency`: filter on it, e.g. the property's own currency, as nights repeat in each currency).
@@ -34,11 +35,12 @@ from apps.planning.budget.models import BudgetLine, BudgetVersion
 log = logging.getLogger(__name__)
 
 
-KINDS = (BudgetVersion.Kind.BUDGET, BudgetVersion.Kind.FORECAST)
+KINDS = (BudgetVersion.Kind.BUDGET, BudgetVersion.Kind.FORECAST, BudgetVersion.Kind.ACTUAL)
+TABLES = {BudgetVersion.Kind.FORECAST: 'forecast', BudgetVersion.Kind.ACTUAL: 'actual_adjustment'}
 
 
 def table(kind: str = BudgetVersion.Kind.BUDGET) -> str:
-    name = 'forecast' if kind == BudgetVersion.Kind.FORECAST else 'budget'
+    name = TABLES.get(kind, 'budget')
     return f'{getattr(settings, "OPERA_DASHBOARD_SCHEMA", "dashboard")}.{name}'
 
 

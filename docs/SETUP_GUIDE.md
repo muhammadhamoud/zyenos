@@ -473,7 +473,7 @@ Rate codes are synced after segmentations and origins, which they link to. Codes
 | `apply_standard_mappings --resort X [--from Y] --commit` | Give a property the standard hierarchy and map its unmapped codes | No, dry run |
 | `seed_mapping_defaults --property-code X --all-domains` | Seed the built-in defaults straight into one property | Yes |
 | `add_report --group G --name N --report-id … --workspace-id … --commit` | Add or update a Power BI report | No, dry run |
-| `budget_rebuild [--publish]` | Check the active budgets; `--publish` reloads `dashboard.budget` and `dashboard.forecast` | Yes |
+| `budget_rebuild [--publish]` | Check the active budgets; `--publish` reloads `dashboard.budget`, `dashboard.forecast` and `dashboard.actual_adjustment` | Yes |
 | `forecast_system [--resort X] [--changed] [--no-backtest]` | System forecast (machine learning + pickup) for the properties with reservations; `run_load.bat` runs it with `--changed` | Yes |
 | `seed_roles`, `seed_job_titles` | Role groups, job titles (adds what is missing) | Yes |
 | `createsuperuser` | A site owner | Yes |

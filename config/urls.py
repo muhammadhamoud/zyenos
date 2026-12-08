@@ -52,6 +52,7 @@ urlpatterns = [
     path('dataops/', include(('apps.dataops.files.urls', 'dataopsfiles'), namespace='dataops')),
     path('planning/budget/', include(('apps.planning.budget.urls', 'planningbudget'), namespace='budget')),
     path('planning/forecast/', include(('apps.planning.forecast.urls', 'planningforecast'), namespace='forecast')),
+    path('planning/actual/', include(('apps.planning.budget.actual_urls', 'planningactual'), namespace='actual')),
     path('help/', include(('apps.helpcenter.urls', 'helpcenter'), namespace='help')),
     path('planning/exchange-rates/', include(('apps.planning.exchange.urls', 'planningexchange'), namespace='exchange')),
     path('jobs/', include(('apps.jobs.urls', 'jobs'), namespace='jobs')),

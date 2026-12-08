@@ -11,6 +11,8 @@ type Fmt = 'nights' | 'revenue' | 'adr' | 'pct';
 interface Line {
   id: string; t: 'cell' | 'group' | 'total'; key?: string; metric?: string; fmt?: Fmt; code?: string; label: string; sub?: string;
   vals: (number | null)[]; dflt?: boolean[]; total?: number | null; editable?: boolean; title?: string; cls: string;
+  /** Columns of this line that cannot change (an actual update: months that have not started). */
+  closed?: boolean[];
 }
 interface Edit { i: number; c: number; text: string; all: boolean; }
 interface Sel { r0: number; c0: number; r1: number; c1: number; }
@@ -41,7 +43,14 @@ const sum = (a: (number | null | undefined)[]) => a.reduce<number>((x, y) => x +
               <span class="guide-pop" role="tooltip">
                 <strong>How it works</strong>
                 <span class="guide-pop-lead">{{ subtitle() }}</span>
-                @if (f.can_edit) {
+                @if (f.can_edit && f.plan.is_actual) {
+                  <ul>
+                    <li>Click a cell and type; drag or <kbd>Shift</kbd>+click to select a block.</li>
+                    <li>Paste a block from Excel; <kbd>Delete</kbd> clears the selection.</li>
+                    <li>Amounts only, + or −: what to add to or take from the month's actual total revenue.</li>
+                    <li>Greyed months have not started yet: they open when they start.</li>
+                  </ul>
+                } @else if (f.can_edit) {
                   <ul>
                     <li>Click a cell and type; drag or <kbd>Shift</kbd>+click to select a block.</li>
                     <li>Paste a block from Excel; <kbd>Delete</kbd> clears the selection.</li>
@@ -71,6 +80,7 @@ const sum = (a: (number | null | undefined)[]) => a.reduce<number>((x, y) => x +
               }
             </span>
           }
+          @if (!f.plan.is_actual) {
           <select aria-label="Months or days" class="pl-month-pick" (change)="month = +$any($event.target).value; changeMonth()">
             <option value="0" [selected]="month === 0">Months of {{ f.version.year }}</option>
             @for (m of f.month_names; track $index) { <option [value]="$index + 1" [selected]="month === $index + 1">Days of {{ m }}</option> }
@@ -78,6 +88,7 @@ const sum = (a: (number | null | undefined)[]) => a.reduce<number>((x, y) => x +
           <nav class="db-seg" aria-label="Measure">
             @for (x of views; track x[0]) { <button type="button" (click)="setView(x[0])" [class.is-active]="view === x[0]">{{ x[1] }}</button> }
           </nav>
+          }
           <a [appGo]="f.version.open" class="btn btn-secondary btn-sm">Back to version</a>
         </div>
       </div>
@@ -98,9 +109,12 @@ const sum = (a: (number | null | undefined)[]) => a.reduce<number>((x, y) => x +
       @if (f.can_edit) {
         <form class="pl-form pl-adjust" (submit)="$event.preventDefault(); adjust()">
           <strong>Adjust</strong>
+          @if (f.plan.is_actual) { <span>the amounts</span> }
+          @else {
           <select aria-label="Measure" (change)="adj.metric = $any($event.target).value">
             @for (m of adjMetrics; track m[0]) { <option [value]="m[0]" [selected]="adj.metric === m[0]">{{ m[1] }}</option> }
           </select>
+          }
           <label>by <input type="number" step="0.1" placeholder="+5 or -10" required [value]="adj.percent" (input)="adj.percent = $any($event.target).value"> %</label>
           <label>for <select (change)="adj.row = $any($event.target).value"><option value="">every line</option>
             @for (r of g?.rows ?? []; track r.key) { <option [value]="r.key" [selected]="adj.row === r.key">{{ r.code }} · {{ r.name }}</option> }</select></label>
@@ -132,7 +146,7 @@ const sum = (a: (number | null | undefined)[]) => a.reduce<number>((x, y) => x +
                   @else {
                     @for (v of ln.vals; track c; let c = $index) {
                       <td [class]="cellCls(i, c, ln)" [attr.data-cell]="i + '-' + c"
-                          [attr.title]="ln.dflt && ln.dflt[c] ? (g.month ? 'Actual rooms' : 'Actual rooms × days') + ': type to set the ' + f.plan.noun + '’s own' : null"
+                          [attr.title]="ln.closed && ln.closed[c] ? 'This month has not started: no actuals to adjust yet' : ln.dflt && ln.dflt[c] ? (g.month ? 'Actual rooms' : 'Actual rooms × days') + ': type to set the ' + f.plan.noun + '’s own' : null"
                           (mousedown)="down(i, c, $event)" (mouseover)="over(i, c)" (dblclick)="startEdit(i, c, null)">
                         @if (isEd(i, c)) {
                           <input type="text" inputmode="decimal" class="pl-cell-input" [value]="ed!.text" (input)="ed!.text = $any($event.target).value"
@@ -190,6 +204,7 @@ export class PlanEditorPage {
         this.heading.set(f.version.name, `${f.plan.label} ${f.version.year} · editor`);
         this.g = null; this.L = []; this.sel = this.cur = this.ed = null; this.currency = '';
         this.addCur = { open: false, code: '', rate: '', source: '' };
+        if (f.plan.is_actual) { this.view = 'revenue'; this.month = 0; this.adj.metric = 'revenue'; }
         if (f.property) this.load();
       }));
     });
@@ -229,6 +244,11 @@ export class PlanEditorPage {
   brief() {
     const g = this.g;
     if (!g) return '';
+    if (g.kind === 'actual') {
+      const open = g.open.filter(Boolean).length;
+      return `Amounts in ${g.currency}` + (g.currencies.length > 1 ? ` (also ${g.currencies.filter(c => c !== g.currency).join(', ')})` : '')
+        + ` · by month · ${open === 12 ? 'every month open' : open + ' of 12 months open'}`;
+    }
     const by = g.granularity === 'day' ? `by day (${g.phasing})` : g.granularity === 'month' ? 'by month' : 'no figures yet';
     return `Revenue in ${g.currency}` + (g.currencies.length > 1 ? ` (also ${g.currencies.filter(c => c !== g.currency).join(', ')})` : '') + ` · ${by}`;
   }
@@ -236,6 +256,8 @@ export class PlanEditorPage {
   subtitle() {
     const g = this.g, plan = this.frame()!.plan;
     if (!g) return '';
+    if (g.kind === 'actual') return `Adjustments to the actuals in ${g.currency}, by month: service charges, adjustment, rebate and hedge, `
+      + 'added to (or, when negative, taken from) the actual total revenue. Only months that have started can change.';
     let t = (g.currencies.length > 1 ? `Revenue in ${g.currency}; room nights and rooms available are the same in ${g.currencies.join(', ')}. ` : `Revenue in ${g.currency}. `)
       + (g.granularity === 'day' ? `${plan.label} by day (${g.phasing}): a month is the sum of its days; a change to a month is spread over its days in proportion.`
         : g.granularity === 'month' ? `${plan.label} by month.` : 'No figures yet: what you type is saved by month' + (this.month ? ' (by day in this view).' : '.'));
@@ -268,6 +290,7 @@ export class PlanEditorPage {
       const n = sum(cells.map(c => c[0])), r = sum(cells.map(c => c[1]));
       return m === 'nights' ? n : m === 'revenue' ? r : (n ? r / n : null);
     };
+    if (g.kind === 'actual') { this.L = this.actualLines(g, ed); return; }
     const capKnown = g.capacity.every(x => x !== null);
     L.push({ id: 'cap', t: 'cell', key: 'x:capacity', metric: 'capacity', fmt: 'nights', code: 'CAPACITY', label: 'Rooms available',
              sub: 'room nights', vals: g.capacity.slice(), dflt: g.capacity_set.map(x => !x), total: capKnown ? sum(g.capacity) : null,
@@ -307,6 +330,20 @@ export class PlanEditorPage {
     this.L = L;
   }
 
+  /** An actual update: the four extra lines (amounts), closed months read-only, and the month's total adjustment. */
+  private actualLines(g: Grid, ed: boolean): Line[] {
+    const closed = g.open.map(o => !o);
+    const L: Line[] = [{ id: 'g:extra', t: 'group', label: 'Adjustments', vals: [], cls: 'pl-group' }];
+    for (const row of g.rows) {
+      const vals = row.cells.map(c => c[1]);
+      L.push({ id: row.key, t: 'cell', key: row.key, metric: 'revenue', fmt: 'revenue', code: row.code, label: row.name,
+               vals, total: sum(vals), editable: ed, closed, cls: 'is-extra' });
+    }
+    L.push({ id: 'g:totals', t: 'group', label: 'Totals', vals: [], cls: 'pl-group' });
+    L.push({ id: 't:extra', t: 'total', label: 'Total adjustment', fmt: 'revenue', vals: g.extra, total: sum(g.extra), cls: 'is-total pl-grand' });
+    return L;
+  }
+
   // ---------------------------------------------------------------- display
   fmt(v: number | null | undefined, f?: Fmt) {
     if (v === null || v === undefined || Number.isNaN(v)) return '–';
@@ -328,7 +365,7 @@ export class PlanEditorPage {
   isEd(i: number, c: number) { return !!this.ed && this.ed.i === i && this.ed.c === c; }
   cellCls(i: number, c: number, ln: Line) {
     return [this.isSel(i, c) && 'is-sel', this.cur && this.cur.i === i && this.cur.c === c && 'is-cur',
-            (ln.t !== 'cell' || !ln.editable) && 'is-ro', ln.dflt && ln.dflt[c] && 'is-dflt', ln.t === 'cell' && 'pl-cell',
+            (ln.t !== 'cell' || !ln.editable || (ln.closed && ln.closed[c])) && 'is-ro', ln.dflt && ln.dflt[c] && 'is-dflt', ln.t === 'cell' && 'pl-cell',
             this.g && this.g.weekend[c] && 'is-wkend'].filter(Boolean).join(' ');
   }
   private selected(): [number, number][] {
@@ -412,6 +449,7 @@ export class PlanEditorPage {
   startEdit(i: number, c: number, first: string | null) {
     const ln = this.L[i];
     if (!ln || ln.t !== 'cell' || !ln.editable) { if (ln && ln.t === 'cell' && !this.frame()!.can_edit) this.saved = 'Read only: copy the version into a draft to change it.'; return; }
+    if (ln.closed && ln.closed[c]) { this.saved = 'This month has not started: there are no actuals to adjust yet.'; this.touch(); return; }
     this.select(i, c);
     this.ed = { i, c, text: first !== null ? first : this.raw(ln.vals[c], ln.fmt), all: first === null };
     this.focusInput();
@@ -443,7 +481,7 @@ export class PlanEditorPage {
     this.focusGrid();
   }
   private clear() {
-    const changes = this.selected().filter(([i]) => this.L[i].editable && this.L[i].vals !== undefined)
+    const changes = this.selected().filter(([i, c]) => this.L[i].editable && this.L[i].vals !== undefined && !this.L[i].closed?.[c])
       .filter(([i, c]) => this.L[i].vals[c])
       .map(([i, c]) => { const ln = this.L[i];
         return { row: ln.key, ...this.at(c), metric: ln.metric === 'adr' ? 'revenue' : ln.metric, value: '0' }; });
@@ -477,7 +515,7 @@ export class PlanEditorPage {
     const changes: object[] = [], bad: string[] = [];
     const put = (i: number, c: number, t: string) => {
       const ln = this.L[i];
-      if (!ln || ln.t !== 'cell' || !ln.editable || c > this.nc() - 1) return;
+      if (!ln || ln.t !== 'cell' || !ln.editable || c > this.nc() - 1 || ln.closed?.[c]) return;
       const n = this.num(t);
       if (n === null) return;
       if (Number.isNaN(n)) { bad.push(t); return; }

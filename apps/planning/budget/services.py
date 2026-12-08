@@ -33,7 +33,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from apps.planning.budget import currency as cur
+from apps.planning.budget import actuals, currency as cur
 from apps.planning.budget.models import BudgetLine, BudgetPhasing, BudgetVersion
 from apps.planning.budget.segments import CODE_OF_TYPE, EXTRA_CODES, EXTRA_LABELS, segments_at_hand
 
@@ -88,6 +88,9 @@ def create_version(*, organization=None, year, name, description='', user, copy_
         shift = year - copy_from.year
         lines = []
         covered = version.covered_properties().values('pk')
+        actual = actuals.is_actual(kind)
+        if actual and not actuals.is_actual(copy_from):
+            raise BudgetError('An actual update can only be copied from another actual update.')
         for line in copy_from.lines.filter(property_id__in=covered).iterator():
             period = line.period
             if shift:
@@ -95,6 +98,8 @@ def create_version(*, organization=None, year, name, description='', user, copy_
                     period = period.replace(year=period.year + shift)
                 except ValueError:  # 29 Feb into a non-leap year: dropped
                     continue
+            if actual and actuals.refusal(line.line_type, period):    # a month that has not started: left out
+                continue
             lines.append(BudgetLine(
                 version=version, property_id=line.property_id, line_type=line.line_type, segment_id=line.segment_id,
                 granularity=line.granularity, period=period, currency=line.currency, room_nights=line.room_nights,
@@ -259,14 +264,18 @@ def grid(version, prop, rooms: int | None = None, month: int | None = None, curr
         weekend = [d.weekday() >= 5 for d in days]
         lines = lines.filter(period__month=month)
         slots = lambda l: [(l.period.day - 1, 1.0)] if l.granularity == G.DAY else [(i, 1.0 / nd) for i in range(nd)]  # noqa: E731
-        actual = [rooms if rooms else None for _ in days]
+        rooms_by_col = [rooms if rooms else None for _ in days]
     else:
         nd, labels, weekend = 12, MONTHS, [False] * 12
         slots = lambda l: [(l.period.month - 1, 1.0)]  # noqa: E731
-        actual = [rooms * calendar.monthrange(year, m + 1)[1] if rooms else None for m in range(12)]
+        rooms_by_col = [rooms * calendar.monthrange(year, m + 1)[1] if rooms else None for m in range(12)]
     cells = defaultdict(lambda: [[0.0, 0.0] for _ in range(nd)])
     seen_segments = {}
     cap_budget = [None] * nd
+    actual = actuals.is_actual(version)
+    if actual:          # the four extra lines only, by month
+        lines = lines.filter(line_type__in=actuals.LINE_TYPES)
+        actual_rooms = [None] * nd
     for line in lines:
         for i, f in slots(line):
             if line.line_type == L.CAPACITY:
@@ -279,7 +288,7 @@ def grid(version, prop, rooms: int | None = None, month: int | None = None, curr
             seen_segments[line.segment_id] = line.segment
 
     rows = []
-    at_hand = segments_at_hand(prop)
+    at_hand = [] if actual else segments_at_hand(prop)
     segs = at_hand + [s for sid, s in seen_segments.items() if sid not in {x.id for x in at_hand}]
     for s in segs:
         key = _row_key(L.SEGMENT, s.id)
@@ -293,7 +302,7 @@ def grid(version, prop, rooms: int | None = None, month: int | None = None, curr
     room = [[sum(r['cells'][m][0] for r in rows if r['kind'] == 'segment'),
              sum(r['cells'][m][1] for r in rows if r['kind'] == 'segment')] for m in range(nd)]
     extra = [sum(r['cells'][m][1] for r in rows if r['kind'] == 'extra') for m in range(nd)]
-    capacity = [cap_budget[m] if cap_budget[m] is not None else actual[m] for m in range(nd)]
+    capacity = [cap_budget[m] if cap_budget[m] is not None else (actual_rooms if actual else rooms_by_col)[m] for m in range(nd)]
     gran = granularity_of(version, prop)
     phasing = BudgetPhasing.objects.filter(version=version, property=prop).first()
     return {
@@ -311,6 +320,9 @@ def grid(version, prop, rooms: int | None = None, month: int | None = None, curr
         'phasing': ph.label(phasing, gran),
         'phasing_method': phasing.method if phasing and gran == G.DAY else None,
         'editable': version.is_editable,
+        'kind': version.kind,
+        # columns that can change: an actual update only the months that have started (always by month)
+        'open': actuals.open_months(year) if actual else [True] * nd,
         'currency': shown,                  # the currency shown
         'base_currency': cur.base_currency(prop),
         'currencies': cur.of_property(version, prop),
@@ -427,6 +439,10 @@ def _set_cell(version, prop, row_key, month: int, metric: str, value, user, day=
         target = Decimal(str(value).replace(',', '').strip() or '0')
     except Exception:  # noqa: BLE001
         raise BudgetError('Enter a number.')
+    if actuals.is_actual(version):
+        reason = actuals.refusal(line_type, date(version.year, int(month), 1), day=bool(day))
+        if reason:
+            raise BudgetError(reason)
     if line_type in (L.SEGMENT, L.CAPACITY) and target < 0:
         raise BudgetError('Room nights, room revenue, ADR and rooms available cannot be negative.')
     if line_type == L.CAPACITY:
@@ -533,6 +549,10 @@ def adjust(version, prop, *, metric: str, percent, row_key=None, month=None, use
         raise BudgetError('A reduction cannot be more than 100%.')
     code = currency_of(version, prop, currency)
     qs = BudgetLine.objects.filter(version=version, property=prop, currency=code)
+    if actuals.is_actual(version):
+        if metric not in ('revenue', 'adr'):
+            raise BudgetError('An actual update holds amounts only: adjust the amounts.')
+        qs = qs.filter(line_type__in=actuals.LINE_TYPES)
     if row_key:
         lt, sid = _parse_key(row_key)
         qs = qs.filter(line_type=lt, segment_id=sid)

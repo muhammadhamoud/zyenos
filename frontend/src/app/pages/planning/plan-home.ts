@@ -24,8 +24,8 @@ import { Snackbar } from '../../shared/snackbar';
     <div class="db">
       <div class="db-head">
         <div class="db-head-text">
-          <p class="db-scope"><i class="fas" [class.fa-chart-line]="d.plan.is_forecast" [class.fa-wallet]="!d.plan.is_forecast"></i> {{ d.plan.label }} · {{ d.scope_label || 'No property' }}@if (d.scope_count > 1) { <span class="db-muted"> · {{ d.scope_count }} properties</span> }</p>
-          <p class="db-sub">@if (d.plan.is_forecast) { What each property now expects: the system forecast (machine learning on the books, pickup, events and special days) and the forecast your team owns, by segment, by month or by day. } @else { The yearly targets each property commits to: rooms, rate and revenue by month, then by day. }</p>
+          <p class="db-scope"><i class="fas" [class.fa-chart-line]="d.plan.is_forecast" [class.fa-edit]="d.plan.is_actual" [class.fa-wallet]="!d.plan.is_forecast && !d.plan.is_actual"></i> {{ d.plan.label }} · {{ d.scope_label || 'No property' }}@if (d.scope_count > 1) { <span class="db-muted"> · {{ d.scope_count }} properties</span> }</p>
+          <p class="db-sub">@if (d.plan.is_forecast) { What each property now expects: the system forecast (machine learning on the books, pickup, events and special days) and the forecast your team owns, by segment, by month or by day. } @else if (d.plan.is_actual) { Adjustments to the actuals of months that have started: service charges, adjustment, rebate and hedge, by month, approved like a budget and loaded for Power BI. } @else { The yearly targets each property commits to: rooms, rate and revenue by month, then by day. }</p>
         </div>
         <div class="db-periods">
           <nav class="db-seg" aria-label="Year">
@@ -59,9 +59,9 @@ import { Snackbar } from '../../shared/snackbar';
             <aside class="ps-how">
               <h3>How it works</h3>
               <ul class="pl-items">
-                <li>A version covers <strong>an organization</strong>, <strong>a cluster</strong> or <strong>one property</strong>, for one year.</li>
+                <li>A version covers <strong>an organization</strong>, <strong>a cluster</strong> or <strong>one property</strong>, for one year{{ d.plan.is_actual ? ' (last year or this year)' : '' }}.</li>
                 <li>It goes <em>draft</em> → <em>approved</em> → <em>locked</em>; only a draft can be changed.</li>
-                <li>Make an approved version <strong>active</strong>. For each property the most specific active version (property, then cluster, then organization) is <em>in force</em> and feeds the Dashboard.</li>
+                <li>Make an approved version <strong>active</strong>. For each property the most specific active version (property, then cluster, then organization) is <em>in force</em> and {{ d.plan.is_actual ? 'is the adjustment Power BI adds to the actuals' : 'feeds the Dashboard' }}.</li>
                 <li>Start empty, or as a copy of another version, with a ± % on revenue.</li>
               </ul>
             </aside>
@@ -143,12 +143,21 @@ import { Snackbar } from '../../shared/snackbar';
           <div class="ps-panel-grid">
             <aside class="ps-how">
               <h3>How it works</h3>
+              @if (d.plan.is_actual) {
+                <ul class="pl-items">
+                  <li>Open a version's table and type or paste the adjustments by month: <strong>{{ d.extra_labels.join(', ') }}</strong>.</li>
+                  <li>Amounts only, <strong>+ or −</strong>: what to add to or take from the actual total revenue.</li>
+                  <li>Only <strong>months that have started</strong> can change; later months stay closed until they start.</li>
+                  <li>Select cells like a spreadsheet: type, paste from Excel, <kbd>Delete</kbd> to clear.</li>
+                </ul>
+              } @else {
               <ul class="pl-items">
                 <li>Open a version's table and type or paste: <strong>rooms available</strong> on top, then each segment's <strong>nights, ADR and revenue</strong> by month.</li>
                 <li>View room nights, room revenue, ADR, or all three under each other.</li>
                 <li>Select cells like a spreadsheet: type, paste from Excel, <kbd>Delete</kbd> to clear.</li>
                 <li>Occupancy, the extra lines and total revenue are worked out underneath.</li>
               </ul>
+              }
             </aside>
             <div class="ps-body">
               <div class="ps-toolbar"><h3>Open a version's table</h3></div>
@@ -241,7 +250,7 @@ import { Snackbar } from '../../shared/snackbar';
             <aside class="ps-how">
               <h3>How it works</h3>
               <ul class="pl-items">
-                <li>Download the template for the properties in your scope, by month or by day.</li>
+                <li>Download the template for the properties in your scope, {{ d.plan.is_actual ? 'by month (the months that have started)' : 'by month or by day' }}.</li>
                 <li>Fill it in Excel and load it into a <strong>draft</strong>: it stays a draft until approved; deleting the version removes it.</li>
                 <li>Every row is checked first: one problem refuses the whole file. A row already in the version, or twice in the file, is refused.</li>
               </ul>
@@ -255,7 +264,7 @@ import { Snackbar } from '../../shared/snackbar';
                   <div class="ps-field"><span class="ps-label">{{ d.plan.label }} by</span>
                     <span class="choice-chips" role="group">
                       <label class="choice-chip"><input #tplMonth type="radio" name="granularity" value="month" checked><span>By month</span></label>
-                      <label class="choice-chip"><input type="radio" name="granularity" value="day"><span>By day</span></label>
+                      @if (!d.plan.is_actual) { <label class="choice-chip"><input type="radio" name="granularity" value="day"><span>By day</span></label> }
                     </span></div>
                 </div>
                 <div class="ps-card-foot">
@@ -288,6 +297,34 @@ import { Snackbar } from '../../shared/snackbar';
         }
       </section>
 
+      <!-- actual update: the adjustments in force -->
+      @if (d.adjustments; as a) {
+      <section id="plan-dashboard">
+        <div class="db-section-head">
+          <h2>Adjustments in force</h2>
+          <p>{{ d.year }}: what the active actual update of each property adds to the actuals@if (a.properties) { · {{ a.properties }} of {{ d.scope_count }} propert{{ d.scope_count === 1 ? 'y' : 'ies' }}}</p>
+        </div>
+        @if (a.tables.length) {
+          @for (t of a.tables; track t.currency) {
+            <div class="db-panel pl-table-wrap">
+              <table class="pl-table">
+                <thead><tr><th>{{ t.currency }}</th>@for (m of a.months; track $index) { <th [class.db-muted]="!a.open[$index]">{{ m }}</th> }<th>Year</th></tr></thead>
+                <tbody>
+                  @for (r of t.rows; track r.code) {
+                    <tr><td><span class="pl-code">{{ r.code }}</span> {{ r.name }}</td>
+                      @for (v of r.cells; track $index) { <td>{{ v ? (v | number: '1.0-0') : '–' }}</td> }
+                      <td><strong>{{ r.total | number: '1.0-0' }}</strong></td></tr>
+                  }
+                  <tr class="is-total pl-grand"><td>Total adjustment</td>@for (v of t.total; track $index) { <td>{{ v ? (v | number: '1.0-0') : '–' }}</td> }<td><strong>{{ t.year_total | number: '1.0-0' }}</strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+          }
+        } @else {
+          <div class="pl-chart"><i class="fas fa-table"></i><span>No adjustments in force for {{ d.year }} yet: they show here once a version is approved and active.</span></div>
+        }
+      </section>
+      } @else {
       <!-- dashboard -->
       <section id="plan-dashboard">
         <div class="db-section-head">
@@ -300,6 +337,7 @@ import { Snackbar } from '../../shared/snackbar';
           <div class="pl-chart"><i class="fas fa-chart-area"></i><span>Month by month: {{ d.plan.noun }} against actual and last year. Fills in once a {{ d.year }} version is approved and active, or once the property's reservations are loaded.</span></div>
         }
       </section>
+      }
 
       @if (d.system; as s) {
       <section id="system">
@@ -392,7 +430,8 @@ export class PlanHomePage {
       this.nv = { scope: n.default_property ? 'property' : 'organization', organization: String(n.organizations[0]?.id ?? ''),
                   cluster: String(n.clusters[0]?.id ?? ''), property: String(n.default_property ?? n.properties[0]?.id ?? ''),
                   name: '', year: String(d.year), percent: '0', description: '' };
-      this.heading.set(d.plan.label, d.plan.is_forecast ? 'The system forecast and the forecast your team owns.' : 'The yearly targets each property commits to.');
+      this.heading.set(d.plan.label, d.plan.is_forecast ? 'The system forecast and the forecast your team owns.'
+        : d.plan.is_actual ? 'Adjustments to past actuals: service charges, adjustment, rebate and hedge.' : 'The yearly targets each property commits to.');
       if (d.system?.running) this.poll = setTimeout(() => this.load(), 8000);
     });
   }

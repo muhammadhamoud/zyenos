@@ -18,6 +18,10 @@ Template columns: resort_code, date, segment_code, segment_name, currency, room_
 
 Rows with neither room nights nor revenue are ignored (unfilled template rows). Any error refuses the
 whole file. A row that is already in the version, or twice in the file, is an error: no duplicates.
+
+An actual update (actuals.py) has its own template: by month, the months that have started only, the four extra
+lines only (no CAPACITY, no segments). Its upload refuses any other line, a date that is not the 1st and a month
+that has not started.
 """
 
 from __future__ import annotations
@@ -33,7 +37,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 
 from apps.core.common.access import get_accessible_properties
-from apps.planning.budget import currency as cur
+from apps.planning.budget import actuals, currency as cur
 from apps.planning.budget.models import BudgetLine, BudgetUpload
 from apps.planning.budget.segments import (
     CAPACITY_CODE, CODE_OF_TYPE, EXTRA_CODES, EXTRA_LABELS, segment_index, segments_at_hand_many,
@@ -60,8 +64,16 @@ def periods(year: int, granularity: str) -> list[date]:
 EXCEL_MAX_ROWS = 1_048_576
 
 
-def template_rows(props, year: int, granularity: str) -> int:
-    """Rows the template would have: per property and period, rooms available + its segments + the extra lines."""
+def actual_periods(year: int) -> list[date]:
+    """An actual update's template: the 1st of every month that has started."""
+    return [date(year, m, 1) for m in range(1, 13) if actuals.open_month(year, m)]
+
+
+def template_rows(props, year: int, granularity: str, actual: bool = False) -> int:
+    """Rows the template would have: per property and period, rooms available + its segments + the extra lines
+    (an actual update: the extra lines of the months that have started)."""
+    if actual:
+        return 1 + len(props) * len(EXTRA_CODES) * len(actual_periods(year))
     at_hand = segments_at_hand_many(props)
     per_period = sum(1 + len(at_hand[p.pk]) + len(EXTRA_CODES) for p in props)
     return 1 + per_period * len(periods(year, granularity))
@@ -74,25 +86,28 @@ def file_refs(props) -> dict[int, str]:
     return {p.pk: (p.resort if p.resort and counts[p.resort.upper()] == 1 else p.code) for p in props}
 
 
-def build_template(props, year: int, granularity: str, rooms: dict | None = None, progress=None) -> bytes:
+def build_template(props, year: int, granularity: str, rooms: dict | None = None, progress=None, actual: bool = False) -> bytes:
     """rooms: {resort: rooms} to pre-fill CAPACITY (rooms x days of the period). progress(i, n): called after
-    each property's rows (the background job reports it)."""
+    each property's rows (the background job reports it). actual: an actual update's template (extra lines,
+    started months, by month)."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.worksheet.datavalidation import DataValidation
 
     wb = Workbook()
     ws = wb.active
-    ws.title = 'Budget'
+    ws.title = 'Actual update' if actual else 'Budget'
+    if actual:
+        granularity = G.MONTH
     from apps.core.common.excel_theme import PRIMARY, WHITE
     head_fill, head_font = PatternFill('solid', fgColor=PRIMARY), Font(bold=True, color=WHITE)
     ws.append(COLUMNS)
     for cell in ws[1]:
         cell.fill, cell.font = head_fill, head_font
-    days = periods(year, granularity)
+    days = actual_periods(year) if actual else periods(year, granularity)
     seg_rows = []
     refs = file_refs(props)
-    at_hand = segments_at_hand_many(props)
+    at_hand = {p.pk: [] for p in props} if actual else segments_at_hand_many(props)
     for i, p in enumerate(props, 1):
         rows = [(s.code, s.name) for s in at_hand[p.pk]]
         rows += [(code, EXTRA_LABELS[t]) for code, t in EXTRA_CODES.items()]
@@ -101,7 +116,8 @@ def build_template(props, year: int, granularity: str, rooms: dict | None = None
         code_cur = cur.base_currency(p)
         for d in days:
             per = calendar.monthrange(d.year, d.month)[1] if granularity == G.MONTH else 1
-            ws.append([refs[p.pk], d, CAPACITY_CODE, 'Rooms available (room nights)', code_cur, n_rooms * per if n_rooms else None, None])
+            if not actual:
+                ws.append([refs[p.pk], d, CAPACITY_CODE, 'Rooms available (room nights)', code_cur, n_rooms * per if n_rooms else None, None])
             for code, name in rows:
                 ws.append([refs[p.pk], d, code, name, code_cur, None, None])
         if progress:
@@ -134,13 +150,24 @@ def build_template(props, year: int, granularity: str, rooms: dict | None = None
                         getattr(getattr(s.category, 'group', None), 'name', ''), 'yes', 'room revenue, 0 or more'])
         for code, t in EXTRA_CODES.items():
             seg.append([refs[p.pk], code, EXTRA_LABELS[t], 'Extra line', 'Total revenue', 'leave empty', 'amount, + or -'])
-        seg.append([refs[p.pk], CAPACITY_CODE, 'Rooms available', 'Capacity', 'Occupancy and RevPAR', 'room nights available', 'leave empty'])
+        if not actual:
+            seg.append([refs[p.pk], CAPACITY_CODE, 'Rooms available', 'Capacity', 'Occupancy and RevPAR', 'room nights available', 'leave empty'])
     for col, width in zip('ABCDEFG', (12, 18, 34, 24, 20, 12, 24)):
         seg.column_dimensions[col].width = width
     seg.freeze_panes = 'A2'
 
     info = wb.create_sheet('Read me')
     lines = [
+        f'Actual update template {year}, by month: the months that have started ({len(days)}).',
+        '',
+        'Fill revenue on the first sheet with the adjustment to the actuals, + or -. Leave a row empty to skip it.',
+        'segment_code: SERVICE_CHARGE, ADJUSTMENT, REBATE or HEDGE; room_nights stays empty.',
+        'date: the 1st of the month (e.g. 2026-03-01). Months that have not started cannot be adjusted.',
+        "currency: ISO code of the amount, pre-filled with each property's own currency (e.g. AED).",
+        'One file may hold several properties of the version (its organization, cluster or property).',
+        'The same property, line and month may appear once, and only if it is not in the version yet.',
+        'Any error refuses the whole file; the page lists the rows to fix.',
+    ] if actual else [
         f'Budget template {year}, {"by month" if granularity == G.MONTH else "by day"}.',
         '',
         'Fill room_nights and revenue on the Budget sheet. Leave a row empty to skip it; you may delete rows.',
@@ -253,6 +280,7 @@ def load_file(version, upload_file, user) -> Result:
         res.error(None, str(exc) if isinstance(exc, ValueError) else f'The file could not be read ({exc.__class__.__name__}).')
         return res
 
+    actual = actuals.is_actual(version)
     covered = list(get_accessible_properties(user).filter(pk__in=version.covered_properties().values('pk'))
                    .exclude(resort__isnull=True).exclude(resort=''))
     # resort_code may hold the property code, or the resort code when one property of the version has it
@@ -289,6 +317,13 @@ def load_file(version, upload_file, user) -> Result:
             continue
         code = str(r.get('segment_code') or '').strip().upper()
         segment, line_type = None, (L.CAPACITY if code == CAPACITY_CODE else EXTRA_CODES.get(code))
+        if actual:
+            reason = actuals.refusal(line_type, day) if line_type else actuals.refusal(L.SEGMENT)
+            if not reason and day.day != 1:
+                reason = 'An actual update is by month: date each row on the 1st of its month.'
+            if reason:
+                res.error(n, f'{code or "(empty)"} {day:%Y-%m-%d}: {reason}')
+                continue
         if line_type is None:
             segment = seg_idx.get(prop.id, {}).get(code)
             if segment is None:

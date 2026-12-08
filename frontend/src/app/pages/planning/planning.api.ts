@@ -4,9 +4,14 @@ import { Router } from '@angular/router';
 import { Link } from '../../core/models';
 import type { ChartData } from './plan-chart';
 
-/** Budget and Forecast (apps/api/app/planning.py). Budget and the user forecast are the same pages with another kind. */
-export type PlanKind = 'budget' | 'forecast';
-export interface Plan { kind: PlanKind; label: string; noun: string; noun_plural: string; label_plural: string; is_forecast: boolean; }
+/** Budget and Forecast (apps/api/app/planning.py). Budget, the user forecast and the actual update are the same pages
+ *  with another kind. An actual update: the four extra lines, by month, months that have started (actuals.py). */
+export type PlanKind = 'budget' | 'forecast' | 'actual';
+export interface Plan { kind: PlanKind; label: string; noun: string; noun_plural: string; label_plural: string; is_forecast: boolean; is_actual: boolean; }
+export interface Adjustments {
+  months: string[]; open: boolean[]; properties: number;
+  tables: { currency: string; rows: { code: string; name: string; cells: number[]; total: number }[]; total: number[]; year_total: number }[];
+}
 export interface Version {
   id: number; name: string; year: number; description: string; scope: string; scope_display: string; target_name: string; scope_label: string;
   status: 'draft' | 'approved' | 'locked'; status_display: string; is_active: boolean; is_editable: boolean; awaiting_approval: boolean;
@@ -31,6 +36,7 @@ export interface PlanHome {
   segments: { resort: string; name: string; segments: number }[]; extra_labels: string[];
   chart: ChartData | null; chart_open: Record<string, Link>; no_budget: string[]; days_url: string; links: MappingLinks;
   system?: { rows: SystemRow[]; without: number; running: boolean; can_run: boolean; open: Link };
+  adjustments?: Adjustments;
 }
 export interface VersionRow {
   id: number; resort: string; name: string; lines: number; granularity: string | null; phasing: string; currency: string; currencies: string[];
@@ -61,6 +67,8 @@ export interface Grid {
   granularity: 'day' | 'month' | null; phasing: string; capacity: (number | null)[]; capacity_set: boolean[];
   rows: { key: string; code: string; name: string; group: string; kind: string; at_hand?: boolean; cells: [number, number][] }[];
   room: [number, number][]; extra: number[]; total_revenue: number[];
+  /** Columns that can change (an actual update: the months that have started). */
+  open: boolean[]; kind: PlanKind;
   present?: string[];
 }
 export interface FcCell { nights: number; revenue: number; adr: number | null; }

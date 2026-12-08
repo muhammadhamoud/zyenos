@@ -11,10 +11,11 @@ Budget data.
   `room_nights`. The other line types carry one signed amount that adjusts total revenue.
 - BudgetUpload: every template file loaded, kept for the record.
 
-`kind`: a version is a *budget* or a *forecast* (the user forecast of the Forecast page). Both work the
-same way (lines, approval, active version, phasing, currencies); names, the active version and the
-version in force are per kind, and a forecast is loaded into `dashboard.forecast` instead of
-`dashboard.budget`.
+`kind`: a version is a *budget*, a *forecast* (the user forecast of the Forecast page) or an *actual update*
+(adjustments to past actuals: the four extra lines, by month, started months only; see actuals.py). They work
+the same way (lines, approval, active version, currencies); names, the active version and the version in force
+are per kind, and each kind is loaded into its own table: `dashboard.budget`, `dashboard.forecast`,
+`dashboard.actual_adjustment`.
 
 A property's lines in a version are all by month or all by day (`granularity`), never mixed.
 Each line has a `currency` (the property's own by default). A property may have its budget in several
@@ -40,6 +41,7 @@ class BudgetVersion(TimeStampedModel):
     class Kind(models.TextChoices):
         BUDGET = 'budget', 'Budget'
         FORECAST = 'forecast', 'Forecast'
+        ACTUAL = 'actual', 'Actual update'
 
     class Scope(models.TextChoices):
         ORGANIZATION = 'organization', 'Organization'

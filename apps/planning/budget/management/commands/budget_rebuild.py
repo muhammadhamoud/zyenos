@@ -48,6 +48,11 @@ class Command(BaseCommand):
             rf = publish.rebuild(BudgetVersion.Kind.FORECAST)
             if rf.get('available'):
                 self.stdout.write(self.style.SUCCESS(f'{publish.table("forecast")}: {rf["versions"]} versions, {rf["rows"]:,} rows loaded.'))
+            ra = publish.rebuild(BudgetVersion.Kind.ACTUAL)
+            if ra.get('available'):
+                self.stdout.write(self.style.SUCCESS(f'{publish.table("actual")}: {ra["versions"]} versions, {ra["rows"]:,} rows loaded.'))
+            else:
+                self.stdout.write(self.style.WARNING(f'{publish.table("actual")} is missing: run scripts/dashboard_views.sql (again) for actual updates.'))
             if not r['available']:
                 self.stdout.write(self.style.ERROR(f'{publish.table()} is missing, out of date or not writable: run scripts/dashboard_views.sql (again) as the database owner.'))
             else:

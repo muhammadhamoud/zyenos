@@ -20,14 +20,13 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from apps.planning.budget import template_job, trend, uploads
 from apps.planning.budget import services
 from apps.planning.budget.feed import budget_series
-from apps.planning.base import planning_year, planning_years
-from apps.planning.budget import approval, currency as cur, phasing, publish
+from apps.planning.budget import actuals, approval, currency as cur, phasing, publish
 from apps.planning.budget.loading import EXCEL_MAX_ROWS, build_template, load_file, template_rows
 from apps.planning.budget.models import BudgetLine, BudgetPhasing, BudgetVersion, budgets_in_force
 from apps.planning.budget.plan import PLANS
 from apps.planning.budget.segments import in_scope
 from apps.planning.budget.segments import (
-    EXTRA_LABELS, can_approve_budget, can_edit_budget, segment_counts, version_properties, visible_versions,
+    CODE_OF_TYPE, EXTRA_LABELS, can_approve_budget, can_edit_budget, segment_counts, version_properties, visible_versions,
 )
 from apps.properties.core.models import Cluster, Organization
 from apps.properties.core.scope import get_scope
@@ -56,6 +55,10 @@ class PlanMixin:
     def home(self, year=None) -> str:
         return reverse(self.plan.u['home']) + (f'?year={year}' if year else '')
 
+    def year_of(self, request) -> int:
+        """The year asked for, if this kind allows it (an actual update: last year and this year); else this year."""
+        return self.plan.year(request.GET.get('year') or request.POST.get('year'))
+
 
 def _rooms(resorts) -> dict:
     """{RESORT: rooms} from the latest extract; {} until the dashboard schema exists."""
@@ -72,10 +75,6 @@ def _who(user) -> str:
     return user.get_full_name() or user.email
 
 
-def _year(request):
-    return planning_year(request.GET.get('year') or request.POST.get('year'))
-
-
 class BudgetHomeView(PlanMixin, LoginRequiredMixin, BreadcrumbMixin, TemplateView):
     """Budget for the working scope and a year: totals by month, the versions, template and upload."""
 
@@ -83,7 +82,7 @@ class BudgetHomeView(PlanMixin, LoginRequiredMixin, BreadcrumbMixin, TemplateVie
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        user, year = self.request.user, _year(self.request)
+        user, year = self.request.user, self.year_of(self.request)
         scope = get_scope(self.request)
         props = [p for p in (scope.properties if scope else []) if p.resort]
         series = budget_series(props, date(year, 1, 1), date(year, 12, 31), self.kind)
@@ -140,7 +139,7 @@ class BudgetHomeView(PlanMixin, LoginRequiredMixin, BreadcrumbMixin, TemplateVie
         orgs = Organization.objects.filter(properties__in=acc).distinct().order_by('name')
         clusters = Cluster.objects.filter(properties__in=acc).select_related('organization').distinct().order_by('organization__name', 'name')
         own_props = acc.exclude(resort__isnull=True).exclude(resort='').order_by('resort')
-        chart = trend.chart_data(props, year, series, in_force, rooms)
+        chart = None if self.plan.is_actual else trend.chart_data(props, year, series, in_force, rooms)
         this_year = [v for v in versions if v.year == year]
         with_figures = [v for v in versions if v.n_lines]
         drafts = [v for v in versions if v.is_editable]
@@ -170,8 +169,12 @@ class BudgetHomeView(PlanMixin, LoginRequiredMixin, BreadcrumbMixin, TemplateVie
              'tip': f'Load a {self.plan.noun} from the template instead of typing it: one or several properties, by month or by day.',
              'summary': 'Template by month or by day', 'tone': 'idle', 'state': 'Optional'},
         ]
+        adjustments = None
+        if self.plan.is_actual:
+            steps = self._actual_steps(steps, year)
+            adjustments = self._adjustments(props, year)
         context.update(
-            page_title=self.plan.Label, year=year, years=planning_years(),
+            page_title=self.plan.Label, year=year, years=self.plan.years(), adjustments=adjustments,
             scope_label=scope.label if scope else '', scope_props=props,
             budget_props=sorted(series), months=months, total=total,
             by_property=by_property, no_budget=no_budget, currencies=currencies, mixed_currencies=len(currencies) > 1,
@@ -189,12 +192,54 @@ class BudgetHomeView(PlanMixin, LoginRequiredMixin, BreadcrumbMixin, TemplateVie
         )
         return context
 
+    def _actual_steps(self, steps, year):
+        """An actual update: versions, monthly adjustments, import (no segments, no daily phasing)."""
+        by_key = {st['key']: st for st in steps}
+        months = sum(actuals.open_months(year))
+        by_key['monthly'].update(
+            title='Monthly adjustments',
+            tip='Type or paste the adjustments in a version\'s table: service charges, adjustment, rebate and hedge, '
+                'by month, for the months that have started.')
+        by_key['import'].update(
+            tip='Load the adjustments from the template instead of typing them: one or several properties, by month.',
+            summary=f'Template by month · {months} month{"s" if months != 1 else ""} of {year} open')
+        out = [by_key['versions'], by_key['monthly'], by_key['import']]
+        out[0]['tip'] = ('An actual update for a whole organization, one cluster or one property: draft, approved, locked. '
+                         'For each property the most specific active version is in force and is loaded into the database.')
+        for n, st in enumerate(out, start=1):
+            st['n'] = n
+        return out
+
+    def _adjustments(self, props, year) -> dict:
+        """The adjustments in force for the scope's properties: per currency, the four lines x 12 months."""
+        in_force = budgets_in_force(props, [year], self.kind)
+        sums: dict = {}
+        for p in props:
+            v = in_force.get((p.pk, year))
+            if not v:
+                continue
+            for line_type, currency, period, revenue in (BudgetLine.objects.filter(version=v, property=p, period__year=year,
+                                                                                    line_type__in=actuals.LINE_TYPES)
+                                                         .values_list('line_type', 'currency', 'period', 'revenue')):
+                cells = sums.setdefault(currency, {}).setdefault(line_type, [0.0] * 12)
+                cells[period.month - 1] += float(revenue or 0)
+        tables = []
+        for currency in sorted(sums):
+            rows = [{'code': CODE_OF_TYPE[lt], 'name': str(EXTRA_LABELS[lt]), 'cells': sums[currency].get(lt, [0.0] * 12)}
+                    for lt in actuals.LINE_TYPES]
+            for r in rows:
+                r['total'] = sum(r['cells'])
+            total = [sum(r['cells'][m] for r in rows) for m in range(12)]
+            tables.append({'currency': currency, 'rows': rows, 'total': total, 'year_total': sum(total)})
+        return {'months': [calendar.month_abbr[m] for m in range(1, 13)], 'open': actuals.open_months(year),
+                'tables': tables, 'properties': len({pid for pid, _ in in_force})}
+
 
 class TrendDaysView(PlanMixin, LoginRequiredMixin, View):
     """JSON for the Dashboard chart: one month by day for the scope's properties (the chart's By day view)."""
 
     def get(self, request):
-        year = _year(request)
+        year = self.year_of(request)
         month = min(max(parse_int(request.GET.get('month')) or 1, 1), 12)
         scope = get_scope(request)
         props = [p for p in (scope.properties if scope else []) if p.resort]
@@ -211,8 +256,8 @@ DIRECT_MAX_ROWS = 250_000
 
 class TemplateDownloadView(PlanMixin, LoginRequiredMixin, View):
     def get(self, request):
-        year = _year(request)
-        gran = G.DAY if request.GET.get('granularity') == G.DAY else G.MONTH
+        year = self.year_of(request)
+        gran = G.DAY if request.GET.get('granularity') == G.DAY and not self.plan.is_actual else G.MONTH
         version = visible_versions(request.user, self.kind).filter(pk=parse_int(request.GET.get('version'))).first()
         if version:
             year = version.year
@@ -228,7 +273,10 @@ class TemplateDownloadView(PlanMixin, LoginRequiredMixin, View):
 
         if not props:
             return refuse('Choose one or more properties with a PMS resort code in the switcher first.')
-        n = template_rows(props, year, gran)
+        actual = self.plan.is_actual
+        if actual and not any(actuals.open_months(year)):
+            return refuse(f'{year} has not started yet: an actual update only covers months with actuals.')
+        n = template_rows(props, year, gran, actual=actual)
         if n > EXCEL_MAX_ROWS:
             per = max(n // len(props), 1)
             return refuse(f'That template would need {n:,} rows, more than one Excel sheet holds ({EXCEL_MAX_ROWS:,}). '
@@ -238,7 +286,7 @@ class TemplateDownloadView(PlanMixin, LoginRequiredMixin, View):
 
         if n <= DIRECT_MAX_ROWS:
             try:
-                data = build_template(props, year, gran, rooms=_rooms([p.resort for p in props]))
+                data = build_template(props, year, gran, rooms=_rooms([p.resort for p in props]), actual=actual)
             except ValueError as exc:
                 return refuse(str(exc))
             response = HttpResponse(data, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -303,10 +351,13 @@ class VersionCreateView(PlanMixin, LoginRequiredMixin, View):
         cluster = Cluster.objects.filter(properties__in=acc, pk=parse_int(request.POST.get('cluster'))).distinct().first() \
             if scope == S.CLUSTER else None
         prop = acc.filter(pk=parse_int(request.POST.get('property'))).first() if scope == S.PROPERTY else None
-        year, name = _year(request), (request.POST.get('name') or '').strip()
-        if parse_int(request.POST.get('year')) not in planning_years():
-            yrs = planning_years()
-            messages.error(request, f'{self.plan.Label_plural} can be planned for {yrs[0]} to {yrs[-1]}: last year, this year and the next five.')
+        year, name = self.year_of(request), (request.POST.get('name') or '').strip()
+        if parse_int(request.POST.get('year')) not in self.plan.years():
+            yrs = self.plan.years()
+            if self.plan.is_actual:
+                messages.error(request, f'Actual updates are for {yrs[0]} and {yrs[-1]}: the years with actuals.')
+            else:
+                messages.error(request, f'{self.plan.Label_plural} can be planned for {yrs[0]} to {yrs[-1]}: last year, this year and the next five.')
             return redirect(self.home(year))
         # a forecast can start as a copy of another forecast, or of a budget ("budget:<id>")
         raw = request.POST.get('copy_from') or ''
@@ -373,21 +424,27 @@ class VersionDetailView(VersionMixin, BreadcrumbMixin, TemplateView):
         in_db = bool(published.get('rows')) and not draft
         noun = self.plan.noun
         steps = [
-            {'key': 'figures', 'title': 'Figures', 'done': has_figures, 'note': 'type them in the editor or load a file'},
+            {'key': 'figures', 'title': 'Adjustments' if self.plan.is_actual else 'Figures', 'done': has_figures,
+             'note': 'type them in the editor or load a file'},
             {'key': 'phasing', 'title': 'Daily phasing', 'done': by_day > 0, 'optional': True, 'note': 'spread the months over their days'},
             {'key': 'approval', 'title': 'Approval', 'done': not draft, 'waiting': bool(v.awaiting_approval), 'note': 'send it, an Owner or Admin approves'},
-            {'key': 'approval', 'title': 'Active', 'done': v.is_active, 'note': f'the {noun} in force feeds the Dashboard'},
+            {'key': 'approval', 'title': 'Active', 'done': v.is_active,
+             'note': f'the {noun} in force ' + ('is added to the actuals' if self.plan.is_actual else 'feeds the Dashboard')},
             {'key': 'database', 'title': 'Database', 'done': in_db, 'note': f'load the approved {noun} into the database'},
         ]
+        if self.plan.is_actual:       # by month only: no daily phasing
+            steps = [st for st in steps if st['key'] != 'phasing']
         current = next((i for i, st in enumerate(steps) if not st['done'] and not st.get('optional')), None)
         for i, st in enumerate(steps):
             st['n'], st['current'] = i + 1, i == current
+        at = (lambda k: k - 1) if self.plan.is_actual else (lambda k: k)      # the step numbers without phasing
         guide = {
             0: f'Enter the figures: open the editor and type or paste them, or download the template, fill it in Excel and load it here.',
-            2: ('Waiting for an Owner or Admin to approve it.' if v.awaiting_approval else
+            at(2): ('Waiting for an Owner or Admin to approve it.' if v.awaiting_approval else
                 f'When the figures are complete (and spread over the days if you need it), send the {noun} for approval at the bottom of the page.'),
-            3: f'Approved. Make it active so it becomes the {noun} in force for its properties and shows on the Dashboard.',
-            4: f'Load the approved {noun} into the database so Power BI reads it.',
+            at(3): f'Approved. Make it active so it becomes the {noun} in force for its properties and '
+                   + ('Power BI adds it to the actuals.' if self.plan.is_actual else 'shows on the Dashboard.'),
+            at(4): f'Load the approved {noun} into the database so Power BI reads it.',
         }.get(current, f'All done: this {noun} is approved, active and in the database. To change figures, send it back to draft (an Owner or Admin).')
         context.update(
             steps=steps, guide=guide, has_figures=has_figures, by_day=by_day,
@@ -462,6 +519,8 @@ class VersionActionView(VersionMixin, View):
             elif action == 'deactivate':
                 services.deactivate(v, user); msg = f'"{v.name}" is no longer active.'
             elif action == 'phase':
+                if self.plan.is_actual:
+                    raise services.BudgetError('An actual update is by month: there is no daily phasing.')
                 pid = parse_int(request.POST.get('property'))
                 props = [p for p in self.properties if not pid or p.id == pid]
                 method = request.POST.get('method') or ''
@@ -537,7 +596,7 @@ class GridView(VersionMixin, View):
         return (self.request.GET.get('currency') or '').strip().upper() or None
 
     def _grid(self, prop):
-        month = parse_int(self.request.GET.get('month'))
+        month = None if self.plan.is_actual else parse_int(self.request.GET.get('month'))
         return services.grid(self.version, prop, _rooms([prop.resort]).get(prop.resort.upper()) or None,
                              month if month and 1 <= month <= 12 else None, self._currency())
 

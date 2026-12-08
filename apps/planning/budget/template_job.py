@@ -66,7 +66,7 @@ def run(ctx, props) -> dict:
         ctx.check_cancel()
         ctx.progress(i, total, f'{i} of {n} propert{"y" if n == 1 else "ies"} written')
 
-    data = build_template(props, year, gran, rooms=rooms, progress=progress)
+    data = build_template(props, year, gran, rooms=rooms, progress=progress, actual=p.get('kind') == 'actual')
     ctx.progress(len(props), total, 'Saving the Excel file', force=True)
     cleanup()
     folder = export_dir() / str(ctx.job.pk)

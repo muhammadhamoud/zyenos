@@ -11,7 +11,7 @@ the same views with another `kind` (BudgetVersion.Kind), as in apps/planning/for
 The editor's grid and the chart's days are already JSON: the Angular pages call the Django URLs (budget:grid,
 budget:trend-days and the forecast ones) directly, so they stay one implementation.
 
-    GET  /api/app/planning/<kind>/?year=                          the Budget / Forecast page    kind: budget | forecast
+    GET  /api/app/planning/<kind>/?year=                          the Budget / Forecast page    kind: budget | forecast | actual
     POST /api/app/planning/<kind>/versions/new/                   {scope, organization, cluster, property, name, year, copy_from, percent, description}
     GET  /api/app/planning/<kind>/template/?year=&granularity=&version=    the template (.xlsx), or a message
     GET  /api/app/planning/<kind>/versions/<id>/                  a version
@@ -40,7 +40,7 @@ from apps.planning.budget.models import BudgetVersion
 from apps.planning.budget.plan import PLANS
 from apps.planning.forecast import views as fv
 
-KINDS = {'budget': BudgetVersion.Kind.BUDGET, 'forecast': BudgetVersion.Kind.FORECAST}
+KINDS = {'budget': BudgetVersion.Kind.BUDGET, 'forecast': BudgetVersion.Kind.FORECAST, 'actual': BudgetVersion.Kind.ACTUAL}
 
 
 def _kind(kind: str) -> str:
@@ -59,7 +59,7 @@ def _iso(x):
 
 def _plan(plan) -> dict:
     return {'kind': plan.kind, 'label': plan.Label, 'noun': plan.noun, 'noun_plural': plan.noun_plural,
-            'label_plural': plan.Label_plural, 'is_forecast': plan.is_forecast}
+            'label_plural': plan.Label_plural, 'is_forecast': plan.is_forecast, 'is_actual': plan.is_actual}
 
 
 def _version(v, plan) -> dict:
@@ -115,7 +115,10 @@ class PlanHomeView(AppAPIView):
     def get(self, request, kind):
         k = _kind(kind)
         plan = PLANS[k]
-        view, resp, _ = run_view(fv.ForecastHomeView if plan.is_forecast else bv.BudgetHomeView, request)
+        if plan.is_forecast:
+            view, resp, _ = run_view(fv.ForecastHomeView, request)
+        else:
+            view, resp, _ = run_view(bv.BudgetHomeView, request, init={'kind': k})
         c = resp.context_data
         open_by_property = {b['property'].pk: link(plan.u['editor'], pk=b['version'].pk)
                             for b in c['by_property'] if b['version']}
@@ -138,12 +141,14 @@ class PlanHomeView(AppAPIView):
             },
             'segments': [{'resort': r['property'].resort, 'name': r['property'].name, 'segments': r['segments']} for r in c['seg_rows']],
             'extra_labels': [str(x) for x in c['extra_labels']],
-            'chart': c['chart'] if c['chart'].get('properties') else None,
+            'chart': c['chart'] if c['chart'] and c['chart'].get('properties') else None,
             'chart_open': {str(pid): lk for pid, lk in open_by_property.items()},
             'no_budget': [p.resort for p in c['no_budget']],
             'days_url': reverse(plan.u['trend_days']),
             'links': _mapping_links(),
         }
+        if plan.is_actual:
+            data['adjustments'] = c['adjustments']
         if plan.is_forecast:
             data['system'] = {
                 'rows': [self._system_row(r) for r in c['system_rows']], 'without': c['system_without'],

@@ -94,6 +94,13 @@ SIDEBAR_MENU = [
                 "active_names": [("budget", "home"), ("budget", "version"), ("budget", "editor")],
                 "icon_classes": "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400",
             },
+            {
+                "label": "Actual update",
+                "icon": "fas fa-edit",
+                "url_name": "actual:home",
+                "active_names": [("actual", "home"), ("actual", "version"), ("actual", "editor")],
+                "icon_classes": "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400",
+            },
         ],
         "card": True,
     },

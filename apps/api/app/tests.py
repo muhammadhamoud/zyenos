@@ -1383,6 +1383,103 @@ class AppPlanningApiTests(TestCase):
         self.assertIn(tpl.status_code, (200, 400))
 
 
+    def test_actual_update(self):
+        """Actual update: the four extra lines, by month, months that have started, last year and this year."""
+        import json
+        from datetime import date
+        from unittest import mock
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from apps.planning.budget.models import BudgetLine, BudgetVersion
+        y = date.today().year
+        june = mock.patch('apps.planning.budget.actuals.timezone.localdate', return_value=date(y, 6, 15))
+        june.start()
+        self.addCleanup(june.stop)
+        m = self.login(self.manager)
+        d = m.get('/api/app/planning/actual/').json()
+        self.assertTrue(d['plan']['is_actual'])
+        self.assertEqual((d['plan']['label'], d['plan']['noun']), ('Actual update', 'actual update'))
+        self.assertEqual([s['key'] for s in d['steps']], ['versions', 'monthly', 'import'])
+        self.assertEqual(d['years'], [y - 1, y])
+        self.assertIsNone(d['chart'])
+        self.assertEqual(d['adjustments']['open'], [True] * 6 + [False] * 6)
+        nxt = m.post('/api/app/planning/actual/versions/new/', {'scope': 'property', 'property': self.p1.pk, 'name': 'Act next',
+                                                                 'year': y + 1}, content_type='application/json')
+        self.assertIn(f'{y - 1} and {y}', nxt.json()['message'])                 # no actuals next year
+        r = self.new_version(m, 'actual', 'Act A')
+        self.assertEqual(r.status_code, 200, r.content)
+        version = BudgetVersion.objects.get(name='Act A')
+        self.assertEqual((version.kind, r.json()['next']['route']), ('actual', f'/planning/actual/versions/{version.pk}'))
+        page = m.get(f'/api/app/planning/actual/versions/{version.pk}/').json()
+        self.assertEqual([st['key'] for st in page['steps']], ['figures', 'approval', 'approval', 'database'])
+        self.assertEqual(page['published']['table'].split('.')[-1], 'actual_adjustment')
+        # the grid: only the four extra lines, months that have started are open
+        grid_url = f'/planning/actual/versions/{version.pk}/grid/?property={self.p1.pk}'
+        g = m.get(grid_url).json()
+        self.assertEqual([row['code'] for row in g['rows']], ['SERVICE_CHARGE', 'ADJUSTMENT', 'REBATE', 'HEDGE'])
+        self.assertEqual((g['open'], g['kind']), ([True] * 6 + [False] * 6, 'actual'))
+
+        def change(row, month, value, day=None):
+            body = {'op': 'set', 'row': row, 'month': month, 'metric': 'revenue', 'value': value}
+            if day:
+                body['day'] = day
+            return m.post(grid_url, json.dumps(body), content_type='application/json')
+
+        self.assertEqual(change('x:adjustment', 3, '-1500').status_code, 200)    # negative amounts allowed
+        self.assertEqual(change('x:hedge', 6, '250').status_code, 200)            # this month is open
+        self.assertIn('has not started', change('x:rebate', 7, '10').json()['error'])
+        self.assertIn('by month', change('x:rebate', 3, '10', day=2).json()['error'])
+        self.assertIn('service charges, adjustment, rebate and hedge only', change('x:capacity', 3, '100').json()['error'])
+        self.assertEqual(sorted(BudgetLine.objects.filter(version=version).values_list('line_type', 'period', 'revenue')),
+                         [('adjustment', date(y, 3, 1), -1500), ('hedge', date(y, 6, 1), 250)])
+        # no daily phasing
+        phase = m.post(f'/api/app/planning/actual/versions/{version.pk}/action/', {'action': 'phase', 'method': 'even'},
+                       content_type='application/json')
+        self.assertIn('no daily phasing', phase.json()['message'])
+        # the template: by month, the six started months, the four lines; the upload checks the same rules
+        from io import BytesIO
+        from openpyxl import Workbook, load_workbook
+        tpl = m.get('/api/app/planning/actual/template/', {'version': version.pk, 'granularity': 'day'})
+        self.assertEqual(tpl.status_code, 200)
+        rows = list(load_workbook(BytesIO(tpl.content)).worksheets[0].iter_rows(min_row=2, values_only=True))
+        self.assertEqual(len(rows), 6 * 4)
+        self.assertEqual({r[2] for r in rows}, {'SERVICE_CHARGE', 'ADJUSTMENT', 'REBATE', 'HEDGE'})
+        self.assertEqual(max(r[1] for r in rows).date(), date(y, 6, 1))
+
+        def upload(lines):
+            from apps.planning.budget.loading import load_file
+            wb = Workbook()
+            wb.active.append(['resort_code', 'date', 'segment_code', 'segment_name', 'currency', 'room_nights', 'revenue'])
+            for line in lines:
+                wb.active.append(line)
+            buf = BytesIO()
+            wb.save(buf)
+            return load_file(version, SimpleUploadedFile('act.xlsx', buf.getvalue()), self.manager)
+
+        bad = upload([['PLH1', date(y, 8, 1), 'REBATE', '', 'AED', None, 5],
+                      ['PLH1', date(y, 2, 1), 'CAPACITY', '', 'AED', 100, None],
+                      ['PLH1', date(y, 2, 3), 'REBATE', '', 'AED', None, 5]])
+        self.assertEqual([e[0] for e in bad.errors], [2, 3, 4])
+        good = upload([['PLH1', date(y, 1, 1), 'SERVICE_CHARGE', '', 'AED', None, 900]])
+        self.assertTrue(good.ok, good.errors)
+        # approved and active: the home page shows the adjustments in force
+        a = self.login(self.admin)
+        url = f'/api/app/planning/actual/versions/{version.pk}/action/'
+        self.assertEqual(a.post(url, {'action': 'approve'}, content_type='application/json').status_code, 200)
+        self.assertEqual(a.post(url, {'action': 'activate'}, content_type='application/json').status_code, 200)
+        t = m.get('/api/app/planning/actual/').json()['adjustments']['tables'][0]
+        self.assertEqual((t['currency'], t['year_total']), ('AED', 900 - 1500 + 250))
+        self.assertEqual({r['code']: r['total'] for r in t['rows']}, {'SERVICE_CHARGE': 900, 'ADJUSTMENT': -1500, 'REBATE': 0, 'HEDGE': 250})
+        # an actual update is neither a budget nor a forecast
+        self.assertEqual(m.get(f'/api/app/planning/budget/versions/{version.pk}/').status_code, 404)
+        # the Django URLs open the Angular pages; the classic pages still render
+        from django.test import override_settings
+        from django.urls import reverse
+        self.assertEqual(m.get(reverse('actual:home'))['Location'], '/app/planning/actual')
+        self.assertEqual(m.get(reverse('actual:editor', args=[version.pk]))['Location'], f'/app/planning/actual/versions/{version.pk}/edit')
+        with override_settings(ANGULAR_FRONTEND=False):
+            for name, args in (('actual:home', []), ('actual:version', [version.pk]), ('actual:editor', [version.pk])):
+                self.assertEqual(m.get(reverse(name, args=args)).status_code, 200, name)
+
 class AppPropertyImportApiTests(TestCase):
     """Import properties from Excel (replaces the import_properties command): site owner only, one template per
     organization with that organization's attribute columns, all or nothing."""

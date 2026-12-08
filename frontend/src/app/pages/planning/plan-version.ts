@@ -79,7 +79,8 @@ import { Snackbar } from '../../shared/snackbar';
                 <div><h3>a · Type or paste</h3><p>The spreadsheet-like editor, property by property</p></div>
               </header>
               <ul class="pl-items">
-                <li>Rooms available on top, then each segment's room nights, ADR and revenue by month.</li>
+                @if (d.plan.is_actual) { <li>Service charges, adjustment, rebate and hedge by month, + or −, for the months that have started.</li> }
+                @else { <li>Rooms available on top, then each segment's room nights, ADR and revenue by month.</li> }
                 <li>Paste a block from Excel; <kbd>Delete</kbd> clears the selected cells.</li>
                 <li>Saved as you type.</li>
               </ul>
@@ -93,7 +94,7 @@ import { Snackbar } from '../../shared/snackbar';
               <div class="vp-row">
                 <span class="ps-label">Template</span>
                 <button type="button" class="btn btn-secondary btn-sm" (click)="template('month')"><i class="fas fa-download"></i> By month</button>
-                <button type="button" class="btn btn-secondary btn-sm" (click)="template('day')"><i class="fas fa-download"></i> By day</button>
+                @if (!d.plan.is_actual) { <button type="button" class="btn btn-secondary btn-sm" (click)="template('day')"><i class="fas fa-download"></i> By day</button> }
               </div>
               <form class="vp-card-foot" (submit)="upload($event, file)">
                 <input #file type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
@@ -116,16 +117,18 @@ import { Snackbar } from '../../shared/snackbar';
             <div><h3>What this version holds</h3><p>For each of your properties in {{ v.scope_label }}</p></div>
           </header>
           <div class="pl-table-wrap vp-scroll"><table class="pl-table vp-table">
-            <thead><tr><th>Property</th><th>By</th><th>Currency</th><th>Room nights</th><th>Room revenue</th><th>ADR</th><th>Total revenue</th><th></th></tr></thead>
+            <thead><tr><th>Property</th><th>By</th><th>Currency</th>@if (!d.plan.is_actual) { <th>Room nights</th><th>Room revenue</th><th>ADR</th> }<th>{{ d.plan.is_actual ? 'Total adjustment' : 'Total revenue' }}</th><th></th></tr></thead>
             <tbody>
               @for (r of d.rows; track r.id) {
                 <tr>
                   <td><a [appGo]="r.editor" class="pl-link"><strong>{{ r.resort }}</strong></a> <span class="db-muted">{{ r.name }}</span></td>
                   <td>@if (r.granularity) { {{ r.phasing }} } @else { <span class="dm-chip tone-idle">no figures</span> }</td>
                   <td>@if (r.currencies.length) { @for (c of r.currencies; track c) { <span class="dm-chip" [class.tone-info]="c === r.currency" [class.tone-soft]="c !== r.currency" [title]="c === r.currency ? 'Figures shown in ' + c : 'Also in ' + c">{{ c }}</span> } } @else { <span class="db-muted">{{ r.currency }}</span> }</td>
+                  @if (!d.plan.is_actual) {
                   <td>{{ r.nights === null ? '–' : (r.nights | number: '1.0-0') }}</td>
                   <td>{{ r.room === null ? '–' : (r.room | number: '1.0-0') }}</td>
                   <td>{{ r.adr ? (r.adr | number: '1.2-2') : '–' }}</td>
+                  }
                   <td>{{ r.total === null ? '–' : (r.total | number: '1.0-0') }}</td>
                   <td>@if (d.can_edit && r.lines) {
                     <button type="button" class="pl-link-danger" title="Remove this property's figures"
@@ -137,7 +140,8 @@ import { Snackbar } from '../../shared/snackbar';
         </article>
       </section>
 
-      <!-- 2 daily phasing -->
+      <!-- 2 daily phasing (not for an actual update: by month only) -->
+      @if (!d.plan.is_actual) {
       <section id="phasing" class="vp-section">
         <div class="db-section-head"><h2><span class="vp-num">2</span> Daily phasing <span class="dm-chip tone-idle">optional</span></h2><p>@if (d.by_day) { {{ d.by_day }} propert{{ d.by_day === 1 ? 'y is' : 'ies are' }} by day } @else { Still by month: the Dashboard spreads each month evenly }</p></div>
         <article class="db-panel">
@@ -172,10 +176,11 @@ import { Snackbar } from '../../shared/snackbar';
           @else { <p class="db-empty">Phasing is set while the version is a draft.</p> }
         </article>
       </section>
+      }
 
       <!-- 3 approval & activation -->
       <section id="approval" class="vp-section">
-        <div class="db-section-head"><h2><span class="vp-num">3</span> Approval &amp; activation</h2><p>Last: when the figures are ready, send them for approval; an Owner or Admin approves, then makes the version active</p></div>
+        <div class="db-section-head"><h2><span class="vp-num">{{ d.plan.is_actual ? 2 : 3 }}</span> Approval &amp; activation</h2><p>Last: when the figures are ready, send them for approval; an Owner or Admin approves, then makes the version active</p></div>
         @if (v.status === 'draft') {
           <div class="pl-approval" [class.is-waiting]="v.awaiting_approval" [class.is-back]="!v.awaiting_approval && v.review_note" [class.is-focus]="review()">
             <i class="fas" [class.fa-hourglass-half]="v.awaiting_approval" [class.fa-undo]="!v.awaiting_approval && v.review_note" [class.fa-paper-plane]="!v.awaiting_approval && !v.review_note"></i>
@@ -223,7 +228,7 @@ import { Snackbar } from '../../shared/snackbar';
             <i class="fas" [class.fa-check-circle]="v.is_active" [class.fa-stamp]="!v.is_active"></i>
             <div class="pl-approval-body">
               <strong>{{ v.status_display }}{{ v.is_active ? ' and active' : '' }}</strong>
-              <span>@if (v.is_active) { The {{ d.plan.noun }} in force for {{ v.scope_label }} (where no more specific version is active): it feeds the Dashboard. } @else { Not active yet: make it active so it becomes the {{ v.year }} {{ d.plan.noun }} in force for {{ v.scope_label }}. }
+              <span>@if (v.is_active) { The {{ d.plan.noun }} in force for {{ v.scope_label }} (where no more specific version is active): {{ d.plan.is_actual ? 'Power BI adds it to the actuals' : 'it feeds the Dashboard' }}. } @else { Not active yet: make it active so it becomes the {{ v.year }} {{ d.plan.noun }} in force for {{ v.scope_label }}. }
                 @if (v.status === 'approved') { Lock it to make it final.}</span>
               @if (d.can_approve) {
                 <div class="pl-approval-actions">
@@ -244,7 +249,7 @@ import { Snackbar } from '../../shared/snackbar';
       <!-- 4 database -->
       @let p = d.published;
       <section id="database" class="vp-section">
-        <div class="db-section-head"><h2><span class="vp-num">4</span> Database</h2><p>Where Power BI reads the {{ d.plan.noun }}: the table <code>{{ p.table }}</code></p></div>
+        <div class="db-section-head"><h2><span class="vp-num">{{ d.plan.is_actual ? 3 : 4 }}</span> Database</h2><p>Where Power BI reads the {{ d.plan.noun }}: the table <code>{{ p.table }}</code></p></div>
         <div class="pl-db" [class.is-missing]="!p.available" [class.is-ok]="p.available && p.rows && p.in_step && v.status !== 'draft'" [class.is-idle]="p.available && !(p.rows && p.in_step && v.status !== 'draft')">
           <i class="fas fa-database"></i>
           <div>
