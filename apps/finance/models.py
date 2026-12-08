@@ -86,7 +86,7 @@ class BillingSettings(TimeStampedModel):
     bank_address = models.CharField(max_length=255, blank=True)
     payment_link = models.URLField(blank=True, help_text='Optional "Pay online" address shown on every invoice.')
 
-    currency = models.CharField(max_length=3, default='AED')
+    currency = models.CharField(max_length=3, default='USD')
     tax_name = models.CharField(max_length=20, default='VAT')
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('5.00'))
     invoice_prefix = models.CharField(max_length=10, default='INV')
@@ -150,7 +150,7 @@ class Fee(TimeStampedModel, ActivatableModel, SortableModel):
     kind = models.CharField(max_length=20, choices=ChargeKind.choices, default=ChargeKind.SETUP)
     billing = models.CharField(max_length=12, choices=Billing.choices, default=Billing.ONE_TIME)
     amount = money()
-    currency = models.CharField(max_length=3, default='AED')
+    currency = models.CharField(max_length=3, default='USD')
     taxable = models.BooleanField(default=True)
     per_property = models.BooleanField(default=True, help_text='Charged once per property (else once per contract).')
 
@@ -170,7 +170,7 @@ class Plan(TimeStampedModel, ActivatableModel, SortableModel):
     features = models.TextField(blank=True, help_text='One per line, shown on the contract.')
     billing_months = models.PositiveSmallIntegerField(choices=BillingPeriod.choices, default=BillingPeriod.MONTHLY)
     price = money(help_text='Per property per billing period.')
-    currency = models.CharField(max_length=3, default='AED')
+    currency = models.CharField(max_length=3, default='USD')
     setup_fee = money(help_text='Suggested one-time setup fee per property (added to the contract).')
     integration_fee = money(help_text='Suggested one-time integration fee per property (added to the contract).')
     trial_days = models.PositiveSmallIntegerField(default=0, help_text='Free days at the start of each property.')
@@ -227,7 +227,7 @@ class Contract(TimeStampedModel, AuditUserModel):
     title = models.CharField(max_length=160, default='Subscription agreement')
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT, db_index=True)
 
-    currency = models.CharField(max_length=3, default='AED')
+    currency = models.CharField(max_length=3, default='USD')
     billing_months = models.PositiveSmallIntegerField(choices=BillingPeriod.choices, default=BillingPeriod.MONTHLY)
     billing_timing = models.CharField(max_length=8, choices=Timing.choices, default=Timing.ADVANCE)
     payment_terms_days = models.PositiveSmallIntegerField(default=30)
@@ -349,7 +349,7 @@ class Invoice(TimeStampedModel, AuditUserModel):
     kind = models.CharField(max_length=14, choices=Kind.choices, default=Kind.MANUAL)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT, db_index=True)
 
-    currency = models.CharField(max_length=3, default='AED')
+    currency = models.CharField(max_length=3, default='USD')
     issue_date = models.DateField(null=True, blank=True)
     due_date = models.DateField(null=True, blank=True, db_index=True)
     period_start = models.DateField(null=True, blank=True)

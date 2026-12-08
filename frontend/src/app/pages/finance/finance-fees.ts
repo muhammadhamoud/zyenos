@@ -58,7 +58,7 @@ export class FinanceFeesPage {
   readonly fees = signal<Fee[]>([]);
   readonly kinds = signal<Choice[]>([]);
   readonly billings = signal<Choice[]>([]);
-  readonly currency = signal('AED');
+  readonly currency = signal('USD');
   readonly draft = signal<Fee | null>(null);
   readonly errors = signal<Record<string, string[]>>({});
   readonly busy = signal(false);

@@ -1793,8 +1793,8 @@ class AppFinanceApiTests(TestCase):
         from apps.finance import services as S
         from apps.finance.models import BillingSettings, Plan
         from apps.planning.exchange.models import Currency, Rate, RateTable
-        plan = Plan.objects.create(code='STD', name='Standard', price=Decimal('1000'))
-        con = S.new_contract(self.org, starts_on=S.today(), invoice_per_property=True)
+        plan = Plan.objects.create(code='STD', name='Standard', price=Decimal('1000'), currency='AED')
+        con = S.new_contract(self.org, starts_on=S.today(), invoice_per_property=True, currency='AED')
         S.add_line(con, plan=plan, property=self.p1)
         S.add_line(con, plan=plan, property=self.p2)
         S.sign_contract(con, name='Jane')

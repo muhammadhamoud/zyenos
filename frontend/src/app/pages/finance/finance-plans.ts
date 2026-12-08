@@ -90,7 +90,7 @@ export class FinancePlansPage {
   readonly plans = signal<Plan[]>([]);
   readonly groups = signal<CatalogGroup[]>([]);
   readonly periods = signal<Choice[]>([]);
-  readonly currency = signal('AED');
+  readonly currency = signal('USD');
   readonly draft = signal<Plan | null>(null);
   readonly errors = signal<Record<string, string[]>>({});
   readonly busy = signal(false);
