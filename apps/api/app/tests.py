@@ -727,6 +727,17 @@ class AppUsersApiTests(TestCase):
         self.assertEqual(c.get(f'/api/app/users/{pk}/').json()['role'], 'Owner')
         self.assertFalse(c.post(f'/api/app/users/{pk}/toggle-active/').json()['is_active'])
 
+    def test_role_change_when_the_groups_were_never_seeded(self):
+        from django.contrib.auth.models import Group
+        Group.objects.filter(name='Manager').delete()   # a portal where seed_roles never ran
+        c = self.login(self.site)
+        edit = c.get(f'/api/app/users/form/{self.admin.pk}/').json()['user']
+        r = c.post(f'/api/app/users/{self.admin.pk}/', {**edit, 'role': 'Manager'}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(c.get(f'/api/app/users/{self.admin.pk}/').json()['role'], 'Manager')
+        self.assertEqual(list(self.admin.groups.values_list('name', flat=True)), ['Manager'])
+        self.assertTrue(Group.objects.get(name='Manager').permissions.exists())   # seeded with its permissions
+
     def test_site_owner_welcome(self):
         c = self.login(self.site)
         self.assertTrue(c.get('/api/app/users/form/').json()['can_site_team'])

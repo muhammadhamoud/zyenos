@@ -16,8 +16,15 @@ def sync_user_role(user: User, role_name: str | None):
         user.groups.clear()
         return user
     group = Group.objects.filter(name=role_name).first()
-    if group:
-        user.groups.set([group])
+    if group is None:
+        # the role groups were never seeded on this portal (setup_portal / seed_roles): create them now, with their
+        # permissions, instead of silently keeping the old role
+        from apps.usermanagement.roles.services import ROLE_NAMES, seed_default_groups
+        if role_name not in ROLE_NAMES:
+            raise ValueError(f'Unknown role: {role_name}')
+        seed_default_groups()
+        group = Group.objects.get(name=role_name)
+    user.groups.set([group])
     return user
 
 
