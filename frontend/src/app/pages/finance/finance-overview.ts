@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Snackbar } from '../../shared/snackbar';
 import { askConfirm } from '../../shared/confirm';
 import { FinanceTabs } from './finance-tabs';
-import { FinanceApi, InvoiceRow, Overview, RunResult, STATUS_BADGE, STATUS_LABEL, money, moneyMap } from './finance.api';
+import { FigureKey, FinanceApi, InvoiceRow, Overview, RunResult, STATUS_BADGE, STATUS_LABEL, money, moneyMap } from './finance.api';
 
 /** Finance overview (site owner): recurring revenue, what is open and overdue, the next billing dates, the billing
  *  run. API: apps/api/app/finance.py OverviewView, RunView. */
@@ -42,12 +42,19 @@ import { FinanceApi, InvoiceRow, Overview, RunResult, STATUS_BADGE, STATUS_LABEL
 
     @if (d) {
       <div class="dm-tiles mt-4">
-        <div class="dm-tile"><span>Monthly recurring</span><strong class="text-xl">{{ moneyMap(d.mrr) }}</strong><em>ARR {{ moneyMap(d.arr) }}</em></div>
-        <div class="dm-tile"><span>Outstanding</span><strong class="text-xl">{{ moneyMap(d.outstanding) }}</strong><em>{{ d.outstanding_count }} open invoice{{ d.outstanding_count === 1 ? '' : 's' }}</em></div>
-        <div class="dm-tile" [class.is-bad]="d.overdue_count"><span>Overdue</span><strong class="text-xl">{{ moneyMap(d.overdue) }}</strong><em>{{ d.overdue_count }} invoice{{ d.overdue_count === 1 ? '' : 's' }}</em></div>
-        <div class="dm-tile"><span>Collected this month</span><strong class="text-xl">{{ moneyMap(d.collected_month) }}</strong>
+        <div class="dm-tile"><span>Monthly recurring</span><strong class="text-xl" [title]="moneyMap(d.mrr)">{{ big(d, 'mrr') }}</strong><em>ARR {{ big(d, 'arr') }}</em></div>
+        <div class="dm-tile"><span>Outstanding</span><strong class="text-xl" [title]="moneyMap(d.outstanding)">{{ big(d, 'outstanding') }}</strong><em>{{ d.outstanding_count }} open invoice{{ d.outstanding_count === 1 ? '' : 's' }}</em></div>
+        <div class="dm-tile" [class.is-bad]="d.overdue_count"><span>Overdue</span><strong class="text-xl" [title]="moneyMap(d.overdue)">{{ big(d, 'overdue') }}</strong><em>{{ d.overdue_count }} invoice{{ d.overdue_count === 1 ? '' : 's' }}</em></div>
+        <div class="dm-tile"><span>Collected this month</span><strong class="text-xl" [title]="moneyMap(d.collected_month)">{{ big(d, 'collected_month') }}</strong>
           <em>@if (d.drafts) { <a routerLink="/finance/invoices" [queryParams]="{ status: 'draft' }" class="link">{{ d.drafts }} draft{{ d.drafts === 1 ? '' : 's' }} to review</a> } @else { payments recorded }</em></div>
       </div>
+
+      @if (d.converted; as c) {
+        <p class="mt-2 text-xs text-slate-500"><i class="fas fa-exchange-alt mr-1"></i>Totals in {{ c.currency }} with "{{ c.table }}" ({{ c.month }} rates); hover a figure for the amounts per currency.
+          @if (c.missing.length) { <span class="text-amber-600"> No rate for {{ c.missing.join(', ') }}: left out.</span> }</p>
+      } @else if (multi(d)) {
+        <p class="mt-2 text-xs text-slate-500">Amounts in several currencies: choose an exchange-rate table on <a routerLink="/finance/settings" class="link">Settings</a> to see one total.</p>
+      }
 
       <div class="mt-4 grid gap-4 xl:grid-cols-2">
         <div class="card">
@@ -103,11 +110,14 @@ export class FinanceOverviewPage {
   readonly busy = signal(false);
   readonly money = money;
   readonly moneyMap = moneyMap;
-  readonly resultKeys = [['invoices', 'Invoices'], ['notices', 'Notices'], ['reminders', 'Reminders'], ['renewed', 'Renewed'],
+  readonly resultKeys = [['invoices', 'Invoices'], ['notices', 'Notices'], ['renewal_notices', 'Renewal notices'], ['reminders', 'Reminders'], ['renewed', 'Renewed'],
     ['ended', 'Ended'], ['suspended', 'Suspended'], ['errors', 'Failed']];
 
   constructor() { this.load(); }
   load() { this.api.overview().subscribe(d => this.data.set(d)); }
+  /** One total in the conversion currency when a rate table is chosen (Settings), else the amounts per currency. */
+  big(d: Overview, key: FigureKey) { return d.converted ? money(d.converted[key], d.converted.currency) : moneyMap(d[key]); }
+  multi(d: Overview) { return (['mrr', 'outstanding', 'collected_month'] as FigureKey[]).some(k => Object.keys(d[k]).length > 1); }
   badge(i: InvoiceRow) { return STATUS_BADGE[i.status] ?? 'badge'; }
   label(i: InvoiceRow) { return STATUS_LABEL[i.status] ?? i.status; }
 

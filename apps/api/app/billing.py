@@ -2,7 +2,8 @@
 Billing for customers (account menu *Billing*, Owners and Admins): their contracts, the next invoice of each (the
 billing cycle to review), and their invoices with the public view / PDF links. Who sees what: apps/finance/access.py.
 
-    GET /api/app/billing/        ?status=open|paid|all&page=
+    GET /api/app/billing/            ?status=open|paid|all&page=
+    GET /api/app/billing/statement/  ?organization=&from=&to=&view=1   statement of account PDF
 """
 
 from __future__ import annotations
@@ -71,4 +72,31 @@ class BillingView(AppAPIView):
                           'public_url': notify.public_url(i), 'pdf_url': notify.pdf_url(i)} for i in items],
             'page': page, 'status': status,
             'contact': {'email': s.email, 'phone': s.phone, 'notice_days': s.notice_days},
+            'organizations': [{'id': pk, 'name': name} for pk, name in _statement_orgs(request.user)],
         })
+
+
+def _statement_orgs(user) -> list[tuple[int, str]]:
+    """Organizations the user has invoices from (a statement covers only the invoices they may see)."""
+    return list(access.visible_invoices(user).order_by('organization__name')
+                .values_list('organization_id', 'organization__name').distinct())
+
+
+class StatementView(AppAPIView):
+    def get(self, request):
+        from apps.api.app.finance import statement_response
+        from apps.properties.core.models import Organization
+        if not access.can_view_billing(request.user):
+            raise PermissionDenied('Billing is shown to Owners and Admins of an organization or property.')
+        orgs = dict(_statement_orgs(request.user))
+        try:
+            pk = int(request.GET.get('organization') or (next(iter(orgs)) if len(orgs) == 1 else 0))
+        except ValueError:
+            pk = 0
+        if pk not in orgs:
+            raise PermissionDenied('No invoices of this organization for you.')
+        org = Organization.objects.get(pk=pk)
+        invoices = access.visible_invoices(request.user).filter(organization=org)
+        scope = access.billing_scope(request.user)
+        note = '' if scope is None or pk in scope[0] else 'Covers the invoices of the properties you look after.'
+        return statement_response(org, invoices, request, note)

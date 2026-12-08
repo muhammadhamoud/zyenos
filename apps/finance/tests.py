@@ -203,6 +203,79 @@ class BillingFlowTests(TestCase):
         self.assertEqual(c.status, 'ended')
         self.assertEqual(self.reports_of(self.viewer), set())
 
+    def test_renewal_notice_once(self):
+        c = self.contract(term_months=12)
+        S.sign_contract(c, name='Jane')
+        c.refresh_from_db()
+        mail.outbox.clear()
+        r = engine.run_billing(c.ends_on - timedelta(days=30))
+        self.assertEqual(r.renewal_notices, [f'{c.number} (renews {S.fmt_date(c.ends_on)})'])
+        self.assertTrue(any('renews on' in m.subject for m in mail.outbox))
+        self.assertEqual(engine.run_billing(c.ends_on - timedelta(days=29)).renewal_notices, [])
+        c.refresh_from_db()
+        self.assertEqual(c.renewal_notice_sent_for, c.ends_on)
+
+    def test_renewal_uplift_after_the_old_term_is_billed(self):
+        from apps.finance.models import InvoiceLine
+        c = self.contract(term_months=2, renewal_uplift_pct=D('10'))
+        S.sign_contract(c, name='Jane')
+        c.refresh_from_db()
+        start, old_end = c.starts_on, c.ends_on
+        # a run that missed the whole second month and the renewal: month 2 at the old price, month 3 at +10%
+        engine.run_billing(S.add_months(start, 2) + timedelta(days=5))
+        c.refresh_from_db()
+        self.assertGreater(c.ends_on, old_end)
+
+        def price(period_start):
+            return set(InvoiceLine.objects.filter(invoice__contract=c, invoice__period_start=period_start,
+                                                  contract_line__isnull=False).values_list('unit_price', flat=True))
+        self.assertEqual(price(S.add_months(start, 1)), {D('3000.00')})
+        self.assertEqual(price(S.add_months(start, 2)), {D('3300.00')})
+        self.assertIn('raised by 10%', c.events.filter(kind='renewed').first().message)
+        # a manual renewal leaves prices alone unless asked
+        S.renew_contract(c, user=None)
+        self.assertEqual(set(c.lines.values_list('price', flat=True)), {D('3300.00')})
+
+    def test_ending_in_arrears_sends_the_final_invoice(self):
+        c = self.contract(start=S.today() - timedelta(days=40), billing_timing=Contract.Timing.ARREARS)
+        S.sign_contract(c, name='Jane')
+        self.assertEqual(c.invoices.filter(kind='subscription').count(), 1)
+        S.end_contract(c, reason='Customer left')
+        c.refresh_from_db()
+        self.assertEqual(c.status, 'ended')
+        last = c.invoices.filter(kind='subscription').order_by('-period_end').first()
+        self.assertEqual((c.invoices.filter(kind='subscription').count(), last.period_end), (2, S.today()))
+
+    def test_statement_and_export(self):
+        import io
+        from openpyxl import load_workbook
+        from apps.finance import access, exports, pdf, statement
+        c = self.contract()
+        S.sign_contract(c, name='Jane')
+        invs = list(c.invoices.all())
+        sub = c.invoices.get(kind='subscription')
+        S.record_payment(sub, D('3000'), reference='TT1')
+        S.credit_invoice(sub, D('300'), 'Goodwill')
+        st = statement.build(access.visible_invoices(self.owner).filter(organization=self.org))
+        [sec] = st.sections
+        total = sum(i.total for i in invs)
+        self.assertEqual((sec.opening, sec.invoiced, sec.received, sec.closing), (D('0'), total, D('3300.00'), total - D('3300')))
+        self.assertEqual([e.kind for e in sec.entries], ['invoice', 'invoice', 'credit', 'payment'])
+        self.assertEqual(sec.entries[-1].balance, sec.closing)
+        self.assertEqual(sum(sec.ageing.values()), sec.closing)
+        later = statement.build(Invoice.objects.filter(organization=self.org), start=S.today() + timedelta(days=1),
+                                end=S.today() + timedelta(days=5))
+        self.assertEqual((later.sections[0].opening, later.sections[0].entries), (sec.closing, []))
+        self.assertTrue(pdf.statement_pdf(self.org, st).startswith(b'%PDF'))
+
+        wb = load_workbook(io.BytesIO(exports.workbook(S.today() - timedelta(days=30), S.today())))
+        self.assertEqual(wb.sheetnames, ['Summary', 'Invoices', 'Invoice lines', 'Payments', 'Credit notes'])
+        self.assertEqual((wb['Invoices'].max_row, wb['Payments'].max_row, wb['Credit notes'].max_row), (3, 2, 2))
+        summary = [r for r in wb['Summary'].iter_rows(min_row=2, values_only=True)]
+        self.assertEqual(len(summary), 1)
+        self.assertAlmostEqual(summary[0][5], float(total))       # invoiced total
+        self.assertAlmostEqual(summary[0][10], 3000.0)            # received
+
     def test_ending_keeps_what_another_contract_gives(self):
         a = self.contract()
         S.sign_contract(a, name='Jane')

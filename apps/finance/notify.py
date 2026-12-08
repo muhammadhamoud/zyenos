@@ -8,6 +8,7 @@ on the invoice / contract and never undoes the billing.
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -188,6 +189,35 @@ def upcoming_invoice(contract_pk: int) -> None:
                       'let us know before then if anything should change (properties, plans, billing contact or PO number).'],
           rows=rows, primary=('View contract', public_url(c)))
     log('notice', f'Upcoming invoice notice sent: {summary}', contract=c)
+
+
+def renewal_notice(contract_pk: int) -> None:
+    """`renewal_notice_days` before the term ends: will it renew (and at what uplift) or end? To the customer's Owners /
+    Admins, the billing contact and the site team (who may want to call the customer first)."""
+    c = Contract.objects.filter(pk=contract_pk).select_related('organization').first()
+    if not c or not c.ends_on:
+        return
+    end = fmt_date(c.ends_on)
+    pct = c.renewal_uplift_pct or 0
+    if c.auto_renew:
+        title = f'Contract {c.number} renews on {fmt_date(c.ends_on + timedelta(days=1))}'
+        text = (f'Your subscription renews automatically for another {c.term_months} months after {end}'
+                + (f', with prices {pct.normalize():f}% higher from then on' if pct else ' at the same prices') + '.')
+        ask = 'If you want to change or end it, please tell us before that date.'
+    else:
+        title = f'Contract {c.number} ends on {end}'
+        text = f'Your subscription ends on {end} and its reports will then stop.'
+        ask = 'To keep them, please tell us before that date and we will renew it.'
+    _bell(access.recipients(c.organization), title=title, message=f'{text} {ask}', link=CUSTOMER_LINK)
+    _bell(_site_team(), title=title, message=f'{c.organization.name}: {text}', link=f'/app/finance/contracts/{c.pk}')
+    to, cc = _addresses(c.billing_email, c.billing_cc)
+    rows = [('Contract', c.number), ('Organization', c.organization.name), ('Term ends', end),
+            ('After that', 'Renews automatically' if c.auto_renew else 'Ends')]
+    if c.auto_renew and pct:
+        rows.append(('Price change', f'+{pct.normalize():f}%'))
+    _mail(to=to, cc=cc, subject=title, heading=title, paragraphs=[f'Hello {c.billing_name},', text, ask],
+          rows=rows, primary=('View contract', public_url(c)))
+    log('notice', f'Renewal notice sent: {text}', contract=c)
 
 
 def contract_sent(pk: int) -> None:

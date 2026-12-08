@@ -329,3 +329,51 @@ def contract_pdf(c: Contract) -> bytes:
         story.append(sig)
     doc.build(story, onFirstPage=_footer(seller, c.number), onLaterPages=_footer(seller, c.number))
     return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------------------------- statement of account
+def statement_pdf(org, st, *, scope_note: str = '') -> bytes:
+    """`st`: statement.build(...). One table per currency: opening balance, entries with running balance, closing
+    balance, then the ageing of what is still open and the bank details."""
+    from .statement import AGEING
+    seller = seller_snapshot(BillingSettings.get())
+    buf = BytesIO()
+    ref = f'Statement {org.code or org.name}'
+    doc = _doc(buf, ref)
+    period = f'{fmt_date(st.start)} – {fmt_date(st.end)}' if st.start else f'Up to {fmt_date(st.end)}'
+    story = [_header(seller, 'STATEMENT', [('Date', fmt_date(st.end)), ('Period', period),
+                                           ('Account', org.code or str(org.pk))]), Spacer(1, 10)]
+    customer = [P(org.legal_name or org.name, BOLD)] + ([P(org.address, SMALL)] if org.address else []) + \
+        ([P(f'TRN: {org.tax_number}', SMALL)] if org.tax_number else [])
+    summary = [M(f'<b>{escape(s.currency)} {money(s.closing)}</b> {"owed" if s.closing > 0 else "in credit" if s.closing < 0 else "– settled"}',
+                 BASE) for s in st.sections] or [P('No transactions.')]
+    story += [_boxes('ACCOUNT', customer, 'BALANCE AT ' + fmt_date(st.end).upper(), summary)]
+    if scope_note:
+        story += [Spacer(1, 4), P(scope_note, SMALL)]
+
+    th = ParagraphStyle('th', parent=SMALL, fontName='Helvetica-Bold', textColor=colors.white)
+    thr = ParagraphStyle('thr', parent=th, alignment=TA_RIGHT)
+    for sec in st.sections:
+        story.append(P(f'Transactions in {sec.currency}', H2))
+        rows = [[P('Date', th), P('Reference', th), P('Description', th), P('Debit', thr), P('Credit', thr), P('Balance', thr)]]
+        rows.append([P(fmt_date(st.start) if st.start else ''), P(''), P('Opening balance', BOLD), P(''), P(''), P(money(sec.opening), RIGHT_BOLD)])
+        for e in sec.entries:
+            rows.append([P(fmt_date(e.on)), P(e.ref), P(e.description, SMALL), P(money(e.debit) if e.debit else '', RIGHT),
+                         P(money(e.credit) if e.credit else '', RIGHT), P(money(e.balance), RIGHT)])
+        rows.append([P(fmt_date(st.end)), P(''), P('Closing balance', BOLD), P(money(sec.invoiced), RIGHT_BOLD),
+                     P(money(sec.received), RIGHT_BOLD), P(money(sec.closing), RIGHT_BOLD)])
+        t = Table(rows, colWidths=[21 * mm, 30 * mm, 63 * mm, 20 * mm, 20 * mm, 20 * mm], repeatRows=1)
+        t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), BRAND), ('LINEBELOW', (0, 1), (-1, -2), 0.4, LINE),
+                               ('BACKGROUND', (0, 1), (-1, 1), SOFT), ('BACKGROUND', (0, -1), (-1, -1), SOFT),
+                               ('LINEABOVE', (0, -1), (-1, -1), 1, BRAND), ('VALIGN', (0, 0), (-1, -1), 'TOP')]))
+        story.append(t)
+        if any(sec.ageing.values()):
+            head = [P(label, thr) for _, label in AGEING] + [P('Open now', thr)]
+            vals = [P(money(sec.ageing[k]), RIGHT) for k, _ in AGEING] + [P(money(sum(sec.ageing.values())), RIGHT_BOLD)]
+            a = Table([head, vals], colWidths=[29 * mm] * 6)
+            a.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), MUTED), ('BOX', (0, 0), (-1, -1), 0.4, LINE)]))
+            story += [Spacer(1, 6), KeepTogether([P(f'Open invoices by age ({sec.currency})', LABEL), a])]
+    if any(s.closing > 0 for s in st.sections):
+        story += [Spacer(1, 10)] + _bank(seller)
+    doc.build(story, onFirstPage=_footer(seller, ref), onLaterPages=_footer(seller, ref))
+    return buf.getvalue()

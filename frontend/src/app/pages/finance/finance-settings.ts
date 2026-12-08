@@ -2,9 +2,9 @@ import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Snackbar } from '../../shared/snackbar';
 import { FinanceTabs } from './finance-tabs';
-import { FinanceApi } from './finance.api';
+import { Choice, FinanceApi } from './finance.api';
 
-type Field = [key: string, kind: 'text' | 'area' | 'number' | 'email' | 'url' | 'check'];
+type Field = [key: string, kind: 'text' | 'area' | 'number' | 'email' | 'url' | 'check' | 'select'];
 
 /** Billing settings (site owner): who we are on invoices, bank details, tax, numbering, payment terms, the daily
  *  run's notices / reminders / suspension, and the default texts. */
@@ -25,8 +25,13 @@ type Field = [key: string, kind: 'text' | 'area' | 'number' | 'email' | 'url' | 
                   <label class="help-inline-check md:col-span-3"><input type="checkbox" [checked]="!!vals()[f[0]]" (change)="set(f[0], $any($event.target).checked)"> {{ L[f[0]] }}
                     @if (help()[f[0]]) { <span class="text-xs font-normal text-slate-500">– {{ help()[f[0]] }}</span> }</label>
                 } @else {
-                  <label class="fx-label" [class.md:col-span-3]="f[1] === 'area'">{{ L[f[0]] }}
-                    @if (f[1] === 'area') { <textarea class="field mt-1 w-full" rows="3" [value]="vals()[f[0]] ?? ''" (input)="set(f[0], $any($event.target).value)"></textarea> }
+                  <label class="fx-label" [class.md:col-span-3]="f[1] === 'area' || f[1] === 'select'">{{ L[f[0]] }}
+                    @if (f[1] === 'select') {
+                      <select class="field mt-1 w-full" (change)="set(f[0], $any($event.target).value || null)">
+                        <option value="" [selected]="!vals()[f[0]]">None (amounts per currency)</option>
+                        @for (o of choices()[f[0]] ?? []; track o.value) { <option [value]="o.value" [selected]="o.value === vals()[f[0]]">{{ o.label }}</option> }
+                      </select>
+                    } @else if (f[1] === 'area') { <textarea class="field mt-1 w-full" rows="3" [value]="vals()[f[0]] ?? ''" (input)="set(f[0], $any($event.target).value)"></textarea> }
                     @else { <input class="field mt-1 w-full" [type]="f[1]" [step]="f[1] === 'number' ? '0.01' : null" [value]="vals()[f[0]] ?? ''" (input)="set(f[0], $any($event.target).value)"> }
                     @if (help()[f[0]]) { <span class="text-xs font-normal text-slate-500">{{ help()[f[0]] }}</span> }
                     @for (e of errors()[f[0]] ?? []; track e) { <span class="help-error">{{ e }}</span> }
@@ -46,6 +51,7 @@ export class FinanceSettingsPage {
   readonly vals = signal<Record<string, any>>({});
   readonly labels = signal<Record<string, string> | null>(null);
   readonly help = signal<Record<string, string>>({});
+  readonly choices = signal<Record<string, Choice[]>>({});
   readonly errors = signal<Record<string, string[]>>({});
   readonly busy = signal(false);
   readonly sections: { title: string; text: string; fields: Field[] }[] = [
@@ -55,17 +61,17 @@ export class FinanceSettingsPage {
     { title: 'Getting paid', text: 'Bank details and an optional online payment page, shown on invoices with the invoice number as reference.',
       fields: [['bank_name', 'text'], ['bank_account_name', 'text'], ['bank_account_number', 'text'], ['iban', 'text'], ['swift', 'text'],
                ['bank_address', 'text'], ['payment_link', 'url']] },
-    { title: 'Tax, currency and numbering', text: 'Defaults for new contracts and invoices. Numbers run per year: INV-2026-00001.',
+    { title: 'Tax, currency and numbering', text: 'Defaults for new contracts and invoices. Numbers run per year: INV-2026-00001. The conversion table (Data Management → Exchange rates) shows the overview in one currency.',
       fields: [['currency', 'text'], ['tax_name', 'text'], ['tax_rate', 'number'], ['payment_terms_days', 'number'], ['invoice_prefix', 'text'],
-               ['credit_note_prefix', 'text'], ['contract_prefix', 'text']] },
+               ['credit_note_prefix', 'text'], ['contract_prefix', 'text'], ['report_rate_table', 'select']] },
     { title: 'Daily billing run', text: 'What the run does by itself every day (manage.py run_billing, or Run billing now on the overview).',
-      fields: [['notice_days', 'number'], ['reminder_days_before', 'number'], ['overdue_reminder_every', 'number'], ['max_overdue_reminders', 'number'],
+      fields: [['notice_days', 'number'], ['renewal_notice_days', 'number'], ['reminder_days_before', 'number'], ['overdue_reminder_every', 'number'], ['max_overdue_reminders', 'number'],
                ['suspend_after_days', 'number'], ['auto_issue', 'check'], ['send_emails', 'check']] },
     { title: 'Texts', text: 'Copied onto each new invoice and contract (and editable there).',
       fields: [['invoice_notes', 'area'], ['invoice_terms', 'area'], ['contract_terms', 'area']] },
   ];
 
-  constructor() { this.api.settings().subscribe(d => { this.vals.set(d.values); this.help.set(d.help); this.labels.set(d.labels); }); }
+  constructor() { this.api.settings().subscribe(d => { this.vals.set(d.values); this.help.set(d.help); this.choices.set(d.choices ?? {}); this.labels.set(d.labels); }); }
   set(k: string, v: unknown) { this.vals.update(x => ({ ...x, [k]: v })); }
   save(e: Event) {
     e.preventDefault();

@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Pager } from '../../shared/pager';
-import { BillingData, FinanceApi, STATUS_BADGE, STATUS_LABEL, money } from './finance.api';
+import { BillingData, FinanceApi, STATUS_BADGE, STATUS_LABEL, localToday, money } from './finance.api';
 
 /** Billing (customers' Owners and Admins, account menu): their contracts with the next invoice of each (the billing
  *  cycle to review), what is open, and every invoice with its page and PDF. API: apps/api/app/billing.py. */
@@ -54,6 +54,20 @@ import { BillingData, FinanceApi, STATUS_BADGE, STATUS_LABEL, money } from './fi
         </div>
       }
 
+      @if (d.organizations.length) {
+        <div class="card mt-4">
+          <div class="flex flex-wrap items-end gap-2 px-5 py-3 text-sm">
+            <div class="mr-2 self-center"><p class="font-semibold">Statement of account</p><p class="text-xs text-slate-500">Invoices, payments and credit notes with the running balance, as a PDF.</p></div>
+            @if (d.organizations.length > 1) {
+              <label class="fx-label">Organization<select class="field mt-1 w-56" (change)="stmtOrg.set($any($event.target).value)">@for (o of d.organizations; track o.id) { <option [value]="o.id">{{ o.name }}</option> }</select></label>
+            }
+            <label class="fx-label">From<input class="field mt-1 w-40" type="date" #sf></label>
+            <label class="fx-label">To<input class="field mt-1 w-40" type="date" #st [value]="today"></label>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="statement(stmtOrg() || '' + d.organizations[0].id, sf.value, st.value)"><i class="fas fa-file-alt"></i> Open statement</button>
+          </div>
+        </div>
+      }
+
       <div class="card mt-4">
         <div class="toolbar">
           <h2 class="text-sm font-semibold">Invoices</h2>
@@ -90,6 +104,8 @@ export class BillingPage {
   readonly d = signal<BillingData | null>(null);
   readonly error = signal('');
   readonly money = money;
+  readonly today = localToday();
+  readonly stmtOrg = signal('');
   readonly filters = [['all', 'All'], ['open', 'To pay'], ['paid', 'Paid']];
 
   constructor() {
@@ -105,5 +121,6 @@ export class BillingPage {
   }
   badge(s: string) { return STATUS_BADGE[s] ?? 'badge'; }
   label(s: string) { return s === 'issued' ? 'Due' : STATUS_LABEL[s] ?? s; }
+  statement(org: string, from: string, to: string) { window.open(this.api.customerStatementUrl(+org, from, to), '_blank', 'noopener'); }
   go(change: Record<string, string | null>) { this.router.navigate([], { queryParams: change, queryParamsHandling: 'merge' }); }
 }

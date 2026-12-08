@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import (ZERO, Billing, BillingEvent, BillingSettings, ChargeKind, Contract, ContractCharge, ContractLine,
@@ -624,14 +625,19 @@ def _resume_if_clear(contract: Contract | None, user=None) -> None:
 
 
 def end_contract(contract: Contract, *, ends_on: date | None = None, reason: str = '', user=None) -> Contract:
-    """End now (or on a date: it stays active until then and is billed up to it)."""
+    """End now (or on a date: it stays active until then and is billed up to it). Ending now invoices what is still
+    unbilled up to the end first, e.g. the last period of a contract billed in arrears."""
     if contract.status not in Contract.LIVE:
         raise FinanceError('Only a signed contract can be ended.')
     ends_on = ends_on or today()
     contract.ends_on = ends_on
     contract.auto_renew = False
     contract.end_reason = reason[:255]
+    contract.save()
     if ends_on <= today():
+        # the final invoice: whatever is still unbilled up to the end (an in-arrears contract's last period)
+        from .engine import bill_contract
+        bill_contract(contract, upto=ends_on + timedelta(days=1), user=user)
         contract.status = Contract.Status.ENDED
         contract.ended_on = ends_on
     contract.save()
@@ -656,21 +662,42 @@ def cancel_contract(contract: Contract, reason: str = '', user=None) -> Contract
     return contract
 
 
-def renew_contract(contract: Contract, months: int | None = None, user=None) -> Contract:
-    """Extend the term by `months` (default: the contract's term)."""
+def apply_uplift(contract: Contract, from_day: date) -> Decimal:
+    """Raise the prices of the subscriptions and recurring fees that carry on past `from_day` by the contract's
+    renewal uplift %. Returns the % applied (0: nothing changed). Invoices already issued keep their prices."""
+    pct = contract.renewal_uplift_pct or Decimal('0')
+    if pct <= 0:
+        return Decimal('0')
+    factor = 1 + pct / 100
+    carry_on = Q(ends_on__isnull=True) | Q(ends_on__gte=from_day)
+    for line in contract.lines.filter(carry_on, is_active=True):
+        line.price = q2(line.price * factor)
+        line.save(update_fields=['price', 'updated_at'])
+    for ch in contract.charges.filter(carry_on, billing=Billing.RECURRING):
+        ch.amount = q2(ch.amount * factor)
+        ch.save(update_fields=['amount', 'updated_at'])
+    return pct
+
+
+def renew_contract(contract: Contract, months: int | None = None, user=None, *, uplift: bool = False) -> Contract:
+    """Extend the term by `months` (default: the contract's term). `uplift`: also raise prices by the contract's
+    renewal uplift % (the daily run's automatic renewal does; a manual renewal only when asked)."""
     if contract.status not in Contract.LIVE and contract.status != Contract.Status.ENDED:
         raise FinanceError('Only a signed contract can be renewed.')
     months = months or contract.term_months or 12
     base = contract.ends_on or today()
-    contract.ends_on = add_months(base + timedelta(days=1), months) - timedelta(days=1)
+    new_start = base + timedelta(days=1)
+    contract.ends_on = add_months(new_start, months) - timedelta(days=1)
     if contract.status == Contract.Status.ENDED:
         contract.status = Contract.Status.ACTIVE
         contract.ended_on = None
         from . import access
         access.apply_contract(contract)
     contract.save()
+    raised = apply_uplift(contract, new_start) if uplift else Decimal('0')
     refresh_schedule(contract)
-    log('renewed', f'Renewed for {months} months, to {fmt_date(contract.ends_on)}.', contract=contract, user=user)
+    extra = f' Prices raised by {raised.normalize():f}%.' if raised else ''
+    log('renewed', f'Renewed for {months} months, to {fmt_date(contract.ends_on)}.{extra}', contract=contract, user=user)
     return contract
 
 

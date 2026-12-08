@@ -106,6 +106,12 @@ class BillingSettings(TimeStampedModel):
     auto_issue = models.BooleanField(
         default=True, help_text='Scheduled invoices are issued and sent by themselves; off = kept as drafts for review.')
     send_emails = models.BooleanField(default=True, help_text='E-mail invoices, notices and reminders to the billing contact.')
+    renewal_notice_days = models.PositiveSmallIntegerField(
+        default=30, help_text="Days before a contract's term ends that the customer and the site team are told (0 = none).")
+    report_rate_table = models.ForeignKey(
+        'planningexchange.RateTable', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name='Overview conversion table',
+        help_text="Exchange-rate table used to show the Finance overview's totals in one currency (its target).")
 
     invoice_notes = models.TextField(blank=True, default='Thank you for your business.')
     invoice_terms = models.TextField(
@@ -232,6 +238,10 @@ class Contract(TimeStampedModel, AuditUserModel):
     term_months = models.PositiveSmallIntegerField(default=12)
     ends_on = models.DateField(null=True, blank=True)
     auto_renew = models.BooleanField(default=True)
+    renewal_uplift_pct = models.DecimalField(
+        'Price uplift on renewal (%)', max_digits=5, decimal_places=2, default=Decimal('0'),
+        help_text='Subscription and recurring fee prices rise by this % each time the term renews automatically.')
+    renewal_notice_sent_for = models.DateField(null=True, blank=True, help_text='The term end the customer was last told about.')
 
     billed_until = models.DateField(null=True, blank=True, help_text='Last day already invoiced.')
     next_invoice_on = models.DateField(null=True, blank=True, db_index=True)

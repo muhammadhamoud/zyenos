@@ -1788,6 +1788,46 @@ class AppFinanceApiTests(TestCase):
         self.assertFalse(boot['manage_finance'])
         self.assertTrue(self.client_for(self.site).get('/api/app/bootstrap/').json()['can']['manage_finance'])
 
+    def test_statements_exports_and_one_currency(self):
+        from decimal import Decimal
+        from apps.finance import services as S
+        from apps.finance.models import BillingSettings, Plan
+        from apps.planning.exchange.models import Currency, Rate, RateTable
+        plan = Plan.objects.create(code='STD', name='Standard', price=Decimal('1000'))
+        con = S.new_contract(self.org, starts_on=S.today(), invoice_per_property=True)
+        S.add_line(con, plan=plan, property=self.p1)
+        S.add_line(con, plan=plan, property=self.p2)
+        S.sign_contract(con, name='Jane')
+        owner, admin = self.client_for(self.owner), self.client_for(self.prop_admin)
+        self.assertEqual(owner.get('/api/app/billing/').json()['organizations'], [{'id': self.org.pk, 'name': 'Api Fin'}])
+        r = owner.get('/api/app/billing/statement/')
+        self.assertEqual((r.status_code, r['Content-Type']), (200, 'application/pdf'))
+        self.assertTrue(r.content.startswith(b'%PDF'))
+        self.assertEqual(admin.get(f'/api/app/billing/statement/?organization={self.org.pk}').status_code, 200)   # p2's invoice
+        self.assertEqual(admin.get(f'/api/app/billing/statement/?organization={self.other_org.pk}').status_code, 403)
+        self.assertEqual(self.client_for(self.viewer).get('/api/app/billing/statement/').status_code, 403)
+        for url in (f'/api/app/finance/statement/{self.org.pk}/', '/api/app/finance/export/'):
+            self.assertEqual(owner.get(url).status_code, 403, url)
+        site = self.client_for(self.site)
+        r = site.get(f'/api/app/finance/statement/{self.org.pk}/?view=1')
+        self.assertEqual((r.status_code, r['Content-Disposition'].split(';')[0]), (200, 'inline'))
+        r = site.get(f'/api/app/finance/export/?organization={self.org.pk}')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('finance_APIFIN_', r['Content-Disposition'])
+        # overview in one currency: a constant AED -> USD table
+        usd, aed = Currency.objects.get_or_create(code='USD', defaults={'name': 'US dollar'})[0],             Currency.objects.get_or_create(code='AED', defaults={'name': 'UAE dirham'})[0]
+        table = RateTable.objects.create(organization=self.org, name='Constant USD', target=usd, kind='constant', as_of=S.today())
+        Rate.objects.create(table=table, source=aed, year=0, month=0, rate=Decimal('0.25'))
+        self.assertIsNone(site.get('/api/app/finance/overview/').json()['converted'])
+        settings_choices = site.get('/api/app/finance/settings/').json()['choices']['report_rate_table']
+        self.assertEqual([c['value'] for c in settings_choices], [table.pk])
+        r = site.post('/api/app/finance/settings/', {'report_rate_table': table.pk}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(BillingSettings.get().report_rate_table, table)
+        ov = site.get('/api/app/finance/overview/').json()
+        self.assertEqual((ov['converted']['currency'], ov['converted']['mrr'], ov['converted']['missing']), ('USD', '500.00', []))
+        self.assertEqual(ov['mrr'], {'AED': '2000.00'})
+
     def test_full_flow(self):
         c = self.client_for(self.site)
         j = lambda url, body: c.post(url, body, content_type='application/json')   # noqa: E731

@@ -6,7 +6,7 @@ import { Pager } from '../../shared/pager';
 import { Snackbar } from '../../shared/snackbar';
 import { PageInfo } from '../../core/models';
 import { FinanceTabs } from './finance-tabs';
-import { Choice, FinanceApi, InvoiceRow, STATUS_BADGE, STATUS_LABEL, money } from './finance.api';
+import { Choice, FinanceApi, InvoiceRow, STATUS_BADGE, STATUS_LABEL, localToday, money } from './finance.api';
 
 /** Invoices (site owner): filter by status and organization, search, and start a manual invoice. */
 @Component({
@@ -35,6 +35,15 @@ import { Choice, FinanceApi, InvoiceRow, STATUS_BADGE, STATUS_LABEL, money } fro
           <button type="button" class="btn btn-primary btn-sm" [disabled]="busy()" (click)="create(+org.value)"><i class="fas fa-plus"></i> Manual invoice</button>
         </div>
       </div>
+      <div class="flex flex-wrap items-end gap-2 border-t border-slate-100 px-5 py-3 text-sm dark:border-slate-800">
+        <span class="mr-1 self-center text-xs font-semibold uppercase text-slate-500">For the accountant</span>
+        <label class="fx-label">From<input class="field mt-1 w-40" type="date" [value]="from()" (change)="from.set($any($event.target).value)"></label>
+        <label class="fx-label">To<input class="field mt-1 w-40" type="date" [value]="to()" (change)="to.set($any($event.target).value)"></label>
+        <a class="btn btn-secondary btn-sm" [href]="api.exportUrl(from(), to(), organization() ?? '')" title="Invoices, lines, payments, credit notes and a monthly summary{{ organization() ? ' (this organization)' : '' }}"><i class="fas fa-file-excel"></i> Excel export</a>
+        @if (organization()) {
+          <a class="btn btn-secondary btn-sm" [href]="api.statementUrl(+organization()!, from(), to())" target="_blank" rel="noopener"><i class="fas fa-file-alt"></i> Statement of account</a>
+        } @else { <span class="self-center text-xs text-slate-500">Choose an organization above for its statement of account.</span> }
+      </div>
       <div class="table-wrap"><table class="data-table">
         <thead><tr><th>Invoice</th><th>Organization</th><th>Type</th><th>Issued</th><th>Due</th><th class="text-right">Total</th><th class="text-right">Balance</th><th>Status</th></tr></thead>
         <tbody>
@@ -58,7 +67,7 @@ import { Choice, FinanceApi, InvoiceRow, STATUS_BADGE, STATUS_LABEL, money } fro
     </div>`,
 })
 export class FinanceInvoicesPage {
-  private api = inject(FinanceApi);
+  readonly api = inject(FinanceApi);
   private router = inject(Router);
   private snack = inject(Snackbar);
   readonly status = input<string>();
@@ -71,6 +80,8 @@ export class FinanceInvoicesPage {
   readonly orgs = signal<{ id: number; name: string }[]>([]);
   readonly busy = signal(false);
   readonly money = money;
+  readonly to = signal(localToday());
+  readonly from = signal(localToday().slice(0, 8) + '01');
 
   constructor() {
     effect(() => {

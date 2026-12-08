@@ -18,6 +18,8 @@ Site owner only: Finance (account menu). Rules: apps/finance/services.py, the da
     POST finance/invoices/<pk>/action/             {"action": issue|send|void|reset_link|remind, ...}
     POST finance/invoices/<pk>/payments/           DELETE finance/payments/<pk>/
     POST finance/invoices/<pk>/credit/
+    GET  finance/statement/<org>/  ?from=&to=&view=1       statement of account PDF (one organization)
+    GET  finance/export/           ?from=&to=&organization= Excel for the accountant (invoices, lines, payments, credits)
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from decimal import Decimal, InvalidOperation
 
 from django import forms
 from django.db.models import Count, Q, Sum
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
@@ -109,15 +112,15 @@ class OverviewView(SiteOwnerView):
             p = S.preview_next(c)
             upcoming.append({'id': c.pk, 'number': c.number, 'organization': c.organization.name, 'on': _d(c.next_invoice_on),
                              'total': _m(p.total), 'currency': c.currency, 'notice_sent': c.notice_sent_for == c.next_invoice_on})
+        figures = {'mrr': {k: _m(v) for k, v in mrr.items()}, 'arr': {k: _m(v * 12) for k, v in mrr.items()},
+                   'outstanding': per_currency(open_inv, 'balance'), 'overdue': per_currency(overdue, 'balance'),
+                   'collected_month': {k: _m(v) for k, v in collected.items()}}
         last_run = BillingEvent.objects.filter(kind='run').first()
         statuses = dict(Contract.objects.values_list('status').annotate(n=Count('id')).values_list('status', 'n'))
         return Response({
             'currency': s.currency,
-            'mrr': {k: _m(v) for k, v in mrr.items()},
-            'arr': {k: _m(v * 12) for k, v in mrr.items()},
-            'outstanding': per_currency(open_inv, 'balance'), 'outstanding_count': open_inv.count(),
-            'overdue': per_currency(overdue, 'balance'), 'overdue_count': overdue.count(),
-            'collected_month': {k: _m(v) for k, v in collected.items()},
+            **figures, 'converted': _converted(s, figures, today),
+            'outstanding_count': open_inv.count(), 'overdue_count': overdue.count(),
             'drafts': Invoice.objects.filter(status=Invoice.Status.DRAFT).count(),
             'contracts': {k: statuses.get(k, 0) for k in Contract.Status.values},
             'upcoming': upcoming,
@@ -126,6 +129,30 @@ class OverviewView(SiteOwnerView):
             'last_run': _event(last_run) if last_run else None,
             'setup_needed': not (s.company_name and (s.iban or s.bank_account_number or s.payment_link)),
         })
+
+
+def _converted(s: BillingSettings, figures: dict, day: date) -> dict | None:
+    """The overview's figures in one currency, through the exchange-rate table chosen in the settings (this month's
+    rates, or the table's constant ones). A currency without a rate is left out and named in `missing`."""
+    table = s.report_rate_table
+    if not table:
+        return None
+    from apps.planning.exchange.services import rate_for
+    rates: dict = {}
+    out, missing = {}, set()
+    for name, per_cur in figures.items():
+        total = ZERO
+        for cur, amount in per_cur.items():
+            if cur not in rates:
+                rates[cur] = rate_for(table, cur, day.year, day.month)
+            if rates[cur] is None:
+                if Decimal(amount):
+                    missing.add(cur)
+                continue
+            total += Decimal(amount) * rates[cur]
+        out[name] = _m(total)
+    return {'currency': table.target.code, 'table': table.name, 'month': day.strftime('%b %Y'), **out,
+            'missing': sorted(missing)}
 
 
 class RunView(SiteOwnerView):
@@ -153,18 +180,29 @@ class SettingsForm(forms.ModelForm):
         exclude = ['created_at', 'updated_at']
 
 
+def _setting_value(s: BillingSettings, f: str):
+    if f == 'report_rate_table':
+        return s.report_rate_table_id
+    v = getattr(s, f)
+    return str(v) if isinstance(v, Decimal) else v
+
+
 class SettingsView(SiteOwnerView):
     def get(self, request):
+        from apps.planning.exchange.models import RateTable
         s = BillingSettings.get()
         form = SettingsForm(instance=s)
-        return Response({'values': {f: getattr(s, f) if not isinstance(getattr(s, f), Decimal) else str(getattr(s, f))
-                                    for f in form.fields},
+        tables = RateTable.objects.select_related('target', 'organization', 'portfolio').order_by('organization__name', '-as_of', 'name')
+        return Response({'values': {f: _setting_value(s, f) for f in form.fields},
                          'labels': {f: str(form.fields[f].label) for f in form.fields},
-                         'help': {f: str(form.fields[f].help_text) for f in form.fields if form.fields[f].help_text}})
+                         'help': {f: str(form.fields[f].help_text) for f in form.fields if form.fields[f].help_text},
+                         'choices': {'report_rate_table': [
+                             {'value': t.pk, 'label': f'{t.name} → {t.target.code} ({t.portfolio.name if t.portfolio_id else t.organization.name}, '
+                                                      f'{t.get_kind_display().lower()}, as of {S.fmt_date(t.as_of)})'} for t in tables]}})
 
     def post(self, request):
         s = BillingSettings.get()
-        data = {f: request.data.get(f, getattr(s, f)) for f in SettingsForm(instance=s).fields}
+        data = {f: request.data.get(f, _setting_value(s, f)) for f in SettingsForm(instance=s).fields}
         form = SettingsForm(data, instance=s)
         if not form.is_valid():
             return _errors(form)
@@ -306,7 +344,7 @@ def _contract_row(c: Contract) -> dict:
 
 
 CONTRACT_FIELDS = ['title', 'currency', 'billing_months', 'billing_timing', 'payment_terms_days', 'tax_rate',
-                   'invoice_per_property', 'starts_on', 'term_months', 'ends_on', 'auto_renew', 'billing_name',
+                   'invoice_per_property', 'starts_on', 'term_months', 'ends_on', 'auto_renew', 'renewal_uplift_pct', 'billing_name',
                    'billing_email', 'billing_cc', 'billing_address', 'billing_tax_number', 'purchase_order', 'terms', 'notes']
 # Once signed, these decide what was agreed and how it is billed: changed by renewing / ending, not by editing.
 LOCKED_WHEN_SIGNED = ['currency', 'billing_months', 'billing_timing', 'starts_on', 'term_months', 'tax_rate',
@@ -542,8 +580,8 @@ class ContractActionView(SiteOwnerView):
                 S.cancel_contract(c, d.get('reason') or '', user=u)
                 msg = 'Contract cancelled.'
             elif a == 'renew':
-                S.renew_contract(c, int(d.get('months') or 0) or None, user=u)
-                msg = f'Renewed to {S.fmt_date(c.ends_on)}.'
+                S.renew_contract(c, int(d.get('months') or 0) or None, user=u, uplift=bool(d.get('uplift')))
+                msg = f'Renewed to {S.fmt_date(c.ends_on)}.' + (' Prices raised.' if d.get('uplift') and c.renewal_uplift_pct else '')
             elif a == 'bill':   # invoice what is due now (also one-time fees added after signing)
                 if not c.is_live:
                     raise S.FinanceError('Only a signed contract is billed.')
@@ -775,3 +813,47 @@ class CreditView(SiteOwnerView):
         except S.FinanceError as exc:
             return _fail(exc)
         return Response({'message': f'Credit note {cn.number} issued.'})
+
+
+# ---------------------------------------------------------------------------------------------- statement and export
+XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+
+def statement_response(org, invoices, request, note: str = '') -> HttpResponse:
+    """The statement PDF of `org` over the invoices the reader may see; ?from= (default: from the beginning), ?to=
+    (default today), ?view=1 shows it in the browser instead of downloading it."""
+    from apps.finance import pdf, statement
+    start, end = _date(request.GET.get('from')), _date(request.GET.get('to')) or S.today()
+    if start and start > end:
+        start, end = end, start
+    data = pdf.statement_pdf(org, statement.build(invoices, start, end), scope_note=note)
+    resp = HttpResponse(data, content_type='application/pdf')
+    disp = 'inline' if request.GET.get('view') == '1' else 'attachment'
+    resp['Content-Disposition'] = f'{disp}; filename="statement_{org.code or org.pk}_{end:%Y%m%d}.pdf"'
+    resp['Cache-Control'] = 'no-store'
+    return resp
+
+
+class StatementView(SiteOwnerView):
+    def get(self, request, org):
+        from apps.properties.core.models import Organization
+        o = get_object_or_404(Organization, pk=org)
+        return statement_response(o, Invoice.objects.filter(organization=o), request)
+
+
+class ExportView(SiteOwnerView):
+    """Excel for the accountant. ?from=&to= (default: this month so far), ?organization= (default: all)."""
+    def get(self, request):
+        from apps.finance import exports
+        from apps.properties.core.models import Organization
+        end = _date(request.GET.get('to')) or S.today()
+        start = _date(request.GET.get('from')) or end.replace(day=1)
+        if start > end:
+            start, end = end, start
+        org = None
+        if request.GET.get('organization'):
+            org = get_object_or_404(Organization, pk=request.GET['organization'])
+        resp = HttpResponse(exports.workbook(start, end, org), content_type=XLSX)
+        resp['Content-Disposition'] = f'attachment; filename="{exports.filename(start, end, org)}"'
+        resp['Cache-Control'] = 'no-store'
+        return resp

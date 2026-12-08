@@ -30,6 +30,7 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
           </div>
           <div class="toolbar-actions">
             <a class="btn btn-secondary btn-sm" [href]="d.pdf_url" target="_blank" rel="noopener"><i class="fas fa-file-pdf"></i> PDF</a>
+            <a class="btn btn-secondary btn-sm" [href]="'/api/app/finance/statement/' + d.organization_id + '/?view=1'" target="_blank" rel="noopener" title="Statement of account of {{ d.organization }}"><i class="fas fa-file-alt"></i> Statement</a>
             @if (d.status !== 'draft' && d.status !== 'cancelled') {
               <button type="button" class="btn btn-secondary btn-sm" (click)="copy(d.public_url)"><i class="fas fa-link"></i> Copy customer link</button>
             }
@@ -49,7 +50,8 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
         </div>
         @if (d.end_reason) { <div class="dm-note mx-5 mb-4">{{ d.end_reason }}</div> }
         <div class="grid gap-4 px-5 pb-5 text-sm md:grid-cols-5">
-          <div><p class="text-xs text-slate-500">Term</p><p class="font-medium">{{ d.starts_on ? (d.starts_on | date: 'd MMM y') : 'On signature' }} – {{ d.ends_on ? (d.ends_on | date: 'd MMM y') : d.values['term_months'] + ' months' }}</p></div>
+          <div><p class="text-xs text-slate-500">Term</p><p class="font-medium">{{ d.starts_on ? (d.starts_on | date: 'd MMM y') : 'On signature' }} – {{ d.ends_on ? (d.ends_on | date: 'd MMM y') : d.values['term_months'] + ' months' }}</p>
+            <p class="text-xs text-slate-500">{{ d.values['auto_renew'] ? 'Renews by itself' + (+d.values['renewal_uplift_pct'] ? ', +' + (+d.values['renewal_uplift_pct']) + '%' : '') : 'Ends at the term' }}</p></div>
           <div><p class="text-xs text-slate-500">Billing</p><p class="font-medium">{{ d.billing_label }}, {{ d.values['billing_timing'] === 'advance' ? 'in advance' : 'in arrears' }}</p></div>
           <div><p class="text-xs text-slate-500">Billed until</p><p class="font-medium">{{ d.billed_until ? (d.billed_until | date: 'd MMM y') : '–' }}</p></div>
           <div><p class="text-xs text-slate-500">Next invoice</p><p class="font-medium">{{ d.next_invoice_on ? (d.next_invoice_on | date: 'd MMM y') : '–' }}</p></div>
@@ -77,6 +79,9 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
               <label class="fx-label">Reason<input class="field mt-1 w-full" name="reason" value="Suspended by the site team"></label>
             } @else {
               <label class="fx-label">Months to add<input class="field mt-1 w-full" type="number" min="1" name="months" [value]="d.values['term_months']"></label>
+              @if (+d.values['renewal_uplift_pct']) {
+                <label class="help-inline-check"><input type="checkbox" name="uplift" value="1"> Raise the prices by {{ +d.values['renewal_uplift_pct'] }}% (subscriptions and recurring fees from the new term)</label>
+              }
             }
             <div class="flex justify-between"><button type="button" class="btn btn-secondary btn-sm" (click)="dialog.set(null)">Cancel</button>
               <button class="btn btn-primary btn-sm" type="submit" [disabled]="busy()">{{ dialogTitle[k] }}</button></div>
@@ -206,7 +211,7 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
                     @for (p of d.choices.periods; track p.value) { <option [value]="p.value" [selected]="p.value === vals()[f[0]]">{{ p.label }}</option> }</select> }
                   @else if (f[2] === 'timing') { <select class="field mt-1 w-full" [disabled]="locked(f[0])" (change)="setVal(f[0], $any($event.target).value)">
                     @for (p of d.choices.timings; track p.value) { <option [value]="p.value" [selected]="p.value === vals()[f[0]]">{{ p.label }}</option> }</select> }
-                  @else { <input class="field mt-1 w-full" [type]="f[2]" [disabled]="locked(f[0])" [value]="vals()[f[0]] ?? ''" (input)="setVal(f[0], $any($event.target).value)"> }
+                  @else { <input class="field mt-1 w-full" [type]="f[2]" [step]="f[2] === 'number' ? 'any' : null" [disabled]="locked(f[0])" [value]="vals()[f[0]] ?? ''" (input)="setVal(f[0], $any($event.target).value)"> }
                 }
                 @for (e of errors()[f[0]] ?? []; track e) { <span class="help-error">{{ e }}</span> }
               </label>
@@ -248,6 +253,7 @@ export class FinanceContractPage {
     ['title', 'Title', 'text'], ['billing_months', 'Billing period', 'period'], ['billing_timing', 'Invoiced', 'timing'],
     ['currency', 'Currency', 'text'], ['starts_on', 'Starts on (empty: on signature)', 'date'], ['term_months', 'Term (months)', 'number'],
     ['ends_on', 'Ends on', 'date'], ['auto_renew', 'Renews by itself at the end of the term', 'check'],
+    ['renewal_uplift_pct', 'Price uplift on renewal (%)', 'number'],
     ['payment_terms_days', 'Payment terms (days)', 'number'], ['tax_rate', 'Tax %', 'number'],
     ['invoice_per_property', 'One invoice per property', 'check'], ['billing_name', 'Bill to (name)', 'text'],
     ['billing_email', 'Billing e-mail', 'email'], ['billing_cc', 'Copy to (commas)', 'text'], ['billing_address', 'Billing address', 'area'],

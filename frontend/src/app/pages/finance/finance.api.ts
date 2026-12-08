@@ -14,14 +14,16 @@ export interface InvoiceRow {
 }
 export interface FinEvent { at: string; kind: string; message: string; user: string; }
 
+export type FigureKey = 'mrr' | 'arr' | 'outstanding' | 'overdue' | 'collected_month';
 export interface Overview {
+  converted: ({ currency: string; table: string; month: string; missing: string[] } & Record<FigureKey, string>) | null;
   currency: string; mrr: Money; arr: Money; outstanding: Money; outstanding_count: number; overdue: Money;
   overdue_count: number; collected_month: Money; drafts: number; contracts: Record<string, number>;
   upcoming: { id: number; number: string; organization: string; on: string; total: string; currency: string; notice_sent: boolean }[];
   overdue_invoices: InvoiceRow[]; recent: InvoiceRow[]; last_run: FinEvent | null; setup_needed: boolean;
 }
 export interface RunResult {
-  message: string; dry_run?: boolean; invoices?: string[]; notices?: string[]; reminders?: string[]; renewed?: string[];
+  message: string; dry_run?: boolean; invoices?: string[]; notices?: string[]; renewal_notices?: string[]; reminders?: string[]; renewed?: string[];
   ended?: string[]; suspended?: string[]; errors?: string[]; job?: number;
 }
 
@@ -95,6 +97,7 @@ export interface BillingData {
     balance: string; public_url: string; pdf_url: string;
   }[];
   page: PageInfo; status: string; contact: { email: string; phone: string; notice_days: number };
+  organizations: { id: number; name: string }[];
 }
 
 const B = '/api/app/finance';
@@ -104,7 +107,9 @@ export class FinanceApi {
   private http = inject(HttpClient);
   overview() { return this.http.get<Overview>(`${B}/overview/`); }
   run(body: { dry_run?: boolean; day?: string }) { return this.http.post<RunResult>(`${B}/run/`, body); }
-  settings() { return this.http.get<{ values: Record<string, any>; labels: Record<string, string>; help: Record<string, string> }>(`${B}/settings/`); }
+  settings() {
+    return this.http.get<{ values: Record<string, any>; labels: Record<string, string>; help: Record<string, string>; choices: Record<string, Choice[]> }>(`${B}/settings/`);
+  }
   saveSettings(v: Record<string, any>) { return this.http.post<Msg>(`${B}/settings/`, v); }
   fees() { return this.http.get<{ fees: Fee[]; kinds: Choice[]; billings: Choice[]; currency: string }>(`${B}/fees/`); }
   saveFee(f: Fee) { return this.http.post<Msg>(`${B}/fees/${f.id ? f.id + '/' : ''}`, f); }
@@ -139,6 +144,10 @@ export class FinanceApi {
   addPayment(id: number, body: Record<string, any>) { return this.http.post<Msg>(`${B}/invoices/${id}/payments/`, body); }
   removePayment(pid: number) { return this.http.delete<Msg>(`${B}/payments/${pid}/`); }
   credit(id: number, body: Record<string, any>) { return this.http.post<Msg>(`${B}/invoices/${id}/credit/`, body); }
+  /** Download links (plain GETs, the browser saves the file). */
+  statementUrl(org: number, from = '', to = '') { return `${B}/statement/${org}/?` + new URLSearchParams({ from, to, view: '1' }); }
+  exportUrl(from: string, to: string, organization = '') { return `${B}/export/?` + new URLSearchParams({ from, to, organization }); }
+  customerStatementUrl(org: number, from = '', to = '') { return '/api/app/billing/statement/?' + new URLSearchParams({ organization: '' + org, from, to, view: '1' }); }
   billing(params: Record<string, string>) { return this.http.get<BillingData>('/api/app/billing/', { params }); }
 }
 

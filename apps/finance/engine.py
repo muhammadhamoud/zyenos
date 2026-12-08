@@ -4,7 +4,10 @@ done), so it can be started by hand (Finance > Run billing now, a background job
 (Windows task / cron), or later by Celery beat (tasks.py) without changes.
 
 Steps, per contract or invoice:
-1. Term: an active contract past its end is renewed for another term (auto_renew) or ended (reports switched off).
+1. Term: an active contract past its end is renewed for another term (auto_renew, prices raised by the contract's
+   renewal uplift %) or ended (reports switched off).
+   Before that, `renewal_notice_days` before the term ends, the customer's Owners / Admins, the billing contact and
+   the site team are told whether it renews (and at what uplift) or ends.
 2. Notice: `notice_days` before a billing date the customer's Owners / Admins get a notification and the billing
    contact an e-mail with what the next invoice will be, so they can review the cycle before it is issued.
 3. Invoices: every period whose billing date has come is invoiced (catching up missed days), issued and e-mailed
@@ -34,6 +37,7 @@ class RunResult:
     dry_run: bool = False
     invoices: list = field(default_factory=list)
     notices: list = field(default_factory=list)
+    renewal_notices: list = field(default_factory=list)
     reminders: list = field(default_factory=list)
     renewed: list = field(default_factory=list)
     ended: list = field(default_factory=list)
@@ -44,6 +48,8 @@ class RunResult:
         parts = [f'{len(self.invoices)} invoice{"s" if len(self.invoices) != 1 else ""}',
                  f'{len(self.notices)} upcoming notice{"s" if len(self.notices) != 1 else ""}',
                  f'{len(self.reminders)} reminder{"s" if len(self.reminders) != 1 else ""}']
+        if self.renewal_notices:
+            parts.append(f'{len(self.renewal_notices)} renewal notice{"s" if len(self.renewal_notices) != 1 else ""}')
         if self.renewed:
             parts.append(f'{len(self.renewed)} renewed')
         if self.ended:
@@ -56,7 +62,7 @@ class RunResult:
 
     def as_dict(self) -> dict:
         return {'day': self.day.isoformat(), 'dry_run': self.dry_run, 'summary': self.summary(),
-                'invoices': self.invoices, 'notices': self.notices, 'reminders': self.reminders,
+                'invoices': self.invoices, 'notices': self.notices, 'renewal_notices': self.renewal_notices, 'reminders': self.reminders,
                 'renewed': self.renewed, 'ended': self.ended, 'suspended': self.suspended, 'errors': self.errors}
 
 
@@ -107,11 +113,14 @@ def run_billing(day: date | None = None, *, dry_run: bool = False, user=None, pr
             if dry_run:
                 (result.renewed if c.auto_renew else result.ended).append(c.number)
                 continue
+            # the ending term's periods due by today are invoiced first, at its own prices (a run that missed days,
+            # or an in-arrears contract whose last period is invoiced the day after the term ends)
             if c.auto_renew:
                 while c.ends_on and c.ends_on < day:
-                    S.renew_contract(c, user=user)
+                    result.invoices += bill_contract(c, upto=day, user=user)
+                    S.renew_contract(c, user=user, uplift=True)
                 result.renewed.append(c.number)
-            else:
+            else:   # end_contract sends the final invoice
                 S.end_contract(c, ends_on=c.ends_on, reason='Term ended', user=user)
                 result.ended.append(c.number)
         except Exception as exc:   # one contract must not stop the run
@@ -122,6 +131,14 @@ def run_billing(day: date | None = None, *, dry_run: bool = False, user=None, pr
         if progress:
             progress(i, len(live), f'{c.number} {c.organization.name}')
         try:
+            # 1b. renewal notice
+            if (s.renewal_notice_days and c.ends_on and c.ends_on >= day
+                    and c.ends_on - timedelta(days=s.renewal_notice_days) <= day and c.renewal_notice_sent_for != c.ends_on):
+                result.renewal_notices.append(f'{c.number} ({"renews" if c.auto_renew else "ends"} {S.fmt_date(c.ends_on)})')
+                if not dry_run:
+                    c.renewal_notice_sent_for = c.ends_on
+                    c.save(update_fields=['renewal_notice_sent_for', 'updated_at'])
+                    notify.renewal_notice(c.pk)
             # 2. upcoming notice
             if c.next_invoice_on is None:
                 S.refresh_schedule(c, save=not dry_run)
