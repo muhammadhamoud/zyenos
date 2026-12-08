@@ -9,7 +9,7 @@ exist, or is not selected anywhere, is skipped.
     Daily Flash    a single report, to show a single-report plan
     per room       Starter and Enterprise priced per room per month (USD 2 and 4), times each property's rooms
 
-Prices are in the billing settings' currency. Safe to run again: a plan's settings and reports are set again from
+Prices are a month, in the billing settings' currency (the yearly plan: invoiced once a year, 12 months a time). Safe to run again: a plan's settings and reports are set again from
 the lists below (by code), other plans are left alone.
 
     python manage.py demo_plans            dry run
@@ -42,7 +42,7 @@ PLANS = [
     ('ENTERPRISE', 'Enterprise', BillingPeriod.MONTHLY, D('1100'), D('750'), D('750'), 0, 12, ALL, [],
      'Every report group our hotels use today.',
      'Everything in Commercial\nBenchmarking and owner reporting\nMarketing, guests and loyalty\nEvents, ancillary and quality\nPriority support'),
-    ('ENTERPRISE-Y', 'Enterprise (yearly)', BillingPeriod.ANNUAL, D('11000'), D('750'), D('750'), 0, 12, ALL, [],
+    ('ENTERPRISE-Y', 'Enterprise (yearly)', BillingPeriod.ANNUAL, D('916.67'), D('750'), D('750'), 0, 12, ALL, [],
      'Enterprise paid yearly: two months free.',
      'Everything in Enterprise\nOne invoice a year\nTwo months free'),
     ('ADD-BENCH', 'Add-on: Benchmarking', BillingPeriod.MONTHLY, D('150'), D('0'), D('0'), 0, 12, ['Benchmarking'], [],
@@ -85,7 +85,7 @@ class Command(BaseCommand):
             PlanItem.objects.bulk_create([PlanItem(plan=plan, report_group=g) for g in chosen]
                                          + [PlanItem(plan=plan, report=r) for r in singles])
             what = f'{len(chosen)} groups' + (f', {len(singles)} report' if singles else '')
-            self.stdout.write(f"{'added' if new else 'updated'} {code}: {currency} {price:,.2f} / {plan.unit}, {plan.get_billing_months_display().lower()}, {what}"
+            self.stdout.write(f"{'added' if new else 'updated'} {code}: {currency} {price:,.2f} / {plan.unit} a month, invoiced {plan.get_billing_months_display().lower()}, {what}"
                               + (f" (skipped, not selected: {', '.join(skipped)})" if skipped else ''))
         if not opts['commit']:
             transaction.set_rollback(True)

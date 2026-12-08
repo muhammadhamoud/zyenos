@@ -2,7 +2,7 @@
 Finance and invoicing: how the site team charges organizations and properties for the portal.
 
     Fee            the price list of one-time and recurring charges (setup, integration, invoicing fee, training ...)
-    Plan           what a property subscribes to: a price per billing period and the report groups / single reports
+    Plan           what a property subscribes to: a price per month and the report groups / single reports
                    it opens (PlanItem)
     Contract       an organization's agreement: properties on plans (ContractLine), extra fees (ContractCharge),
                    billing terms. Signing it (by the site team, or by the customer on the public link) grants the
@@ -67,7 +67,7 @@ class ChargeKind(models.TextChoices):
 
 class Billing(models.TextChoices):
     ONE_TIME = 'one_time', 'One time'
-    RECURRING = 'recurring', 'Every billing period'
+    RECURRING = 'recurring', 'Recurring, per month'
 
 
 # ---------------------------------------------------------------------------------------------- settings
@@ -174,7 +174,9 @@ class Fee(TimeStampedModel, ActivatableModel, SortableModel):
 
 
 class Plan(TimeStampedModel, ActivatableModel, SortableModel):
-    """A subscription plan: a price per property (or per room) per billing period, and what it opens (PlanItem)."""
+    """A subscription plan: a price per property (or per room) per month, and what it opens (PlanItem). Its billing
+    period is how often it is invoiced by default (a contract's own setting decides): each invoice covers that many
+    months of the monthly price."""
     code = models.CharField(max_length=30, unique=True)
     name = models.CharField(max_length=120)
     description = models.TextField(blank=True)
@@ -182,7 +184,7 @@ class Plan(TimeStampedModel, ActivatableModel, SortableModel):
     billing_months = models.PositiveSmallIntegerField(choices=BillingPeriod.choices, default=BillingPeriod.MONTHLY)
     pricing = models.CharField(max_length=10, choices=Pricing.choices, default=Pricing.PROPERTY,
                                help_text="Per room: the price is per room, times the property's rooms.")
-    price = money(help_text='Per property (or per room) per billing period.')
+    price = money(help_text='Per property (or per room) per month.')
     currency = models.CharField(max_length=3, default='USD')
     setup_fee = money(help_text='Suggested one-time setup fee per property (added to the contract).')
     integration_fee = money(help_text='Suggested one-time integration fee per property (added to the contract).')
@@ -206,7 +208,7 @@ class Plan(TimeStampedModel, ActivatableModel, SortableModel):
 
     @property
     def monthly_price(self) -> Decimal:
-        return (self.price / self.billing_months).quantize(Decimal('0.01'))
+        return self.price
 
 
 class PlanItem(models.Model):
@@ -304,11 +306,12 @@ class Contract(TimeStampedModel, AuditUserModel):
 
 
 class ContractLine(TimeStampedModel, ActivatableModel):
-    """A property (or the whole organization, property empty) on a plan, at a price per billing period."""
+    """A property (or the whole organization, property empty) on a plan, at a price per month (an invoice covers the
+    contract's billing period: that many months)."""
     contract = models.ForeignKey(Contract, on_delete=models.CASCADE, related_name='lines')
     property = models.ForeignKey('propertycore.Property', on_delete=models.PROTECT, null=True, blank=True, related_name='contract_lines')
     plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name='contract_lines')
-    price = money(help_text="Per billing period, in the contract's currency (per room for a per-room plan).")
+    price = money(help_text="Per month, in the contract's currency (per room for a per-room plan).")
     quantity = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('1'),
                                    help_text='Rooms, for a per-room plan (1 otherwise).')
     discount_pct = models.DecimalField(max_digits=5, decimal_places=2, default=ZERO)
@@ -325,7 +328,7 @@ class ContractLine(TimeStampedModel, ActivatableModel):
 
     @builtins.property
     def amount(self) -> Decimal:
-        """Per billing period, before the discount: price x rooms (x 1 for a per-property plan)."""
+        """Per month, before the discount: price x rooms (x 1 for a per-property plan)."""
         return (self.price * self.quantity).quantize(Decimal('0.01'))
 
     @builtins.property
@@ -342,7 +345,7 @@ class ContractCharge(TimeStampedModel):
     billing = models.CharField(max_length=12, choices=Billing.choices, default=Billing.ONE_TIME)
     description = models.CharField(max_length=200)
     quantity = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('1'))
-    amount = money(help_text='Unit price (per period when recurring).')
+    amount = money(help_text='Unit price (per month when recurring).')
     taxable = models.BooleanField(default=True)
     bill_on = models.DateField(null=True, blank=True, help_text='One time: when to bill it (empty = on signing).')
     starts_on = models.DateField(null=True, blank=True)

@@ -5,7 +5,7 @@ import { askConfirm } from '../../shared/confirm';
 import { FinanceTabs } from './finance-tabs';
 import { CatalogGroup, Choice, FinanceApi, Plan, money } from './finance.api';
 
-/** Plans (site owner): a price per property or per room, per billing period, suggested one-time fees, a trial, and what the plan
+/** Plans (site owner): a price per property or per room a month (each invoice covers the billing period's months), suggested one-time fees, a trial, and what the plan
  *  opens: whole report groups and / or single reports. A signed contract switches those on for its properties. */
 @Component({
   selector: 'app-finance-plans',
@@ -28,8 +28,8 @@ import { CatalogGroup, Choice, FinanceApi, Plan, money } from './finance.api';
               <button type="button" class="btn btn-ghost btn-sm btn-icon text-rose-600" title="Delete" (click)="remove(p)"><i class="fas fa-trash"></i></button>
             </div>
           </div>
-          <p class="mt-2 text-2xl font-bold">{{ money(p.price, p.currency) }} <span class="text-sm font-normal text-slate-500">/ {{ p.unit ?? 'property' }}, {{ p.billing_label?.toLowerCase() }}</span></p>
-          @if (p.billing_months > 1) { <p class="text-xs text-slate-500">{{ money(p.monthly, p.currency) }} a month</p> }
+          <p class="mt-2 text-2xl font-bold">{{ money(p.price, p.currency) }} <span class="text-sm font-normal text-slate-500">/ {{ p.unit ?? 'property' }} a month</span></p>
+          <p class="text-xs text-slate-500">Invoiced {{ p.billing_label?.toLowerCase() }}@if (p.billing_months > 1) { : {{ money(+p.price * p.billing_months, p.currency) }} / {{ p.unit ?? 'property' }} an invoice }</p>
           @if (p.description) { <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{{ p.description }}</p> }
           <p class="mt-3 text-xs font-semibold uppercase text-slate-500">Opens</p>
           <p class="text-sm">{{ p.items?.length ? p.items!.join(', ') : 'Nothing yet: choose report groups or reports' }}</p>
@@ -49,10 +49,11 @@ import { CatalogGroup, Choice, FinanceApi, Plan, money } from './finance.api';
             <label class="fx-label md:col-span-3">Name<input class="field mt-1 w-full" required maxlength="120" [value]="p.name" (input)="set('name', $any($event.target).value)">@for (e of err('name'); track e) { <span class="help-error">{{ e }}</span> }</label>
             <label class="fx-label">Priced<select class="field mt-1 w-full" (change)="set('pricing', $any($event.target).value)">
               @for (o of pricings(); track o.value) { <option [value]="o.value" [selected]="o.value === p.pricing">{{ o.label }}</option> }</select></label>
-            <label class="fx-label">{{ p.pricing === 'room' ? 'Price per room' : 'Price per property' }} per {{ per(p.billing_months) }}<input class="field mt-1 w-full" type="number" step="0.01" min="0" [value]="p.price" (input)="set('price', $any($event.target).value)">
-              @if (p.billing_months > 1) { <span class="mt-1 block text-xs font-normal text-slate-500">= {{ money(+p.price / p.billing_months, p.currency) }} a month. For a monthly price, enter it × {{ p.billing_months }}.</span> }</label>
-            <label class="fx-label">Billing period<select class="field mt-1 w-full" (change)="set('billing_months', +$any($event.target).value)">
-              @for (o of periods(); track o.value) { <option [value]="o.value" [selected]="o.value === p.billing_months">{{ o.label }}</option> }</select></label>
+            <label class="fx-label">{{ p.pricing === 'room' ? 'Price per room' : 'Price per property' }} a month<input class="field mt-1 w-full" type="number" step="0.01" min="0" [value]="p.price" (input)="set('price', $any($event.target).value)">
+</label>
+            <label class="fx-label">Invoiced<select class="field mt-1 w-full" (change)="set('billing_months', +$any($event.target).value)">
+              @for (o of periods(); track o.value) { <option [value]="o.value" [selected]="o.value === p.billing_months">{{ o.label }}</option> }</select>
+              @if (p.billing_months > 1) { <span class="mt-1 block text-xs font-normal text-slate-500">Each invoice: {{ money(+p.price * p.billing_months, p.currency) }} per {{ p.pricing === 'room' ? 'room' : 'property' }} ({{ per(p.billing_months) }}).</span> }</label>
             <label class="fx-label">Currency<input class="field mt-1 w-full uppercase" maxlength="3" [value]="p.currency" (input)="set('currency', $any($event.target).value.toUpperCase())"></label>
             <label class="fx-label">Free trial (days)<input class="field mt-1 w-full" type="number" min="0" [value]="p.trial_days" (input)="set('trial_days', +$any($event.target).value)"></label>
             <label class="fx-label">Setup fee (per property)<input class="field mt-1 w-full" type="number" step="0.01" min="0" [value]="p.setup_fee" (input)="set('setup_fee', $any($event.target).value)"></label>

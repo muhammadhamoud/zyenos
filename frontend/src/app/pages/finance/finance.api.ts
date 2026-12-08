@@ -61,6 +61,7 @@ export interface ContractDetail extends Omit<ContractRow, 'lines'> {
   values: Record<string, any>; editable: boolean; live: boolean; locked: string[];
   signed: { name: string; title: string; email: string; via: string; ip: string | null; on: string | null; file: string };
   end_reason: string; billed_until: string | null; sent_at: string | null; public_url: string; pdf_url: string;
+  totals: { month: string; invoice: string; term: string | null; months: number; term_months: number };
   organization_detail: { id: number; name: string; legal_name: string; signatory: string; signatory_email: string };
   properties: { id: number; name: string; code: string; is_active: boolean; total_rooms: number }[];
   lines: ContractLine[]; charges: ContractCharge[];

@@ -271,6 +271,45 @@ def credit_note_pdf(cn: CreditNote) -> bytes:
 
 
 # ---------------------------------------------------------------------------------------------- contract
+def _months(n: int) -> str:
+    return f'{n} month{"s" if n != 1 else ""}'
+
+
+def _totals_text(c: Contract) -> list[str]:
+    """The subscriptions and recurring fees a month, per invoice and for the term (before tax and free trials)."""
+    from .services import contract_totals, fmt_money
+    t = contract_totals(c)
+    if not t['month']:
+        return []
+    out = f'Together: {fmt_money(t["month"], c.currency)} a month'
+    if t['months'] > 1:
+        out += f', {fmt_money(t["invoice"], c.currency)} an invoice ({_months(t["months"])})'
+    if t['term']:
+        out += f', {fmt_money(t["term"], c.currency)} for the term ({_months(t["term_months"])})'
+    return [out + ', before tax and free trial days.']
+
+
+def _plan_inclusions(plan) -> list[tuple[str, list[str], bool]]:
+    """What a plan opens, by report group: (group name, its report names, whole group?). A whole-group item lists the
+    group's active reports; single-report items are gathered under their own group. Groups in their sort order."""
+    groups: dict[int, dict] = {}
+    for item in plan.items.all():
+        g = item.report_group if item.report_group_id else item.report.report_group
+        entry = groups.setdefault(g.pk, {'group': g, 'whole': False, 'reports': []})
+        if item.report_group_id:
+            entry['whole'] = True
+        else:
+            entry['reports'].append(item.report)
+    out = []
+    for e in sorted(groups.values(), key=lambda e: (e['group'].sort_order, e['group'].name)):
+        if e['whole']:
+            reports = [r for r in e['group'].reports.all() if r.is_active]
+        else:
+            reports = sorted(e['reports'], key=lambda r: (r.sort_order, r.name))
+        out.append((e['group'].name, [r.name for r in reports], e['whole']))
+    return out
+
+
 def contract_pdf(c: Contract) -> bytes:
     seller = seller_snapshot(BillingSettings.get())
     org = c.organization
@@ -290,9 +329,10 @@ def contract_pdf(c: Contract) -> bytes:
     story += [_boxes('PROVIDER', provider, 'CUSTOMER', customer)]
 
     story.append(P('1. Subscriptions', H2))
-    head = ['Property', 'Plan', 'From', f'Price per period ({c.currency})', 'Discount']
+    head = ['Property', 'Plan', 'From', f'Price a month ({c.currency})', 'Discount']
     rows = [[P(h, ParagraphStyle('th', parent=SMALL, fontName='Helvetica-Bold', textColor=colors.white)) for h in head]]
-    lines = list(c.lines.select_related('plan', 'property').prefetch_related('plan__items__report_group', 'plan__items__report'))
+    lines = list(c.lines.select_related('plan', 'property').prefetch_related(
+        'plan__items__report_group__reports', 'plan__items__report__report_group'))
     for line in lines:
         rows.append([P(line.property.name if line.property_id else 'All properties of the organization', BOLD),
                      P(line.plan.name), P(fmt_date(line.starts_on or c.starts_on) or 'Start'),
@@ -306,12 +346,26 @@ def contract_pdf(c: Contract) -> bytes:
     plans = {line.plan_id: line.plan for line in lines}
     if plans:
         story.append(P('2. What each plan includes', H2))
+        th = ParagraphStyle('th', parent=SMALL, fontName='Helvetica-Bold', textColor=colors.white)
         for plan in plans.values():
-            items = ', '.join(str(i) for i in plan.items.all()) or 'As agreed'
-            story.append(M(f'<b>{escape(plan.name)}</b>: {escape(items)}.', BASE))
-            for f in [x.strip() for x in plan.features.splitlines() if x.strip()]:
-                story.append(P(f'• {f}', SMALL))
-            story.append(Spacer(1, 3))
+            block = [P(plan.name, BOLD), Spacer(1, 2)]
+            groups = _plan_inclusions(plan)
+            if groups:
+                rows = [[P('Report group', th), P('Reports included', th)]]
+                for name, reports, whole in groups:
+                    label = M(f'<b>{escape(name)}</b>' + ('' if whole else '<br/><font size="7" color="#64748b">Selected reports only</font>'), BASE)
+                    listed = [P(f'• {r}', SMALL) for r in reports] or [P('All reports of the group', SMALL)]
+                    rows.append([label, listed])
+                t = Table(rows, colWidths=[58 * mm, 116 * mm], repeatRows=1)
+                t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), BRAND), ('LINEBELOW', (0, 1), (-1, -1), 0.4, LINE),
+                                       ('VALIGN', (0, 0), (-1, -1), 'TOP')]))
+                block.append(t)
+            else:
+                block.append(P('Reports as agreed.', SMALL))
+            features = [x.strip() for x in plan.features.splitlines() if x.strip()]
+            if features:
+                block += [Spacer(1, 3)] + [P(f'• {f}', SMALL) for f in features]
+            story += [KeepTogether(block), Spacer(1, 6)]
 
     charges = list(c.charges.select_related('property'))
     if charges:
@@ -319,7 +373,7 @@ def contract_pdf(c: Contract) -> bytes:
         rows = [[P(h, ParagraphStyle('th', parent=SMALL, fontName='Helvetica-Bold', textColor=colors.white))
                  for h in ('Fee', 'Billed', 'Qty', f'Amount ({c.currency})')]]
         for ch in charges:
-            rows.append([P(ch.description), P('Once' if ch.billing == Billing.ONE_TIME else 'Every period'),
+            rows.append([P(ch.description), P('Once' if ch.billing == Billing.ONE_TIME else 'Every month'),
                          P(f'{ch.quantity.normalize():f}', RIGHT), P(money(ch.amount), RIGHT)])
         t = Table(rows, colWidths=[96 * mm, 30 * mm, 16 * mm, 32 * mm], repeatRows=1)
         t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), BRAND), ('LINEBELOW', (0, 1), (-1, -1), 0.4, LINE)]))
@@ -328,7 +382,9 @@ def contract_pdf(c: Contract) -> bytes:
     story.append(P('4. Billing', H2))
     tax_name = seller.get('tax_name') or 'VAT'
     for text in (
-        f'Billing period: {c.get_billing_months_display().lower()}, invoiced {c.get_billing_timing_display().lower()}.',
+        f'Prices are per month. Billing period: {c.get_billing_months_display().lower()}, invoiced '
+        f'{c.get_billing_timing_display().lower()}; each invoice covers {_months(c.billing_months)} of the monthly prices.',
+        *_totals_text(c),
         f'Payment terms: {c.payment_terms_days} days from the invoice date. Prices exclude {tax_name}, charged at {c.tax_rate.normalize():f}%.',
         f'Term: {c.term_months} months{", renewed automatically for the same term unless ended in writing before its end" if c.auto_renew else ""}.',
         'Properties added or removed during a period are charged for their days in it. One-time fees are invoiced on signature.',

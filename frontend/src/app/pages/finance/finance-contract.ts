@@ -93,9 +93,9 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
         <div class="space-y-4 xl:col-span-2">
           <!-- subscriptions -->
           <div class="card">
-            <div class="toolbar"><h3 class="text-sm font-semibold">Subscriptions <span class="font-normal text-slate-500">(price per {{ d.billing_label.toLowerCase() }} period, {{ d.currency }})</span></h3></div>
+            <div class="toolbar"><h3 class="text-sm font-semibold">Subscriptions <span class="font-normal text-slate-500">(prices a month, {{ d.currency }}; invoiced {{ d.billing_label.toLowerCase() }})</span></h3></div>
             <div class="table-wrap"><table class="data-table">
-              <thead><tr><th>Property</th><th>Plan</th><th class="text-right">Rooms</th><th class="text-right">Price</th><th class="text-right">Amount</th><th class="text-right">Disc. %</th><th>From</th><th>Free until</th><th></th></tr></thead>
+              <thead><tr><th>Property</th><th>Plan</th><th class="text-right">Rooms</th><th class="text-right">Price a month</th><th class="text-right">Amount a month</th><th class="text-right">Disc. %</th><th>From</th><th>Free until</th><th></th></tr></thead>
               <tbody>
                 @for (l of d.lines; track l.id) {
                   <tr [class.opacity-50]="!l.is_active">
@@ -112,6 +112,14 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
                 } @empty { <tr><td colspan="9" class="text-center text-slate-500">No property on a plan yet.</td></tr> }
               </tbody>
             </table></div>
+            @if (d.totals.month !== '0.00') {
+              <div class="flex flex-wrap justify-end gap-x-6 gap-y-1 border-t border-slate-100 px-5 py-3 text-sm dark:border-slate-800">
+                <span>A month <b>{{ money(d.totals.month, d.currency) }}</b></span>
+                @if (d.totals.months > 1) { <span>Each invoice ({{ d.totals.months }} months) <b>{{ money(d.totals.invoice, d.currency) }}</b></span> }
+                @if (d.totals.term) { <span>Term ({{ d.totals.term_months }} months) <b>{{ money(d.totals.term, d.currency) }}</b></span> }
+                <span class="text-xs text-slate-500 self-center">before tax and free trial days</span>
+              </div>
+            }
             @if (d.status !== 'ended' && d.status !== 'cancelled') {
               <form class="grid gap-3 border-t border-slate-100 p-5 md:grid-cols-6 dark:border-slate-800" (submit)="addLine($event)">
                 <label class="fx-label md:col-span-2">Property<select class="field mt-1 w-full" name="property">
@@ -120,9 +128,9 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
                   @for (p of d.properties; track p.id) { <option [value]="p.id">{{ p.name }}{{ p.total_rooms ? ' · ' + p.total_rooms + ' rooms' : '' }}{{ p.is_active ? '' : ' (inactive)' }}</option> }
                 </select></label>
                 <label class="fx-label md:col-span-2">Plan<select class="field mt-1 w-full" name="plan" required>
-                  @for (p of d.choices.plans; track p.id) { @if (p.is_active) { <option [value]="p.id">{{ p.name }} · {{ money(p.price, p.currency) }}{{ p.per_room ? ' per room' : '' }} {{ p.billing_label.toLowerCase() }}</option> } }
+                  @for (p of d.choices.plans; track p.id) { @if (p.is_active) { <option [value]="p.id">{{ p.name }} · {{ money(p.price, p.currency) }}{{ p.per_room ? ' per room' : '' }} a month</option> } }
                 </select></label>
-                <label class="fx-label">Price (empty: the plan's)<input class="field mt-1 w-full" type="number" step="0.01" name="price"></label>
+                <label class="fx-label">Price a month (empty: the plan's)<input class="field mt-1 w-full" type="number" step="0.01" name="price"></label>
                 <label class="fx-label" title="Per-room plans only">Rooms (empty: the property's)<input class="field mt-1 w-full" type="number" step="any" min="1" name="rooms"></label>
                 <label class="fx-label">Discount %<input class="field mt-1 w-full" type="number" step="0.01" name="discount_pct" value="0"></label>
                 <label class="help-inline-check md:col-span-3"><input type="checkbox" name="with_fees" checked> Add the plan's setup and integration fees (one time)</label>
@@ -147,6 +155,14 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
                 } @empty { <tr><td colspan="6" class="text-center text-slate-500">No fee.</td></tr> }
               </tbody>
             </table></div>
+            @if (d.totals.month !== '0.00') {
+              <div class="flex flex-wrap justify-end gap-x-6 gap-y-1 border-t border-slate-100 px-5 py-3 text-sm dark:border-slate-800">
+                <span>A month <b>{{ money(d.totals.month, d.currency) }}</b></span>
+                @if (d.totals.months > 1) { <span>Each invoice ({{ d.totals.months }} months) <b>{{ money(d.totals.invoice, d.currency) }}</b></span> }
+                @if (d.totals.term) { <span>Term ({{ d.totals.term_months }} months) <b>{{ money(d.totals.term, d.currency) }}</b></span> }
+                <span class="text-xs text-slate-500 self-center">before tax and free trial days</span>
+              </div>
+            }
             @if (d.status !== 'ended' && d.status !== 'cancelled') {
               <form class="grid gap-3 border-t border-slate-100 p-5 md:grid-cols-6 dark:border-slate-800" (submit)="addCharge($event)">
                 <label class="fx-label md:col-span-2">From the price list<select class="field mt-1 w-full" name="fee" (change)="feeChosen($any($event.target).value)">
@@ -212,7 +228,7 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
                   @if (f[2] === 'area') { <textarea class="field mt-1 w-full" rows="3" [value]="vals()[f[0]] ?? ''" (input)="setVal(f[0], $any($event.target).value)"></textarea> }
                   @else if (f[2] === 'period') { <select class="field mt-1 w-full" [disabled]="locked(f[0])" (change)="setVal(f[0], +$any($event.target).value); saveTerms($event)">
                     @for (p of d.choices.periods; track p.value) { <option [value]="p.value" [selected]="p.value === vals()[f[0]]">{{ p.label }}</option> }</select>
-                    @if (!d.live) { <span class="mt-1 block text-xs font-normal text-slate-500">One invoice per period. Saved at once, and the plan prices follow: a monthly price × 12 for yearly.</span> } }
+                    @if (!d.live) { <span class="mt-1 block text-xs font-normal text-slate-500">How often it is invoiced (saved at once). Prices stay per month: a yearly invoice charges 12 months.</span> } }
                   @else if (f[2] === 'timing') { <select class="field mt-1 w-full" [disabled]="locked(f[0])" (change)="setVal(f[0], $any($event.target).value)">
                     @for (p of d.choices.timings; track p.value) { <option [value]="p.value" [selected]="p.value === vals()[f[0]]">{{ p.label }}</option> }</select> }
                   @else { <input class="field mt-1 w-full" [type]="f[2]" [step]="f[2] === 'number' ? 'any' : null" [disabled]="locked(f[0])" [value]="vals()[f[0]] ?? ''" (input)="setVal(f[0], $any($event.target).value)"> }

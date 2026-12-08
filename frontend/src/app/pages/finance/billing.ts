@@ -34,7 +34,7 @@ import { BillingData, FinanceApi, STATUS_BADGE, STATUS_LABEL, localToday, money 
           <div class="grid gap-4 px-5 pb-5 lg:grid-cols-3">
             <div class="lg:col-span-2">
               <table class="data-table">
-                <thead><tr><th>Property</th><th>Plan</th><th class="text-right">Price per period</th></tr></thead>
+                <thead><tr><th>Property</th><th>Plan</th><th class="text-right">Price a month</th></tr></thead>
                 <tbody>@for (s of c.subscriptions; track $index) {
                   <tr><td>{{ s.property }}@if (s.ends_on) { <span class="text-xs text-slate-500"> · ends {{ s.ends_on | date: 'd MMM y' }}</span> }</td><td>{{ s.plan }}</td>
                     <td class="text-right whitespace-nowrap">{{ money(s.amount, c.currency) }}@if (s.per_room) { <br><span class="text-xs text-slate-500">{{ +s.quantity }} rooms × {{ money(s.price, c.currency) }}</span> }@if (+s.discount_pct) { <span class="text-xs text-emerald-600"> −{{ +s.discount_pct }}%</span> }</td></tr>

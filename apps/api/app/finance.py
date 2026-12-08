@@ -90,9 +90,9 @@ class OverviewView(SiteOwnerView):
         for line in ContractLine.objects.filter(contract__status=Contract.Status.ACTIVE, is_active=True).select_related('contract', 'plan'):
             if line.ends_on and line.ends_on < today:
                 continue
-            mrr[line.contract.currency] += line.amount * (1 - line.discount_pct / 100) / line.contract.billing_months
+            mrr[line.contract.currency] += line.amount * (1 - line.discount_pct / 100)
         for ch in ContractCharge.objects.filter(contract__status=Contract.Status.ACTIVE, billing=Billing.RECURRING).select_related('contract'):
-            mrr[ch.contract.currency] += ch.amount * ch.quantity / ch.contract.billing_months
+            mrr[ch.contract.currency] += ch.amount * ch.quantity
         open_inv = Invoice.objects.filter(status__in=Invoice.OPEN)
         overdue = open_inv.filter(due_date__lt=today)
 
@@ -465,6 +465,7 @@ def _contract_detail(c: Contract) -> dict:
                      'starts_on': _d(ch.starts_on), 'ends_on': _d(ch.ends_on),
                      'invoice': ch.invoice.label if ch.invoice_id else '', 'invoice_id': ch.invoice_id}
                     for ch in c.charges.select_related('property', 'invoice')],
+        'totals': {k: (_m(v) if isinstance(v, Decimal) else v) for k, v in S.contract_totals(c).items()},
         'preview': {'period': [_d(p.period[0]), _d(p.period[1])] if p.period else None, 'on': _d(p.invoice_on),
                     'net': _m(p.net), 'total': _m(p.total),
                     'lines': [{'description': d.description, 'detail': d.detail, 'amount': _m(d.amounts()[0])}
@@ -507,14 +508,13 @@ class ContractView(SiteOwnerView):
             c.ends_on = S.term_end(c.starts_on, c.term_months)
         c.updated_by = request.user
         c.save()
-        if not c.is_live:
-            S.change_billing_period(c, old_months, user=request.user)
         if c.is_live:
             S.refresh_schedule(c)
         S.log('edited', 'Contract details saved.', contract=c, user=request.user)
         if not c.is_live and c.billing_months != old_months:
-            return Response({'message': f'Contract {c.number} saved: billed {c.get_billing_months_display().lower()}, '
-                                        f'prices now per {c.billing_months} month{"s" if c.billing_months > 1 else ""}.'})
+            n = c.billing_months
+            return Response({'message': f'Contract {c.number} saved: invoiced {c.get_billing_months_display().lower()}, '
+                                        f'each invoice covers {n} month{"s" if n > 1 else ""} (monthly prices × {n}).'})
         return Response({'message': f'Contract {c.number} saved.'})
 
 
@@ -550,7 +550,7 @@ class ContractLineView(SiteOwnerView):
             line.free_until = _date(request.data.get('free_until')) if 'free_until' in request.data else line.free_until
             line.save()
             rooms = f' per room × {line.quantity.normalize():f} rooms' if line.plan.per_room else ''
-            S.log('line_edited', f'{line}: {S.fmt_money(line.price, c.currency)}{rooms} per period, {line.discount_pct}% discount.',
+            S.log('line_edited', f'{line}: {S.fmt_money(line.price, c.currency)}{rooms} a month, {line.discount_pct}% discount.',
                   contract=c, user=request.user)
             return Response({'message': 'Subscription saved. The next invoice uses the new price.'})
         except S.FinanceError as exc:

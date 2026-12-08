@@ -40,7 +40,7 @@
 
   <div class="section"><h2>1. Subscriptions</h2>
     <div style="overflow-x:auto"><table class="lines">
-      <thead><tr><th>Property</th><th>Plan</th><th>From</th><th>Price per period ({{ c.currency }})</th><th>Discount</th></tr></thead>
+      <thead><tr><th>Property</th><th>Plan</th><th>From</th><th>Price a month ({{ c.currency }})</th><th>Discount</th></tr></thead>
       <tbody>{% for l in lines %}<tr><td><span class="desc">{% if l.property %}{{ l.property.name }}{% else %}All properties of the organization{% endif %}</span>{% if l.free_until %}<div class="detail">Free until {{ l.free_until|date:"j M Y" }}</div>{% endif %}</td>
         <td>{{ l.plan.name }}</td><td>{{ l.starts_on|date:"j M Y"|default:"Start" }}</td><td>{{ l.amount|floatformat:"2g" }}{% if l.plan.per_room %}<div class="detail">{{ l.rooms_label }} × {{ l.price|floatformat:"2g" }}</div>{% endif %}</td><td>{% if l.discount_pct %}{{ l.discount_pct.normalize }}%{% else %}–{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
@@ -55,12 +55,13 @@
 
   {% if charges %}<div class="section"><h2>3. Fees</h2>
     <table class="lines"><thead><tr><th>Fee</th><th>Billed</th><th>Qty</th><th>Amount ({{ c.currency }})</th></tr></thead>
-      <tbody>{% for ch in charges %}<tr><td>{{ ch.description }}</td><td>{% if ch.billing == 'one_time' %}Once{% else %}Every period{% endif %}</td><td>{{ ch.quantity.normalize }}</td><td>{{ ch.amount|floatformat:"2g" }}</td></tr>{% endfor %}</tbody></table>
+      <tbody>{% for ch in charges %}<tr><td>{{ ch.description }}</td><td>{% if ch.billing == 'one_time' %}Once{% else %}Every month{% endif %}</td><td>{{ ch.quantity.normalize }}</td><td>{{ ch.amount|floatformat:"2g" }}</td></tr>{% endfor %}</tbody></table>
   </div>{% endif %}
 
   <div class="section"><h2>4. Billing</h2>
     <ul class="note" style="white-space:normal;padding-left:18px">
-      <li>Billing period: {{ c.get_billing_months_display|lower }}, invoiced {{ c.get_billing_timing_display|lower }}.</li>
+      <li>Prices are per month. Billing period: {{ c.get_billing_months_display|lower }}, invoiced {{ c.get_billing_timing_display|lower }}; each invoice covers {{ c.billing_months }} month{{ c.billing_months|pluralize }} of the monthly prices.</li>
+      {% for t in totals_text %}<li>{{ t }}</li>{% endfor %}
       <li>Payment terms: {{ c.payment_terms_days }} days from the invoice date. Prices exclude {{ settings.tax_name }}, charged at {{ c.tax_rate.normalize }}%.</li>
       <li>Properties added or removed during a period are charged for their days in it. One-time fees are invoiced on signature.</li>
       <li>Invoices are sent to {{ c.billing_email|default:"the billing contact" }}{% if c.purchase_order %} (PO {{ c.purchase_order }}){% endif %}{% if settings.notice_days %}; you are told what each invoice will be {{ settings.notice_days }} days before it is issued{% endif %}.</li>

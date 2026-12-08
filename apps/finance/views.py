@@ -156,6 +156,7 @@ def contract_view(request, token):
     preview = services.preview_next(c) if c.status in (Contract.Status.SENT, *Contract.LIVE) else None
     ctx = {'c': c, 'site': _site(), 'logo_url': _logo_url(), 'seller': services.seller_snapshot(), 'lines': lines, 'plans': plans.values(),
            'charges': c.charges.select_related('property'), 'errors': errors, 'values': values,
+           'totals_text': pdf._totals_text(c),
            'preview': preview, 'settings': BillingSettings.get(),
            'invoices': c.invoices.exclude(status=Invoice.Status.DRAFT).order_by('-issue_date', '-id')[:24]}
     return _private(render(request, 'finance/public_contract.html', ctx))

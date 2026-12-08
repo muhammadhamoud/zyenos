@@ -1894,16 +1894,16 @@ class AppFinanceApiTests(TestCase):
         c = self.client_for(self.site)
         j = lambda url, body: c.post(url, body, content_type='application/json')   # noqa: E731
         self.assertEqual(j('/api/app/finance/settings/', {'company_name': 'Zyenos', 'tax_rate': '5', 'iban': 'AE07'}).status_code, 200)
-        r = j('/api/app/finance/plans/', {'code': 'pro', 'name': 'Pro', 'billing_months': 3, 'price': '9000',
+        r = j('/api/app/finance/plans/', {'code': 'pro', 'name': 'Pro', 'billing_months': 3, 'price': '3000',
                                           'currency': 'AED', 'setup_fee': '1000', 'integration_fee': '0', 'trial_days': 0,
                                           'min_term_months': 12, 'is_active': True, 'groups': [self.group.pk],
                                           'reports': [self.report.pk]})
         self.assertEqual(r.status_code, 200, r.content)
         plan = r.json()['id']
         plans = c.get('/api/app/finance/plans/').json()['plans']
-        self.assertEqual((plans[0]['code'], plans[0]['monthly'], len(plans[0]['items'])), ('PRO', '3000.00', 2))
+        self.assertEqual((plans[0]['code'], plans[0]['monthly'], len(plans[0]['items'])), ('PRO', '3000.00', 2))   # prices are a month
         r = j('/api/app/finance/fees/', {'code': 'invfee', 'name': 'Invoicing fee', 'kind': 'invoicing', 'billing': 'recurring',
-                                         'amount': '30', 'currency': 'AED', 'taxable': True, 'per_property': True, 'is_active': True})
+                                         'amount': '10', 'currency': 'AED', 'taxable': True, 'per_property': True, 'is_active': True})
         fee = r.json()['id']
         cid = j('/api/app/finance/contracts/', {'organization': self.org.pk}).json()['id']
         base = f'/api/app/finance/contracts/{cid}/'
@@ -1913,7 +1913,7 @@ class AppFinanceApiTests(TestCase):
         self.assertEqual(j(base + 'charges/', {'fee': fee, 'each_property': True}).json()['message'], '2 fees saved.')
         detail = c.get(base).json()
         self.assertEqual(len(detail['lines']), 2)
-        self.assertEqual(detail['preview']['net'], '18060.00')   # 2 x 9000 + 2 x 30
+        self.assertEqual(detail['preview']['net'], '18060.00')   # a quarter: (2 x 3000 + 2 x 10) x 3 months
         self.assertEqual(j(base + 'action/', {'action': 'send'}).status_code, 200)
         r = j(base + 'action/', {'action': 'sign', 'name': 'Jane Signer', 'title': 'GM'})
         self.assertEqual(r.status_code, 200, r.content)
@@ -1939,7 +1939,7 @@ class AppFinanceApiTests(TestCase):
         listed = c.get('/api/app/finance/invoices/', {'status': 'open'}).json()['invoices']
         self.assertIn(mid, [i['id'] for i in listed])
         ov = c.get('/api/app/finance/overview/').json()
-        self.assertEqual(ov['mrr']['AED'], '6020.00')   # (18000 + 60) / 3 months
+        self.assertEqual(ov['mrr']['AED'], '6020.00')   # 2 x 3000 + 2 x 10 a month
         self.assertTrue(j('/api/app/finance/run/', {'dry_run': True}).json()['dry_run'])
         # customers
         own = self.client_for(self.owner).get('/api/app/billing/').json()

@@ -229,30 +229,38 @@ class BillingFlowTests(TestCase):
 
     def test_yearly_billing_with_a_free_trial(self):
         from datetime import date
-        from apps.finance.models import Pricing
+        from apps.finance.models import ContractCharge, Pricing
         room = Plan.objects.create(code='ROOM', name='Per room', pricing=Pricing.ROOM, price=D('2'), trial_days=30)
         self.p1.total_rooms = 650
         self.p1.save()
         c = S.new_contract(self.org, starts_on=date(2026, 1, 1), term_months=12)
         line = S.add_line(c, plan=room, property=self.p1, with_fees=False)
-        self.assertEqual((c.billing_months, line.price), (1, D('2.00')))
-        # the draft is switched to yearly: the price per room follows (2.00 a month = 24.00 a year), and back again
+        ContractCharge.objects.create(contract=c, billing=Billing.RECURRING, description='Support', amount=D('10'))
+        # prices are a month and stay as they are when the contract is invoiced yearly
         c.billing_months = 12
         c.save()
-        S.change_billing_period(c, 1)
-        line.refresh_from_db()
-        self.assertEqual(line.price, D('24.00'))
-        # one invoice for the year; the 30 trial days (1-30 Jan) are not charged: 650 x 24.00 x 335 / 365
-        d = S.period_lines(c, date(2026, 1, 1), date(2026, 12, 31))[None][0]
-        self.assertEqual(d.amounts()[0], D('14317.81'))
-        self.assertIn('31 Jan 2026', d.detail)
-        self.assertIn('335 of 365 days charged (free trial to 30 Jan 2026)', d.detail)
-        self.assertIn('650 rooms × USD 2.00 a month per room × 12 months', d.detail)
-        c.billing_months = 1
-        c.save()
-        S.change_billing_period(c, 12)
         line.refresh_from_db()
         self.assertEqual(line.price, D('2.00'))
+        self.assertEqual(S.contract_totals(c), {'month': D('1310.00'), 'invoice': D('15720.00'), 'term': D('15720.00'),
+                                                'months': 12, 'term_months': 12})
+        # one invoice for the year: 650 rooms x 2.00 x 12 months, less the 30 trial days (1-30 Jan): x 335 / 365
+        lines = S.period_lines(c, date(2026, 1, 1), date(2026, 12, 31))[None]
+        d = next(x for x in lines if x.contract_line_id == line.pk)
+        self.assertEqual(d.amounts()[0], D('14317.81'))
+        self.assertIn('335 of 365 days charged (free trial to 30 Jan 2026)', d.detail)
+        self.assertIn('650 rooms × USD 2.00 a month per room × 12 months', d.detail)
+        fee = next(x for x in lines if x.contract_charge_id)
+        self.assertEqual(fee.amounts()[0], D('120.00'))   # 10.00 a month x 12
+        # no trial (from 1 Feb): the full year, 650 rooms at 24.00
+        line.free_until = None
+        line.save()
+        d = next(x for x in S.period_lines(c, date(2026, 1, 1), date(2026, 12, 31))[None] if x.contract_line_id == line.pk)
+        self.assertEqual((d.quantity, d.unit_price, d.amounts()[0]), (D('650'), D('24.00'), D('15600.00')))
+        # monthly: one month of it
+        c.billing_months = 1
+        c.save()
+        d = next(x for x in S.period_lines(c, date(2026, 1, 1), date(2026, 1, 31))[None] if x.contract_line_id == line.pk)
+        self.assertEqual(d.amounts()[0], D('1300.00'))
 
     def test_renewal_notice_once(self):
         c = self.contract(term_months=12)
@@ -395,6 +403,12 @@ class BillingFlowTests(TestCase):
         old = inv.public_token
         S.reset_link(inv)
         self.assertEqual(anon.get(f'/billing/invoice/{old}/').status_code, 404)
+
+    def test_contract_pdf_lists_plan_groups_and_reports(self):
+        from apps.finance import pdf
+        self.assertEqual(pdf._plan_inclusions(self.plan),
+                         [('Revenue', ['Daily'], True), ('Extra', ['Pickup'], False)])   # whole group, then only r2 of g2
+        self.assertTrue(pdf.contract_pdf(self.contract()).startswith(b'%PDF'))
 
     def test_customer_visibility(self):
         from apps.finance import access
