@@ -204,8 +204,14 @@ def period_lines(contract: Contract, start: date, end: date) -> dict:
         detail = _period_label(max(start, l_start), min(end, line.ends_on) if line.ends_on else end)
         if covered < days:
             detail += f' · {covered} of {days} days'
+        unit, qty = q2(line.price * fraction), Decimal('1')
+        if line.plan.per_room:
+            detail += f' · {line.quantity.normalize():f} rooms × {fmt_money(line.price, contract.currency)}'
+            # full period: rooms x price per room; part period: one amount (rounding the price per room first would be
+            # off by up to half a cent per room)
+            unit, qty = (line.price, line.quantity) if covered == days else (q2(line.price * line.quantity * fraction), Decimal('1'))
         out.setdefault(key(line.property_id), []).append(Draft(
-            description=f'{line.plan.name} subscription – {who}', unit_price=q2(line.price * fraction),
+            description=f'{line.plan.name} subscription – {who}', unit_price=unit, quantity=qty,
             kind=ChargeKind.SUBSCRIPTION, detail=detail, property_id=line.property_id,
             discount_pct=line.discount_pct, tax_rate=rate, contract_line_id=line.pk))
 
@@ -445,16 +451,31 @@ def new_contract(organization, *, user=None, **fields) -> Contract:
     return c
 
 
+def plan_rooms(contract: Contract, property=None) -> int:
+    """The rooms a per-room plan charges for: the property's total rooms, or every active property's for a line that
+    covers the whole organization."""
+    if property is not None:
+        return property.total_rooms or 0
+    return sum(contract.organization.properties.filter(is_active=True).values_list('total_rooms', flat=True))
+
+
 def add_line(contract: Contract, *, plan, property=None, price=None, discount_pct=ZERO, starts_on=None,
-             with_fees: bool = True, user=None) -> ContractLine:
+             with_fees: bool = True, rooms=None, user=None) -> ContractLine:
     """A property (or the whole organization) on a plan. With `with_fees`, the plan's setup and integration fees are
-    added as one-time charges, and its trial as free days."""
+    added as one-time charges, and its trial as free days. A per-room plan charges `rooms` rooms (default: the
+    property's total rooms)."""
     if contract.status in (Contract.Status.ENDED, Contract.Status.CANCELLED):
         raise FinanceError('This contract has ended.')
     if property is not None and property.organization_id != contract.organization_id:
         raise FinanceError('The property belongs to another organization.')
     if contract.lines.filter(property=property, plan=plan, is_active=True).exists():
         raise FinanceError('This property is already on this plan.')
+    quantity = Decimal('1')
+    if plan.per_room:
+        quantity = Decimal(str(rooms)) if rooms not in (None, '') else Decimal(plan_rooms(contract, property))
+        if quantity <= 0:
+            who = property.name if property is not None else 'this organization'
+            raise FinanceError(f'{plan.name} is priced per room: give the number of rooms ({who} has none recorded).')
     if contract.status in Contract.EDITABLE and not contract.lines.exists():
         # the first plan of a draft sets how it is billed (changed on the contract afterwards if needed)
         contract.billing_months, contract.currency = plan.billing_months, plan.currency
@@ -463,7 +484,7 @@ def add_line(contract: Contract, *, plan, property=None, price=None, discount_pc
         price = plan.price if plan.billing_months == contract.billing_months else             plan.price / plan.billing_months * contract.billing_months
     start = starts_on or (today() if contract.is_live else None)
     line = ContractLine.objects.create(
-        contract=contract, property=property, plan=plan, price=q2(price),
+        contract=contract, property=property, plan=plan, price=q2(price), quantity=quantity,
         discount_pct=discount_pct or ZERO, starts_on=start,
         free_until=((start or contract.starts_on or today()) + timedelta(days=plan.trial_days - 1)) if plan.trial_days else None)
     if with_fees:
@@ -475,7 +496,8 @@ def add_line(contract: Contract, *, plan, property=None, price=None, discount_pc
                     description=f'{label} – {property.name if property else "organization"} ({plan.name})',
                     bill_on=today() if contract.is_live else None)
     who = property.name if property else 'the whole organization'
-    log('line_added', f'{who} added on {plan.name} at {fmt_money(line.price, contract.currency)} per period.',
+    per = f' per room × {quantity.normalize():f} rooms' if plan.per_room else ''
+    log('line_added', f'{who} added on {plan.name} at {fmt_money(line.price, contract.currency)}{per} per period.',
         contract=contract, user=user)
     if contract.is_live:
         from . import access

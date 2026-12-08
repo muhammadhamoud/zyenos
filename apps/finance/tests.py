@@ -203,6 +203,30 @@ class BillingFlowTests(TestCase):
         self.assertEqual(c.status, 'ended')
         self.assertEqual(self.reports_of(self.viewer), set())
 
+    def test_per_room_plan(self):
+        from datetime import date
+        from apps.finance.models import Pricing
+        room = Plan.objects.create(code='ROOM', name='Per room', pricing=Pricing.ROOM, price=D('2'))
+        self.p1.total_rooms = 650
+        self.p1.save()
+        c = S.new_contract(self.org, starts_on=date(2026, 1, 1))
+        line = S.add_line(c, plan=room, property=self.p1)
+        self.assertEqual((line.quantity, line.amount), (D('650'), D('1300.00')))
+        with self.assertRaisesMessage(S.FinanceError, 'priced per room'):
+            S.add_line(c, plan=room, property=self.p2)          # no rooms recorded and none given
+        other = S.add_line(c, plan=room, property=self.p2, rooms=101)
+        self.assertEqual(other.amount, D('202.00'))
+        # a full month: 650 rooms x 2.00
+        d = S.period_lines(c, date(2026, 1, 1), date(2026, 1, 31))[None]
+        mine = next(x for x in d if x.contract_line_id == line.pk)
+        self.assertEqual((mine.quantity, mine.unit_price, mine.amounts()[0]), (D('650'), D('2'), D('1300.00')))
+        self.assertIn('650 rooms', mine.detail)
+        # part of a month (from the 17th: 15 of 31 days): one amount, rounded once
+        line.starts_on = date(2026, 1, 17)
+        line.save()
+        mine = next(x for x in S.period_lines(c, date(2026, 1, 1), date(2026, 1, 31))[None] if x.contract_line_id == line.pk)
+        self.assertEqual((mine.quantity, mine.amounts()[0]), (D('1'), D('629.03')))   # 1300 x 15 / 31
+
     def test_renewal_notice_once(self):
         c = self.contract(term_months=12)
         S.sign_contract(c, name='Jane')

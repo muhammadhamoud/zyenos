@@ -41,7 +41,7 @@
     <div style="overflow-x:auto"><table class="lines">
       <thead><tr><th>Property</th><th>Plan</th><th>From</th><th>Price per period ({{ c.currency }})</th><th>Discount</th></tr></thead>
       <tbody>{% for l in lines %}<tr><td><span class="desc">{% if l.property %}{{ l.property.name }}{% else %}All properties of the organization{% endif %}</span>{% if l.free_until %}<div class="detail">Free until {{ l.free_until|date:"j M Y" }}</div>{% endif %}</td>
-        <td>{{ l.plan.name }}</td><td>{{ l.starts_on|date:"j M Y"|default:"Start" }}</td><td>{{ l.price|floatformat:"2g" }}</td><td>{% if l.discount_pct %}{{ l.discount_pct.normalize }}%{% else %}–{% endif %}</td></tr>{% endfor %}</tbody>
+        <td>{{ l.plan.name }}</td><td>{{ l.starts_on|date:"j M Y"|default:"Start" }}</td><td>{{ l.amount|floatformat:"2g" }}{% if l.plan.per_room %}<div class="detail">{{ l.rooms_label }} × {{ l.price|floatformat:"2g" }}</div>{% endif %}</td><td>{% if l.discount_pct %}{{ l.discount_pct.normalize }}%{% else %}–{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
   </div>
 

@@ -95,19 +95,21 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
           <div class="card">
             <div class="toolbar"><h3 class="text-sm font-semibold">Subscriptions <span class="font-normal text-slate-500">(price per {{ d.billing_label.toLowerCase() }} period, {{ d.currency }})</span></h3></div>
             <div class="table-wrap"><table class="data-table">
-              <thead><tr><th>Property</th><th>Plan</th><th class="text-right">Price</th><th class="text-right">Disc. %</th><th>From</th><th>Free until</th><th></th></tr></thead>
+              <thead><tr><th>Property</th><th>Plan</th><th class="text-right">Rooms</th><th class="text-right">Price</th><th class="text-right">Amount</th><th class="text-right">Disc. %</th><th>From</th><th>Free until</th><th></th></tr></thead>
               <tbody>
                 @for (l of d.lines; track l.id) {
                   <tr [class.opacity-50]="!l.is_active">
                     <td class="font-medium">{{ l.property_name }}@if (l.ends_on) { <br><span class="text-xs text-slate-500">ends {{ l.ends_on | date: 'd MMM y' }}</span> }</td>
                     <td>{{ l.plan_name }}</td>
-                    <td class="text-right"><input class="field w-28 text-right" type="number" step="0.01" [value]="l.price" [disabled]="!l.is_active" (change)="saveLine(l.id, { price: $any($event.target).value })"></td>
+                    <td class="text-right">@if (l.per_room) { <input class="field w-24 text-right" type="number" step="any" min="1" [value]="l.quantity" [disabled]="!l.is_active" title="Rooms charged" (change)="saveLine(l.id, { quantity: $any($event.target).value })"> } @else { <span class="text-slate-400">–</span> }</td>
+                    <td class="text-right"><input class="field w-28 text-right" type="number" step="0.01" [value]="l.price" [disabled]="!l.is_active" [title]="l.per_room ? 'Per room' : 'Per property'" (change)="saveLine(l.id, { price: $any($event.target).value })">@if (l.per_room) { <br><span class="text-xs text-slate-500">per room</span> }</td>
+                    <td class="text-right whitespace-nowrap">{{ money(l.amount, d.currency) }}</td>
                     <td class="text-right"><input class="field w-20 text-right" type="number" step="0.01" [value]="l.discount_pct" [disabled]="!l.is_active" (change)="saveLine(l.id, { discount_pct: $any($event.target).value })"></td>
                     <td class="whitespace-nowrap text-sm">{{ l.starts_on ? (l.starts_on | date: 'd MMM y') : 'Start' }}</td>
                     <td class="whitespace-nowrap text-sm">{{ l.free_until ? (l.free_until | date: 'd MMM y') : '–' }}</td>
                     <td class="text-right">@if (l.is_active) { <button type="button" class="btn btn-ghost btn-sm btn-icon text-rose-600" [title]="d.editable ? 'Remove' : 'End this subscription today'" (click)="removeLine(l.id, l.property_name)"><i class="fas" [class]="d.editable ? 'fa-trash' : 'fa-stop'"></i></button> }</td>
                   </tr>
-                } @empty { <tr><td colspan="7" class="text-center text-slate-500">No property on a plan yet.</td></tr> }
+                } @empty { <tr><td colspan="9" class="text-center text-slate-500">No property on a plan yet.</td></tr> }
               </tbody>
             </table></div>
             @if (d.status !== 'ended' && d.status !== 'cancelled') {
@@ -115,14 +117,15 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
                 <label class="fx-label md:col-span-2">Property<select class="field mt-1 w-full" name="property">
                   <option value="__all">Each property not on this plan yet</option>
                   <option value="">The whole organization (one price, properties added later included)</option>
-                  @for (p of d.properties; track p.id) { <option [value]="p.id">{{ p.name }}{{ p.is_active ? '' : ' (inactive)' }}</option> }
+                  @for (p of d.properties; track p.id) { <option [value]="p.id">{{ p.name }}{{ p.total_rooms ? ' · ' + p.total_rooms + ' rooms' : '' }}{{ p.is_active ? '' : ' (inactive)' }}</option> }
                 </select></label>
                 <label class="fx-label md:col-span-2">Plan<select class="field mt-1 w-full" name="plan" required>
-                  @for (p of d.choices.plans; track p.id) { @if (p.is_active) { <option [value]="p.id">{{ p.name }} · {{ money(p.price, p.currency) }} {{ p.billing_label.toLowerCase() }}</option> } }
+                  @for (p of d.choices.plans; track p.id) { @if (p.is_active) { <option [value]="p.id">{{ p.name }} · {{ money(p.price, p.currency) }}{{ p.per_room ? ' per room' : '' }} {{ p.billing_label.toLowerCase() }}</option> } }
                 </select></label>
                 <label class="fx-label">Price (empty: the plan's)<input class="field mt-1 w-full" type="number" step="0.01" name="price"></label>
+                <label class="fx-label" title="Per-room plans only">Rooms (empty: the property's)<input class="field mt-1 w-full" type="number" step="any" min="1" name="rooms"></label>
                 <label class="fx-label">Discount %<input class="field mt-1 w-full" type="number" step="0.01" name="discount_pct" value="0"></label>
-                <label class="help-inline-check md:col-span-4"><input type="checkbox" name="with_fees" checked> Add the plan's setup and integration fees (one time)</label>
+                <label class="help-inline-check md:col-span-3"><input type="checkbox" name="with_fees" checked> Add the plan's setup and integration fees (one time)</label>
                 <div class="md:col-span-2 md:text-right"><button class="btn btn-primary btn-sm" type="submit" [disabled]="busy() || !d.choices.plans.length"><i class="fas fa-plus"></i> Add subscription</button></div>
                 @if (!d.choices.plans.length) { <p class="text-sm text-slate-500 md:col-span-6">Create a plan first on <a routerLink="/finance/plans" class="link">Plans</a>.</p> }
               </form>
@@ -315,7 +318,7 @@ export class FinanceContractPage {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
     const f = Object.fromEntries(new FormData(form)) as Record<string, any>;
-    const body: Record<string, any> = { plan: f['plan'], price: f['price'] || null, discount_pct: f['discount_pct'] || 0, with_fees: !!f['with_fees'] };
+    const body: Record<string, any> = { plan: f['plan'], price: f['price'] || null, rooms: f['rooms'] || null, discount_pct: f['discount_pct'] || 0, with_fees: !!f['with_fees'] };
     if (f['property'] === '__all') body['all_properties'] = true; else body['property'] = f['property'] || null;
     this.run(this.api.saveLine(+this.id(), body), () => form.reset());
   }

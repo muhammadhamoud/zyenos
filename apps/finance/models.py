@@ -48,6 +48,11 @@ class BillingPeriod(models.IntegerChoices):
     ANNUAL = 12, 'Yearly'
 
 
+class Pricing(models.TextChoices):
+    PROPERTY = 'property', 'Per property'
+    ROOM = 'room', 'Per room'
+
+
 class ChargeKind(models.TextChoices):
     SUBSCRIPTION = 'subscription', 'Subscription'
     SETUP = 'setup', 'Setup fee'
@@ -163,13 +168,15 @@ class Fee(TimeStampedModel, ActivatableModel, SortableModel):
 
 
 class Plan(TimeStampedModel, ActivatableModel, SortableModel):
-    """A subscription plan: price per property per billing period, and what it opens (PlanItem)."""
+    """A subscription plan: a price per property (or per room) per billing period, and what it opens (PlanItem)."""
     code = models.CharField(max_length=30, unique=True)
     name = models.CharField(max_length=120)
     description = models.TextField(blank=True)
     features = models.TextField(blank=True, help_text='One per line, shown on the contract.')
     billing_months = models.PositiveSmallIntegerField(choices=BillingPeriod.choices, default=BillingPeriod.MONTHLY)
-    price = money(help_text='Per property per billing period.')
+    pricing = models.CharField(max_length=10, choices=Pricing.choices, default=Pricing.PROPERTY,
+                               help_text="Per room: the price is per room, times the property's rooms.")
+    price = money(help_text='Per property (or per room) per billing period.')
     currency = models.CharField(max_length=3, default='USD')
     setup_fee = money(help_text='Suggested one-time setup fee per property (added to the contract).')
     integration_fee = money(help_text='Suggested one-time integration fee per property (added to the contract).')
@@ -182,6 +189,14 @@ class Plan(TimeStampedModel, ActivatableModel, SortableModel):
 
     def __str__(self):
         return self.name
+
+    @property
+    def per_room(self) -> bool:
+        return self.pricing == Pricing.ROOM
+
+    @property
+    def unit(self) -> str:
+        return 'room' if self.per_room else 'property'
 
     @property
     def monthly_price(self) -> Decimal:
@@ -287,7 +302,9 @@ class ContractLine(TimeStampedModel, ActivatableModel):
     contract = models.ForeignKey(Contract, on_delete=models.CASCADE, related_name='lines')
     property = models.ForeignKey('propertycore.Property', on_delete=models.PROTECT, null=True, blank=True, related_name='contract_lines')
     plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name='contract_lines')
-    price = money(help_text="Per billing period, in the contract's currency.")
+    price = money(help_text="Per billing period, in the contract's currency (per room for a per-room plan).")
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('1'),
+                                   help_text='Rooms, for a per-room plan (1 otherwise).')
     discount_pct = models.DecimalField(max_digits=5, decimal_places=2, default=ZERO)
     starts_on = models.DateField(null=True, blank=True, help_text='Empty = the contract start.')
     ends_on = models.DateField(null=True, blank=True)
@@ -299,6 +316,15 @@ class ContractLine(TimeStampedModel, ActivatableModel):
 
     def __str__(self):
         return f'{self.property.name if self.property_id else "Whole organization"}: {self.plan.name}'
+
+    @builtins.property
+    def amount(self) -> Decimal:
+        """Per billing period, before the discount: price x rooms (x 1 for a per-property plan)."""
+        return (self.price * self.quantity).quantize(Decimal('0.01'))
+
+    @builtins.property
+    def rooms_label(self) -> str:
+        return f'{self.quantity.normalize():f} rooms' if self.plan.per_room else ''
 
 
 class ContractCharge(TimeStampedModel):

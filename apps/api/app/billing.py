@@ -56,6 +56,7 @@ class BillingView(AppAPIView):
                 'public_url': notify.public_url(c), 'pdf_url': notify.pdf_url(c),
                 'subscriptions': [{'property': l.property.name if l.property_id else 'All properties', 'plan': l.plan.name,
                                    'price': str(S.q2(l.price)), 'discount_pct': str(l.discount_pct),
+                                   'per_room': l.plan.per_room, 'quantity': f'{l.quantity.normalize():f}', 'amount': str(l.amount),
                                    'ends_on': _d(l.ends_on)} for l in c.lines.all() if l.is_active],
                 'next': ({'on': _d(p.invoice_on), 'period': [_d(p.period[0]), _d(p.period[1])], 'total': str(p.total)}
                          if p and p.period else None),

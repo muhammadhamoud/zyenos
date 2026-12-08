@@ -39,7 +39,7 @@ from rest_framework.response import Response
 from apps.api.app.paging import page_of
 from apps.api.app.report_admin import SiteOwnerView, _errors
 from apps.finance import engine, notify, services as S
-from apps.finance.models import (ZERO, Billing, BillingEvent, BillingPeriod, BillingSettings, ChargeKind, Contract,
+from apps.finance.models import (ZERO, Billing, BillingEvent, BillingPeriod, BillingSettings, ChargeKind, Contract, Pricing,
                                  ContractCharge, ContractLine, Fee, Invoice, InvoiceLine, Payment, Plan, PlanItem)
 
 PER_PAGE = 50
@@ -87,10 +87,10 @@ class OverviewView(SiteOwnerView):
         today = timezone.localdate()
         month_start = today.replace(day=1)
         mrr: dict = defaultdict(Decimal)
-        for line in ContractLine.objects.filter(contract__status=Contract.Status.ACTIVE, is_active=True).select_related('contract'):
+        for line in ContractLine.objects.filter(contract__status=Contract.Status.ACTIVE, is_active=True).select_related('contract', 'plan'):
             if line.ends_on and line.ends_on < today:
                 continue
-            mrr[line.contract.currency] += line.price * (1 - line.discount_pct / 100) / line.contract.billing_months
+            mrr[line.contract.currency] += line.amount * (1 - line.discount_pct / 100) / line.contract.billing_months
         for ch in ContractCharge.objects.filter(contract__status=Contract.Status.ACTIVE, billing=Billing.RECURRING).select_related('contract'):
             mrr[ch.contract.currency] += ch.amount * ch.quantity / ch.contract.billing_months
         open_inv = Invoice.objects.filter(status__in=Invoice.OPEN)
@@ -270,17 +270,25 @@ class FeesView(SiteOwnerView):
 class PlanForm(OptionalOrderForm):
     class Meta:
         model = Plan
-        fields = ['code', 'name', 'description', 'features', 'billing_months', 'price', 'currency', 'setup_fee',
+        fields = ['code', 'name', 'description', 'features', 'billing_months', 'pricing', 'price', 'currency', 'setup_fee',
                   'integration_fee', 'trial_days', 'min_term_months', 'sort_order', 'is_active']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['pricing'].required = False
 
     def clean_code(self):
         return (self.cleaned_data['code'] or '').strip().upper()
+
+    def clean_pricing(self):
+        return self.cleaned_data.get('pricing') or Pricing.PROPERTY
 
 
 def _plan(p: Plan, counts=None) -> dict:
     items = list(p.items.all())
     return {'id': p.pk, 'code': p.code, 'name': p.name, 'description': p.description, 'features': p.features,
             'billing_months': p.billing_months, 'billing_label': p.get_billing_months_display(), 'price': _m(p.price),
+            'pricing': p.pricing, 'pricing_label': p.get_pricing_display(), 'unit': p.unit,
             'monthly': _m(p.monthly_price), 'currency': p.currency, 'setup_fee': _m(p.setup_fee),
             'integration_fee': _m(p.integration_fee), 'trial_days': p.trial_days, 'min_term_months': p.min_term_months,
             'sort_order': p.sort_order, 'is_active': p.is_active,
@@ -299,7 +307,7 @@ class PlansView(SiteOwnerView):
             'groups': [{'id': g.pk, 'name': g.name, 'icon': g.icon or 'fa-folder', 'color': (g.color or 'sky').strip(),
                         'reports': [{'id': r.pk, 'name': r.name} for r in g.reports.order_by('sort_order', 'name')]}
                        for g in ReportGroup.objects.order_by('sort_order', 'name').prefetch_related('reports')],
-            'periods': _choices(BillingPeriod.choices), 'currency': BillingSettings.get().currency,
+            'periods': _choices(BillingPeriod.choices), 'pricings': _choices(Pricing.choices), 'currency': BillingSettings.get().currency,
             'single_reports': PowerBIReport.objects.count(),
         })
 
@@ -384,7 +392,7 @@ class ContractsView(SiteOwnerView):
 def _contract_detail(c: Contract) -> dict:
     from apps.powerbi.embedded.models import PowerBIReport  # noqa: F401  (plans name their reports)
     p = S.preview_next(c)
-    props = list(c.organization.properties.order_by('name').values('id', 'name', 'code', 'is_active'))
+    props = list(c.organization.properties.order_by('name').values('id', 'name', 'code', 'is_active', 'total_rooms'))
     lines = c.lines.select_related('plan', 'property').order_by('-is_active', 'property__name', 'id')
     return {
         **_contract_row(c),
@@ -400,6 +408,7 @@ def _contract_detail(c: Contract) -> dict:
         'properties': props,
         'lines': [{'id': l.pk, 'property': l.property_id, 'property_name': l.property.name if l.property_id else 'Whole organization',
                    'plan': l.plan_id, 'plan_name': l.plan.name, 'price': _m(l.price), 'discount_pct': str(l.discount_pct),
+                   'per_room': l.plan.per_room, 'quantity': f'{l.quantity.normalize():f}', 'amount': _m(l.amount),
                    'starts_on': _d(l.starts_on), 'ends_on': _d(l.ends_on), 'free_until': _d(l.free_until),
                    'is_active': l.is_active} for l in lines],
         'charges': [{'id': ch.pk, 'description': ch.description, 'kind': ch.kind, 'kind_label': ch.get_kind_display(),
@@ -420,7 +429,7 @@ def _contract_detail(c: Contract) -> dict:
 
 def _choices_for_contract() -> dict:
     return {
-        'plans': [{'id': p.pk, 'name': p.name, 'price': _m(p.price), 'currency': p.currency,
+        'plans': [{'id': p.pk, 'name': p.name, 'price': _m(p.price), 'currency': p.currency, 'per_room': p.per_room,
                    'billing_label': p.get_billing_months_display(), 'setup_fee': _m(p.setup_fee),
                    'integration_fee': _m(p.integration_fee), 'trial_days': p.trial_days, 'is_active': p.is_active}
                   for p in Plan.objects.all()],
@@ -472,16 +481,23 @@ class ContractLineView(SiteOwnerView):
                     S.add_line(c, plan=plan, property=p, price=request.data.get('price'),
                                discount_pct=_dec(request.data.get('discount_pct')),
                                starts_on=_date(request.data.get('starts_on')),
-                               with_fees=bool(request.data.get('with_fees', True)), user=request.user)
+                               with_fees=bool(request.data.get('with_fees', True)),
+                               rooms=request.data.get('rooms') if prop is not None and len(props) == 1 else None, user=request.user)
                 return Response({'message': f'{len(props)} subscription{"s" if len(props) != 1 else ""} added.'})
             line = get_object_or_404(ContractLine, pk=lid, contract=c)
             line.price = S.q2(_dec(request.data.get('price'), line.price))
             line.discount_pct = _dec(request.data.get('discount_pct'), line.discount_pct)
+            if line.plan.per_room and request.data.get('quantity') not in (None, ''):
+                qty = _dec(request.data.get('quantity'), line.quantity)
+                if qty <= 0:
+                    raise S.FinanceError('Give the number of rooms (more than 0).')
+                line.quantity = qty
             if c.status in Contract.EDITABLE or not c.billed_until:
                 line.starts_on = _date(request.data.get('starts_on')) if 'starts_on' in request.data else line.starts_on
             line.free_until = _date(request.data.get('free_until')) if 'free_until' in request.data else line.free_until
             line.save()
-            S.log('line_edited', f'{line}: {S.fmt_money(line.price, c.currency)} per period, {line.discount_pct}% discount.',
+            rooms = f' per room × {line.quantity.normalize():f} rooms' if line.plan.per_room else ''
+            S.log('line_edited', f'{line}: {S.fmt_money(line.price, c.currency)}{rooms} per period, {line.discount_pct}% discount.',
                   contract=c, user=request.user)
             return Response({'message': 'Subscription saved. The next invoice uses the new price.'})
         except S.FinanceError as exc:

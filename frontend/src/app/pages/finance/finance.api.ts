@@ -33,7 +33,7 @@ export interface Fee {
 }
 export interface Plan {
   id: number | null; code: string; name: string; description: string; features: string; billing_months: number;
-  billing_label?: string; price: string; monthly?: string; currency: string; setup_fee: string; integration_fee: string;
+  billing_label?: string; pricing: string; pricing_label?: string; unit?: string; price: string; monthly?: string; currency: string; setup_fee: string; integration_fee: string;
   trial_days: number; min_term_months: number; sort_order: number; is_active: boolean; groups: number[]; reports: number[];
   items?: string[]; subscriptions?: number;
 }
@@ -46,7 +46,7 @@ export interface ContractRow {
 }
 export interface ContractLine {
   id: number; property: number | null; property_name: string; plan: number; plan_name: string; price: string;
-  discount_pct: string; starts_on: string | null; ends_on: string | null; free_until: string | null; is_active: boolean;
+  per_room: boolean; quantity: string; amount: string; discount_pct: string; starts_on: string | null; ends_on: string | null; free_until: string | null; is_active: boolean;
 }
 export interface ContractCharge {
   id: number; description: string; kind: string; kind_label: string; billing: string; billing_label: string;
@@ -58,12 +58,12 @@ export interface ContractDetail extends Omit<ContractRow, 'lines'> {
   signed: { name: string; title: string; email: string; via: string; ip: string | null; on: string | null; file: string };
   end_reason: string; billed_until: string | null; sent_at: string | null; public_url: string; pdf_url: string;
   organization_detail: { id: number; name: string; legal_name: string; signatory: string; signatory_email: string };
-  properties: { id: number; name: string; code: string; is_active: boolean }[];
+  properties: { id: number; name: string; code: string; is_active: boolean; total_rooms: number }[];
   lines: ContractLine[]; charges: ContractCharge[];
   preview: { period: [string, string] | null; on: string | null; net: string; total: string; lines: { description: string; detail: string; amount: string }[] };
   invoices: InvoiceRow[]; events: FinEvent[];
   choices: {
-    plans: { id: number; name: string; price: string; currency: string; billing_label: string; setup_fee: string; integration_fee: string; trial_days: number; is_active: boolean }[];
+    plans: { id: number; name: string; price: string; currency: string; per_room: boolean; billing_label: string; setup_fee: string; integration_fee: string; trial_days: number; is_active: boolean }[];
     fees: Fee[]; periods: Choice[]; timings: Choice[]; kinds: Choice[]; billings: Choice[];
   };
 }
@@ -87,7 +87,7 @@ export interface BillingData {
     id: number; number: string; title: string; organization: string; status: string; status_label: string; currency: string;
     billing_label: string; timing: string; payment_terms_days: number; starts_on: string | null; ends_on: string | null;
     auto_renew: boolean; billing_email: string; signed_on: string | null; public_url: string; pdf_url: string;
-    subscriptions: { property: string; plan: string; price: string; discount_pct: string; ends_on: string | null }[];
+    subscriptions: { property: string; plan: string; price: string; per_room: boolean; quantity: string; amount: string; discount_pct: string; ends_on: string | null }[];
     next: { on: string; period: [string, string]; total: string } | null;
   }[];
   totals: { currency: string; open: string; overdue: string }[];
@@ -114,7 +114,7 @@ export class FinanceApi {
   fees() { return this.http.get<{ fees: Fee[]; kinds: Choice[]; billings: Choice[]; currency: string }>(`${B}/fees/`); }
   saveFee(f: Fee) { return this.http.post<Msg>(`${B}/fees/${f.id ? f.id + '/' : ''}`, f); }
   deleteFee(id: number) { return this.http.delete<Msg>(`${B}/fees/${id}/`); }
-  plans() { return this.http.get<{ plans: Plan[]; groups: CatalogGroup[]; periods: Choice[]; currency: string }>(`${B}/plans/`); }
+  plans() { return this.http.get<{ plans: Plan[]; groups: CatalogGroup[]; periods: Choice[]; pricings: Choice[]; currency: string }>(`${B}/plans/`); }
   savePlan(p: Plan) { return this.http.post<Msg>(`${B}/plans/${p.id ? p.id + '/' : ''}`, p); }
   deletePlan(id: number) { return this.http.delete<Msg>(`${B}/plans/${id}/`); }
   contracts(params: Record<string, string>) {

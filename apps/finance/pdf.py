@@ -273,7 +273,8 @@ def contract_pdf(c: Contract) -> bytes:
     for line in lines:
         rows.append([P(line.property.name if line.property_id else 'All properties of the organization', BOLD),
                      P(line.plan.name), P(fmt_date(line.starts_on or c.starts_on) or 'Start'),
-                     P(money(line.price), RIGHT), P(f'{line.discount_pct.normalize():f}%' if line.discount_pct else '–', RIGHT)])
+                     M(f'{money(line.amount)}<br/><font size="7" color="#64748b">{line.rooms_label} × {money(line.price)}</font>'
+                       if line.plan.per_room else money(line.price), RIGHT), P(f'{line.discount_pct.normalize():f}%' if line.discount_pct else '–', RIGHT)])
     t = Table(rows, colWidths=[52 * mm, 40 * mm, 24 * mm, 36 * mm, 22 * mm], repeatRows=1)
     t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), BRAND), ('LINEBELOW', (0, 1), (-1, -1), 0.4, LINE),
                            ('VALIGN', (0, 0), (-1, -1), 'TOP')]))

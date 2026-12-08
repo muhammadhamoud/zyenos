@@ -7,6 +7,7 @@ exist, or is not selected anywhere, is skipped.
     Enterprise     every selected group (monthly and yearly)
     add-ons        one group each, no setup fees (Benchmarking, Owner & Asset, Profitability & Cost)
     Daily Flash    a single report, to show a single-report plan
+    per room       Starter and Enterprise priced per room per month (USD 2 and 4), times each property's rooms
 
 Prices are in the billing settings' currency. Safe to run again: a plan's settings and reports are set again from
 the lists below (by code), other plans are left alone.
@@ -20,7 +21,7 @@ from decimal import Decimal as D
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from apps.finance.models import BillingPeriod, BillingSettings, Plan, PlanItem
+from apps.finance.models import BillingPeriod, BillingSettings, Plan, PlanItem, Pricing
 from apps.powerbi.embedded.models import PowerBIReport, PropertyReportGroupSubscription, ReportGroup
 
 STARTER = ['Executive Overview', 'Strategies & Activities', 'Booking Pace & Pickup', 'Forecast & Budget']
@@ -30,6 +31,7 @@ COMMERCIAL = STARTER + ['Business Mix', 'Distribution & Channels', 'Accounts & P
 ALL = None   # every selected group
 
 # code, name, period, price, setup, integration, trial days, min term, groups, single reports, description, features
+# (pricing: per property, unless the code ends in -ROOM)
 PLANS = [
     ('STARTER', 'Starter', BillingPeriod.MONTHLY, D('300'), D('750'), D('750'), 14, 12, STARTER, [],
      'The core revenue view for one hotel.',
@@ -51,6 +53,12 @@ PLANS = [
      ['Profitability & Cost'], [], 'GOP, flow-through and cost per room.', 'GOP and flow-through\nDepartmental P&L and cost watch'),
     ('FLASH', 'Daily Flash only', BillingPeriod.MONTHLY, D('75'), D('0'), D('0'), 0, 6, [], [('Executive Overview', 'Daily Flash')],
      'One report: the daily flash, for a property that only needs yesterday at a glance.', 'Daily flash report'),
+    ('STARTER-ROOM', 'Starter (per room)', BillingPeriod.MONTHLY, D('2'), D('750'), D('750'), 14, 12, STARTER, [],
+     'Starter priced by hotel size: per room per month.',
+     'Everything in Starter\nPrice follows the number of rooms'),
+    ('ENTERPRISE-ROOM', 'Enterprise (per room)', BillingPeriod.MONTHLY, D('4'), D('750'), D('750'), 0, 12, ALL, [],
+     'Enterprise priced by hotel size: per room per month.',
+     'Everything in Enterprise\nPrice follows the number of rooms'),
 ]
 
 
@@ -68,7 +76,7 @@ class Command(BaseCommand):
         by_name = {g.name: g for g in selected}
         for i, (code, name, period, price, setup, integ, trial, term, groups, reports, desc, features) in enumerate(PLANS, 1):
             plan, new = Plan.objects.update_or_create(code=code, defaults=dict(
-                name=name, billing_months=period, price=price, currency=currency, setup_fee=setup, integration_fee=integ,
+                name=name, billing_months=period, pricing=Pricing.ROOM if code.endswith('-ROOM') else Pricing.PROPERTY, price=price, currency=currency, setup_fee=setup, integration_fee=integ,
                 trial_days=trial, min_term_months=term, description=desc, features=features, sort_order=i * 10, is_active=True))
             chosen = list(selected) if groups is ALL else [by_name[g] for g in groups if g in by_name]
             skipped = [] if groups is ALL else [g for g in groups if g not in by_name]
@@ -77,7 +85,7 @@ class Command(BaseCommand):
             PlanItem.objects.bulk_create([PlanItem(plan=plan, report_group=g) for g in chosen]
                                          + [PlanItem(plan=plan, report=r) for r in singles])
             what = f'{len(chosen)} groups' + (f', {len(singles)} report' if singles else '')
-            self.stdout.write(f"{'added' if new else 'updated'} {code}: {currency} {price:,.2f} / {plan.get_billing_months_display().lower()}, {what}"
+            self.stdout.write(f"{'added' if new else 'updated'} {code}: {currency} {price:,.2f} / {plan.unit}, {plan.get_billing_months_display().lower()}, {what}"
                               + (f" (skipped, not selected: {', '.join(skipped)})" if skipped else ''))
         if not opts['commit']:
             transaction.set_rollback(True)
