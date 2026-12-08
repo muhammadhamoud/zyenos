@@ -7,7 +7,7 @@ Site owner only: Finance (account menu). Rules: apps/finance/services.py, the da
     GET  finance/fees/       POST  .../fees/<pk>/ (POST save, DELETE)          the fee price list
     GET  finance/plans/      POST  .../plans/<pk>/ (POST save, DELETE)         plans with their report groups / reports
     GET  finance/contracts/  ?status=&organization=&q=&page=;  POST: new draft {"organization"}
-    GET  finance/contracts/<pk>/   POST: save its terms
+    GET  finance/contracts/<pk>/   POST: save its terms   DELETE: a draft or cancelled one without invoices
     POST finance/contracts/<pk>/lines/ (+ <lid>/ POST save, DELETE end / remove)
     POST finance/contracts/<pk>/charges/ (+ <cid>/ POST save, DELETE)
     POST finance/contracts/<pk>/action/            {"action": send|sign|suspend|resume|end|cancel|renew|bill|reset_link, ...}
@@ -516,6 +516,15 @@ class ContractView(SiteOwnerView):
             return Response({'message': f'Contract {c.number} saved: invoiced {c.get_billing_months_display().lower()}, '
                                         f'each invoice covers {n} month{"s" if n > 1 else ""} (monthly prices × {n}).'})
         return Response({'message': f'Contract {c.number} saved.'})
+
+
+    def delete(self, request, pk):
+        c = get_object_or_404(Contract, pk=pk)
+        try:
+            number = S.delete_contract(c, user=request.user)
+        except S.FinanceError as exc:
+            return _fail(str(exc))
+        return Response({'message': f'Contract {number} deleted.'})
 
 
 class ContractLineView(SiteOwnerView):

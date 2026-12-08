@@ -646,6 +646,7 @@ def suspend_contract(contract: Contract, reason: str, user=None) -> Contract:
     log('suspended', f'Suspended: {reason}. Reports switched off; billing continues.', contract=contract, user=user)
     from . import access, notify
     access.revoke_contract(contract)
+    _pause_properties(contract, user=user)
     transaction.on_commit(lambda: notify.contract_status(contract.pk, 'suspended'))
     return contract
 
@@ -658,10 +659,65 @@ def resume_contract(contract: Contract, user=None) -> Contract:
     contract.end_reason = ''
     contract.save(update_fields=['status', 'suspended_at', 'end_reason', 'updated_at'])
     log('resumed', 'Resumed: reports switched on again.', contract=contract, user=user)
+    _unpause_properties(contract, user=user)
     from . import access, notify
     access.apply_contract(contract)
     transaction.on_commit(lambda: notify.contract_status(contract.pk, 'resumed'))
     return contract
+
+
+def _contract_properties(contract: Contract):
+    """The properties a contract covers: those on its active lines, or all of the organization's for a line that
+    covers the whole organization."""
+    from apps.properties.core.models import Property
+    lines = contract.lines.filter(is_active=True)
+    if lines.filter(property__isnull=True).exists():
+        return Property.objects.filter(organization_id=contract.organization_id)
+    return Property.objects.filter(pk__in=lines.values('property_id'))
+
+
+def _pause_properties(contract: Contract, user=None) -> None:
+    """Suspended: its properties are switched off (inactive), except one another active contract still covers.
+    Remembered on the contract, so resuming switches on only these."""
+    others = Contract.objects.filter(organization_id=contract.organization_id, status=Contract.Status.ACTIVE)         .exclude(pk=contract.pk)
+    other_lines = ContractLine.objects.filter(contract__in=others, is_active=True)
+    if other_lines.filter(property__isnull=True).exists():
+        return   # another active contract covers the whole organization
+    kept = set(other_lines.values_list('property_id', flat=True))
+    props = [p for p in _contract_properties(contract).filter(is_active=True) if p.pk not in kept]
+    for p in props:
+        p.is_active = False
+        p.save(update_fields=['is_active', 'updated_at'])
+    contract.paused_properties = [p.pk for p in props]
+    contract.save(update_fields=['paused_properties', 'updated_at'])
+    if props:
+        log('suspended', f'Properties switched off: {", ".join(p.name for p in props)}.', contract=contract, user=user)
+
+
+def _unpause_properties(contract: Contract, user=None) -> None:
+    from apps.properties.core.models import Property
+    props = list(Property.objects.filter(pk__in=contract.paused_properties or [], is_active=False))
+    for p in props:
+        p.is_active = True
+        p.save(update_fields=['is_active', 'updated_at'])
+    contract.paused_properties = []
+    contract.save(update_fields=['paused_properties', 'updated_at'])
+    if props:
+        log('resumed', f'Properties switched on again: {", ".join(p.name for p in props)}.', contract=contract, user=user)
+
+
+def delete_contract(contract: Contract, user=None) -> str:
+    """Clean-up: a draft or cancelled contract goes for good (with its lines, fees and history). A signed one is ended,
+    not deleted, and one that has invoices stays (they are accounting records)."""
+    if contract.status not in (Contract.Status.DRAFT, Contract.Status.CANCELLED):
+        raise FinanceError('Only a draft or cancelled contract can be deleted. A sent one is cancelled first; '
+                           'a signed one is ended.')
+    if contract.invoices.exists():
+        raise FinanceError('This contract has invoices: it is kept with them.')
+    number, org = contract.number, contract.organization
+    contract.delete()
+    log('deleted', f'Contract {number} deleted.', organization=org, user=user)
+    return number
 
 
 def _resume_if_clear(contract: Contract | None, user=None) -> None:

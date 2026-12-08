@@ -286,6 +286,8 @@ class Contract(TimeStampedModel, AuditUserModel):
     signed_ip = models.GenericIPAddressField(null=True, blank=True)
     signed_file = models.FileField(upload_to='finance/contracts/', blank=True)
     suspended_at = models.DateTimeField(null=True, blank=True)
+    paused_properties = models.JSONField(default=list, blank=True,
+                                         help_text='Properties this suspension switched off (switched on again on resume).')
     ended_on = models.DateField(null=True, blank=True)
     end_reason = models.CharField(max_length=255, blank=True)
 

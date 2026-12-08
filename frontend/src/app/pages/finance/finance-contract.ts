@@ -1,6 +1,6 @@
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Snackbar } from '../../shared/snackbar';
@@ -34,6 +34,9 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
             @if (d.status !== 'draft' && d.status !== 'cancelled') {
               <button type="button" class="btn btn-secondary btn-sm" (click)="copy(d.public_url)"><i class="fas fa-link"></i> Copy customer link</button>
             }
+            @if (d.status === 'draft' || d.status === 'cancelled') {
+              <button type="button" class="btn btn-ghost btn-sm text-rose-600" (click)="remove(d)"><i class="fas fa-trash"></i> Delete</button>
+            }
             @if (d.editable) {
               <button type="button" class="btn btn-ghost btn-sm text-rose-600" (click)="act('cancel', 'Cancel contract', 'The draft is closed; nothing was billed.')">Cancel</button>
               <button type="button" class="btn btn-secondary btn-sm" (click)="act('send', 'Send for signature', 'E-mail the agreement with its online signing link to ' + (d.values['billing_email'] || 'the billing contact') + '?')"><i class="fas fa-paper-plane"></i> {{ d.status === 'sent' ? 'Send again' : 'Send for signature' }}</button>
@@ -43,7 +46,7 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
               <button type="button" class="btn btn-secondary btn-sm" (click)="act('bill', 'Bill now', 'Invoice what is due today (periods reached and one-time fees not billed yet)?')"><i class="fas fa-file-invoice"></i> Bill now</button>
               <button type="button" class="btn btn-secondary btn-sm" (click)="open('suspend')"><i class="fas fa-pause"></i> Suspend</button>
             }
-            @if (d.status === 'suspended') { <button type="button" class="btn btn-primary btn-sm" (click)="act('resume', 'Resume', 'Switch the reports on again?')"><i class="fas fa-play"></i> Resume</button> }
+            @if (d.status === 'suspended') { <button type="button" class="btn btn-primary btn-sm" (click)="act('resume', 'Resume', 'Switch the reports and the properties this suspension switched off on again?')"><i class="fas fa-play"></i> Resume</button> }
             @if (d.live || d.status === 'ended') { <button type="button" class="btn btn-secondary btn-sm" (click)="open('renew')"><i class="fas fa-redo"></i> Renew</button> }
             @if (d.live) { <button type="button" class="btn btn-ghost btn-sm text-rose-600" (click)="open('end')"><i class="fas fa-stop"></i> End</button> }
           </div>
@@ -75,7 +78,7 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
               <label class="fx-label">Ends on<input class="field mt-1 w-full" type="date" name="ends_on" [value]="today"></label>
               <label class="fx-label">Reason<input class="field mt-1 w-full" name="reason"></label>
             } @else if (k === 'suspend') {
-              <p class="text-sm text-slate-600 dark:text-slate-300">The reports switch off; billing continues. Resume to switch them on again.</p>
+              <p class="text-sm text-slate-600 dark:text-slate-300">The reports and the contract's properties switch off (a property another active contract covers stays on); billing continues. Resume to switch them on again.</p>
               <label class="fx-label">Reason<input class="field mt-1 w-full" name="reason" value="Suspended by the site team"></label>
             } @else {
               <label class="fx-label">Months to add<input class="field mt-1 w-full" type="number" min="1" name="months" [value]="d.values['term_months']"></label>
@@ -257,6 +260,7 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
 export class FinanceContractPage {
   private api = inject(FinanceApi);
   private snack = inject(Snackbar);
+  private router = inject(Router);
   private heading = inject(PageHeading);
   readonly id = input.required<string>();
   readonly d = signal<ContractDetail | null>(null);
@@ -321,6 +325,13 @@ export class FinanceContractPage {
     const v = { ...this.vals() };
     for (const k of ['starts_on', 'ends_on']) if (v[k] === '') v[k] = null;
     this.run(this.api.saveContract(+this.id(), v));
+  }
+  async remove(d: ContractDetail) {
+    if (!await askConfirm({ title: 'Delete contract', message: `Delete ${d.number} for good, with its subscriptions, fees and history?`, ok: 'Delete', tone: 'danger' })) return;
+    this.api.deleteContract(d.id).subscribe({
+      next: r => { this.snack.success(r.message); this.router.navigate(['/finance/contracts']); },
+      error: (e: HttpErrorResponse) => this.snack.error(e.error?.detail ?? 'Not deleted.'),
+    });
   }
   async act(action: string, title: string, message: string) {
     if (await askConfirm({ title, message, ok: title, tone: action === 'cancel' ? 'danger' : undefined }))

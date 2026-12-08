@@ -188,6 +188,8 @@ class BillingFlowTests(TestCase):
             S.record_payment(i, i.balance)
         c.refresh_from_db()
         self.assertEqual(c.status, 'active')
+        for k in [k for k in vars(self.viewer) if k.startswith('_cached_')]:   # a new request reads them again
+            delattr(self.viewer, k)
         self.assertEqual(self.reports_of(self.viewer), {'daily', 'pickup'})
 
     def test_term_end_renews_or_ends(self):
@@ -261,6 +263,50 @@ class BillingFlowTests(TestCase):
         c.save()
         d = next(x for x in S.period_lines(c, date(2026, 1, 1), date(2026, 1, 31))[None] if x.contract_line_id == line.pk)
         self.assertEqual(d.amounts()[0], D('1300.00'))
+
+    def test_delete_only_drafts_and_cancelled(self):
+        draft = self.contract()
+        self.assertEqual(S.delete_contract(draft), draft.number)
+        self.assertFalse(Contract.objects.filter(pk=draft.pk).exists())
+        cancelled = self.contract()
+        S.cancel_contract(cancelled, 'test')
+        S.delete_contract(cancelled)
+        sent = self.contract()
+        S.send_for_signature(sent)
+        with self.assertRaisesMessage(S.FinanceError, 'cancelled first'):
+            S.delete_contract(sent)
+        signed = self.contract()
+        S.sign_contract(signed, name='Jane')
+        with self.assertRaisesMessage(S.FinanceError, 'Only a draft or cancelled'):
+            S.delete_contract(signed)
+        self.assertTrue(Contract.objects.filter(pk=signed.pk).exists())
+        # a cancelled contract that was invoiced by hand keeps its invoice
+        billed = self.contract()
+        S.create_invoice(self.org, contract=billed, lines=[S.Draft('x', D('1'))])
+        S.cancel_contract(billed, 'test')
+        with self.assertRaisesMessage(S.FinanceError, 'has invoices'):
+            S.delete_contract(billed)
+
+    def test_suspend_switches_its_properties_off(self):
+        from apps.properties.core.models import Property
+        p3 = Property.objects.create(organization=self.org, code='F3', name='Fin Three', resort='FIN3')
+        c = self.contract()
+        S.sign_contract(c, name='Jane')
+        other = S.new_contract(self.org, starts_on=S.today())    # p2 is also on another active contract
+        S.add_line(other, plan=self.plan, property=self.p2)
+        S.sign_contract(other, name='Jane')
+        S.add_line(c, plan=self.plan, property=p3)
+        p3.is_active = False                                     # already off before the suspension
+        p3.save()
+        S.suspend_contract(c, 'Overdue')
+        state = lambda: dict(Property.objects.filter(organization=self.org).values_list('code', 'is_active'))  # noqa: E731
+        self.assertEqual(state(), {'F1': False, 'F2': True, 'F3': False})
+        c.refresh_from_db()
+        self.assertEqual(c.paused_properties, [self.p1.pk])
+        S.resume_contract(c)
+        self.assertEqual(state(), {'F1': True, 'F2': True, 'F3': False})   # only what the suspension switched off
+        c.refresh_from_db()
+        self.assertEqual(c.paused_properties, [])
 
     def test_renewal_notice_once(self):
         c = self.contract(term_months=12)

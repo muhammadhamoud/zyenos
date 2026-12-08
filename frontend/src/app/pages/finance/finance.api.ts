@@ -137,6 +137,7 @@ export class FinanceApi {
   removeLine(id: number, lid: number, ends_on?: string) { return this.http.delete<Msg>(`${B}/contracts/${id}/lines/${lid}/`, { body: { ends_on } }); }
   saveCharge(id: number, body: Record<string, any>, cid?: number) { return this.http.post<Msg>(`${B}/contracts/${id}/charges/${cid ? cid + '/' : ''}`, body); }
   removeCharge(id: number, cid: number) { return this.http.delete<Msg>(`${B}/contracts/${id}/charges/${cid}/`); }
+  deleteContract(id: number) { return this.http.delete<Msg>(`${B}/contracts/${id}/`); }
   contractAction(id: number, body: Record<string, any>) { return this.http.post<Msg>(`${B}/contracts/${id}/action/`, body); }
   uploadSigned(id: number, file: File) {
     const f = new FormData(); f.append('file', file);

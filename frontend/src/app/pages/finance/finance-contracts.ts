@@ -5,6 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Pager } from '../../shared/pager';
 import { Snackbar } from '../../shared/snackbar';
 import { PageInfo } from '../../core/models';
+import { askConfirm } from '../../shared/confirm';
 import { FinanceTabs } from './finance-tabs';
 import { Choice, ContractRow, FinanceApi, STATUS_BADGE } from './finance.api';
 
@@ -31,7 +32,7 @@ import { Choice, ContractRow, FinanceApi, STATUS_BADGE } from './finance.api';
         </div>
       </div>
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>Contract</th><th>Organization</th><th>Billing</th><th class="text-right">Subscriptions</th><th>Term</th><th>Next invoice</th><th>Status</th></tr></thead>
+        <thead><tr><th>Contract</th><th>Organization</th><th>Billing</th><th class="text-right">Subscriptions</th><th>Term</th><th>Next invoice</th><th>Status</th><th></th></tr></thead>
         <tbody>
           @for (c of rows(); track c.id) {
             <tr>
@@ -43,8 +44,9 @@ import { Choice, ContractRow, FinanceApi, STATUS_BADGE } from './finance.api';
                 @if (c.auto_renew) { <i class="fas fa-redo ml-1 text-xs text-slate-400" title="Renews by itself"></i> }</td>
               <td class="whitespace-nowrap">{{ c.next_invoice_on ? (c.next_invoice_on | date: 'd MMM y') : '–' }}</td>
               <td><span class="badge" [class]="badge(c.status)">{{ c.status_label }}</span></td>
+              <td class="text-right">@if (c.status === 'draft' || c.status === 'cancelled') { <button type="button" class="btn btn-ghost btn-sm btn-icon text-rose-600" title="Delete {{ c.number }}" (click)="remove(c)"><i class="fas fa-trash"></i></button> }</td>
             </tr>
-          } @empty { <tr><td colspan="7" class="text-center text-slate-500">No contract yet: choose an organization and press <b>New contract</b>.</td></tr> }
+          } @empty { <tr><td colspan="8" class="text-center text-slate-500">No contract yet: choose an organization and press <b>New contract</b>.</td></tr> }
         </tbody>
       </table></div>
       <div class="px-5 py-3"><app-pager [info]="page()" (go)="go({ page: '' + $event })" /></div>
@@ -68,9 +70,21 @@ export class FinanceContractsPage {
       const params: Record<string, string> = {};
       const v = { status: this.status(), q: this.q(), page: this.pageNo() };
       Object.entries(v).forEach(([k, x]) => { if (x) params[k] = x; });
-      untracked(() => this.api.contracts(params).subscribe(d => {
-        this.rows.set(d.contracts); this.page.set(d.page); this.statuses.set(d.statuses); this.orgs.set(d.organizations);
-      }));
+      untracked(() => this.load(params));
+    });
+  }
+  private params: Record<string, string> = {};
+  load(params = this.params) {
+    this.params = params;
+    this.api.contracts(params).subscribe(d => {
+      this.rows.set(d.contracts); this.page.set(d.page); this.statuses.set(d.statuses); this.orgs.set(d.organizations);
+    });
+  }
+  async remove(c: ContractRow) {
+    if (!await askConfirm({ title: 'Delete contract', message: `Delete ${c.number} (${c.status_label.toLowerCase()}) for good, with its subscriptions, fees and history?`, ok: 'Delete', tone: 'danger' })) return;
+    this.api.deleteContract(c.id).subscribe({
+      next: r => { this.snack.success(r.message); this.load(); },
+      error: (e: HttpErrorResponse) => this.snack.error(e.error?.detail ?? 'Not deleted.'),
     });
   }
   badge(s: string) { return STATUS_BADGE[s] ?? 'badge'; }
