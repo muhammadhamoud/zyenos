@@ -73,7 +73,7 @@
   function buildPanel(menu) {
     const panel = document.createElement('div');
     panel.className = 'select-menu-panel';
-    // The panel lives at the end of <body>, outside any popover the select sits in (Export to Excel, filters, ...).
+    // The panel lives at the end of <body> (or of the open modal dialog), outside any popover the select sits in (Export to Excel, filters, ...).
     // A click in it must not reach that popover's "click outside closes me" (Angular clickOutside, Alpine
     // @click.outside), or choosing an item would close the popover too.
     panel.addEventListener('click', (e) => e.stopPropagation());
@@ -238,7 +238,9 @@
     openMenu = menu;
     menu.q = '';
     menu.panel = buildPanel(menu);
-    document.body.appendChild(menu.panel);
+    // In a modal <dialog> the panel must go inside it: the dialog sits in the top layer, above anything at the
+    // end of <body>, and the page behind it does not take clicks.
+    (menu.button.closest('dialog[open]') || document.body).appendChild(menu.panel);
     render(menu);
     place(menu);
     menu.button.setAttribute('aria-expanded', 'true');
