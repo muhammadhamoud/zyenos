@@ -377,3 +377,102 @@ class BillingFlowTests(TestCase):
         self.assertEqual(access.visible_invoices(self.viewer).count(), 0)   # viewers never see billing
         self.assertFalse(access.can_view_billing(self.viewer))
         self.assertEqual([u.pk for u in access.recipients(self.org)], [self.owner.pk])
+
+
+@override_settings(STRIPE_SECRET_KEY='sk_test_x', STRIPE_WEBHOOK_SECRET='whsec_test', SITE_URL='http://testserver')
+class StripeTests(TestCase):
+    """Card payments (stripe_pay): checkout, signed webhook, return without webhook, never twice, overpayment."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.properties.core.models import Organization
+        from apps.usermanagement.users.models import User
+        cls.org = Organization.objects.create(name='Card Org', slug='card-org', code='CARD', contact_email='ap@card.test')
+        cls.site = User.objects.create_superuser(email='site@card.test', username='cardsite', password='x')
+
+    def setUp(self):
+        self.inv = S.create_invoice(self.org, lines=[S.Draft('Subscription', D('1000'))])
+        S.issue_invoice(self.inv, send=False)
+        self.inv.refresh_from_db()
+
+    def event(self, kind, obj):
+        import hashlib
+        import hmac
+        import json
+        import time
+        body = json.dumps({'type': kind, 'data': {'object': obj}}).encode()
+        ts = str(int(time.time()))
+        sig = hmac.new(b'whsec_test', f'{ts}.'.encode() + body, hashlib.sha256).hexdigest()
+        return body, f't={ts},v1={sig}'
+
+    def checkout(self, session_id='cs_1'):
+        from unittest import mock
+        resp = mock.Mock(status_code=200, content=b'1')
+        resp.json.return_value = {'id': session_id, 'url': f'https://checkout.stripe.com/c/pay/{session_id}'}
+        with mock.patch('apps.finance.stripe_pay.requests.request', return_value=resp) as call:
+            r = Client().post(f'/billing/invoice/{self.inv.public_token}/pay/')
+        return r, call
+
+    def test_minor_units(self):
+        from apps.finance.stripe_pay import from_minor, to_minor
+        self.assertEqual((to_minor(D('1050.00'), 'USD'), to_minor(D('12.345'), 'KWD'), to_minor(D('500'), 'JPY')), (105000, 12350, 500))
+        self.assertEqual((from_minor(105000, 'usd'), from_minor(12350, 'KWD'), from_minor(500, 'JPY')), (D('1050.00'), D('12.35'), D('500')))
+
+    def test_off_without_a_key(self):
+        with override_settings(STRIPE_SECRET_KEY=''):
+            self.assertNotContains(Client().get(f'/billing/invoice/{self.inv.public_token}/'), 'by card</button>')
+            r = Client().post(f'/billing/invoice/{self.inv.public_token}/pay/')
+            self.assertEqual(r.status_code, 302)
+            self.assertIn('card_error=', r['Location'])
+        s = BillingSettings.get()
+        s.card_payments = False
+        s.save()
+        self.assertNotContains(Client().get(f'/billing/invoice/{self.inv.public_token}/'), 'by card</button>')
+
+    def test_checkout_and_webhook(self):
+        from apps.finance.models import OnlinePayment
+        page = Client().get(f'/billing/invoice/{self.inv.public_token}/')
+        self.assertContains(page, f'Pay USD {self.inv.balance:,.2f} by card')
+        r, call = self.checkout()
+        self.assertEqual((r.status_code, r['Location']), (303, 'https://checkout.stripe.com/c/pay/cs_1'))
+        sent = call.call_args.kwargs['data']
+        self.assertEqual((sent['line_items[0][price_data][unit_amount]'], sent['line_items[0][price_data][currency]']),
+                         (str(int(self.inv.balance * 100)), 'usd'))
+        self.assertTrue(sent['success_url'].endswith('?paid={CHECKOUT_SESSION_ID}'))
+        self.assertEqual(OnlinePayment.objects.get().status, 'open')
+        paid = {'id': 'cs_1', 'payment_status': 'paid', 'amount_total': int(self.inv.balance * 100), 'currency': 'usd',
+                'payment_intent': 'pi_123'}
+        body, _ = self.event('checkout.session.completed', paid)
+        self.assertEqual(Client().post('/billing/stripe/webhook/', body, content_type='application/json',
+                                       HTTP_STRIPE_SIGNATURE='t=1,v1=bad').status_code, 400)
+        for _ in range(2):   # Stripe retries: recorded once
+            body, sig = self.event('checkout.session.completed', paid)
+            r = Client().post('/billing/stripe/webhook/', body, content_type='application/json', HTTP_STRIPE_SIGNATURE=sig)
+            self.assertEqual(r.status_code, 200)
+        self.inv.refresh_from_db()
+        self.assertEqual((self.inv.status, self.inv.payments.count()), ('paid', 1))
+        p = self.inv.payments.get()
+        self.assertEqual((p.method, p.reference, OnlinePayment.objects.get().payment_id), ('card', 'pi_123', p.pk))
+
+    def test_return_without_webhook(self):
+        from unittest import mock
+        self.checkout('cs_2')
+        resp = mock.Mock(status_code=200, content=b'1')
+        resp.json.return_value = {'id': 'cs_2', 'payment_status': 'paid', 'amount_total': int(self.inv.balance * 100),
+                                  'currency': 'usd', 'payment_intent': 'pi_2'}
+        with mock.patch('apps.finance.stripe_pay.requests.request', return_value=resp):
+            r = Client().get(f'/billing/invoice/{self.inv.public_token}/?paid=cs_2')
+        self.assertContains(r, 'your card payment was received')
+        self.inv.refresh_from_db()
+        self.assertEqual(self.inv.status, 'paid')
+
+    def test_paid_another_way_meanwhile(self):
+        from apps.notifications.inbox.models import Notification
+        self.checkout('cs_3')
+        S.record_payment(self.inv, self.inv.balance, reference='bank')
+        body, sig = self.event('checkout.session.completed', {'id': 'cs_3', 'payment_status': 'paid', 'currency': 'usd',
+                                                              'amount_total': 105000, 'payment_intent': 'pi_3'})
+        Client().post('/billing/stripe/webhook/', body, content_type='application/json', HTTP_STRIPE_SIGNATURE=sig)
+        self.inv.refresh_from_db()
+        self.assertEqual(self.inv.payments.count(), 1)   # nothing more recorded
+        self.assertTrue(Notification.objects.filter(recipient=self.site, title__startswith='Refund needed').exists())

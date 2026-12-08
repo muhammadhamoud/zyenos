@@ -304,6 +304,9 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Zyenth <noreply@example.co
 # the daily billing run). No trailing slash, e.g. https://portal.example.com
 SITE_URL = os.getenv('SITE_URL', 'http://localhost:8000').rstrip('/')
 FINANCE_BCC = [a.strip() for a in os.getenv('FINANCE_BCC', '').split(',') if a.strip()]   # copy of every finance e-mail
+# Card payments (apps/finance/stripe_pay.py): empty key = off. Webhook endpoint: <SITE_URL>/billing/stripe/webhook/
+STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY', '')
+STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET', '')
 # SMTP (used when EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend), e.g. welcome e-mails.
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost')
 EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))

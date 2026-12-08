@@ -39,6 +39,8 @@ export interface Plan {
 }
 /** The logo on invoices, contracts, statements and finance e-mails, and where it comes from. */
 export interface DocLogo { url: string; own: boolean; source: string; }
+/** Card payments: whether the server has Stripe keys, and the webhook address to give Stripe. */
+export interface StripeInfo { configured: boolean; test_mode: boolean; webhook: boolean; webhook_url: string; }
 export interface CatalogGroup { id: number; name: string; icon: string; color: string; reports: { id: number; name: string }[]; }
 
 export interface ContractRow {
@@ -110,7 +112,7 @@ export class FinanceApi {
   overview() { return this.http.get<Overview>(`${B}/overview/`); }
   run(body: { dry_run?: boolean; day?: string }) { return this.http.post<RunResult>(`${B}/run/`, body); }
   settings() {
-    return this.http.get<{ values: Record<string, any>; labels: Record<string, string>; help: Record<string, string>; choices: Record<string, Choice[]>; logo: DocLogo }>(`${B}/settings/`);
+    return this.http.get<{ values: Record<string, any>; labels: Record<string, string>; help: Record<string, string>; choices: Record<string, Choice[]>; logo: DocLogo; stripe: StripeInfo }>(`${B}/settings/`);
   }
   uploadLogo(file: File) {
     const f = new FormData(); f.append('file', file);

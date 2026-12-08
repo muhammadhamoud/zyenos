@@ -6,7 +6,12 @@
   <a class="btn" href="{% url 'finance:invoice-pdf' inv.public_token %}?view=1" target="_blank" rel="noopener">Open PDF</a>
   <a class="btn btn-primary" href="{% url 'finance:invoice-pdf' inv.public_token %}">Download PDF</a>
   {% if seller.payment_link and inv.balance and inv.status != 'void' %}<a class="btn btn-primary" href="{{ seller.payment_link }}" target="_blank" rel="noopener">Pay online</a>{% endif %}
+  {% if can_pay_card %}<form method="post" action="{% url 'finance:invoice-pay' inv.public_token %}" style="display:inline">{% csrf_token %}<button type="submit" class="btn btn-primary btn-pay">Pay {{ inv.currency }} {{ inv.balance|floatformat:"2g" }} by card</button></form>{% endif %}
 </div>
+{% if card.paid %}<div class="banner banner-ok">Thank you: your card payment was received{% if inv.status == 'paid' %} and the invoice is paid{% endif %}. A receipt is on its way by e-mail.</div>
+{% elif card.waiting %}<div class="banner banner-info">Your card payment is being confirmed. It shows here in a minute or two: refresh the page.</div>
+{% elif card.cancelled %}<div class="banner banner-info">The card payment was cancelled: nothing was charged.</div>{% endif %}
+{% if card.error %}<div class="banner banner-bad">The card payment could not start: {{ card.error }}</div>{% endif %}
 {% if inv.status == 'paid' %}<div class="banner banner-ok">Paid in full. Thank you.</div>
 {% elif inv.status == 'void' %}<div class="banner banner-bad">This invoice was cancelled (void){% if inv.void_reason %}: {{ inv.void_reason }}{% endif %}. Nothing is due.</div>
 {% elif inv.is_overdue %}<div class="banner banner-bad">Overdue by {{ inv.days_overdue }} day{{ inv.days_overdue|pluralize }}: {{ inv.currency }} {{ inv.balance|floatformat:"2g" }} to pay.</div>

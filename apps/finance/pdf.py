@@ -231,6 +231,10 @@ def invoice_pdf(inv: Invoice) -> bytes:
         story += [Spacer(1, 6), _stamp(*stamp)]
 
     bottom = _bank(seller)
+    from . import notify, stripe_pay
+    if stripe_pay.can_pay(inv):
+        url = escape(notify.public_url(inv))
+        bottom += [Spacer(1, 4), M(f'<b>Pay by card:</b> <link href="{url}" color="#01579B">{url}</link>', BASE)]
     if inv.status != Invoice.Status.VOID and bottom:
         story += [Spacer(1, 14), KeepTogether(bottom)]
     for heading, text in (('NOTES', inv.notes), ('TERMS', inv.terms)):

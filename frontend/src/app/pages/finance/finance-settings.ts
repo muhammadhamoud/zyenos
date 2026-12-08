@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Snackbar } from '../../shared/snackbar';
 import { FinanceTabs } from './finance-tabs';
 import { askConfirm } from '../../shared/confirm';
-import { Choice, DocLogo, FinanceApi } from './finance.api';
+import { Choice, DocLogo, FinanceApi, StripeInfo } from './finance.api';
 
 type Field = [key: string, kind: 'text' | 'area' | 'number' | 'email' | 'url' | 'check' | 'select'];
 
@@ -59,6 +59,16 @@ type Field = [key: string, kind: 'text' | 'area' | 'number' | 'email' | 'url' | 
                 }
               }
             </div>
+            @if (s.title === 'Getting paid' && stripe(); as st) {
+              <div class="mt-3 rounded-lg border p-3 text-sm" [class]="st.configured && st.webhook ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/10' : 'border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10'">
+                <p class="font-semibold"><i class="fab fa-stripe-s"></i> Stripe:
+                  @if (!st.configured) { not connected } @else { connected{{ st.test_mode ? ' (test mode)' : '' }}{{ st.webhook ? '' : ', webhook secret missing' }} }</p>
+                @if (!st.configured) {
+                  <p class="mt-1 text-xs">Put <code>STRIPE_SECRET_KEY</code> and <code>STRIPE_WEBHOOK_SECRET</code> in the server's <code>.env</code> and restart. Until then invoices offer bank transfer only.</p>
+                }
+                <p class="mt-1 text-xs">Webhook endpoint for Stripe (Developers → Webhooks; events <code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>, <code>checkout.session.async_payment_failed</code>, <code>checkout.session.expired</code>): <code class="select-all">{{ st.webhook_url }}</code></p>
+              </div>
+            }
           </div>
         }
         <div class="flex justify-end"><button class="btn btn-primary" type="submit" [disabled]="busy()"><i class="fas fa-check"></i> Save settings</button></div>
@@ -75,13 +85,14 @@ export class FinanceSettingsPage {
   readonly errors = signal<Record<string, string[]>>({});
   readonly busy = signal(false);
   readonly logo = signal<DocLogo | null>(null);
+  readonly stripe = signal<StripeInfo | null>(null);
   readonly sections: { title: string; text: string; fields: Field[] }[] = [
     { title: 'Your company', text: 'Printed at the top of every invoice and contract. An issued invoice keeps the details it was issued with.',
       fields: [['company_name', 'text'], ['legal_name', 'text'], ['tax_number', 'text'], ['registration_number', 'text'], ['email', 'email'],
                ['phone', 'text'], ['website', 'text'], ['country', 'text'], ['address', 'area']] },
     { title: 'Getting paid', text: 'Bank details and an optional online payment page, shown on invoices with the invoice number as reference.',
       fields: [['bank_name', 'text'], ['bank_account_name', 'text'], ['bank_account_number', 'text'], ['iban', 'text'], ['swift', 'text'],
-               ['bank_address', 'text'], ['payment_link', 'url']] },
+               ['bank_address', 'text'], ['payment_link', 'url'], ['card_payments', 'check']] },
     { title: 'Tax, currency and numbering', text: 'Defaults for new contracts and invoices. Numbers run per year: INV-2026-00001. The conversion table (Data Management → Exchange rates) shows the overview in one currency.',
       fields: [['currency', 'text'], ['tax_name', 'text'], ['tax_rate', 'number'], ['payment_terms_days', 'number'], ['invoice_prefix', 'text'],
                ['credit_note_prefix', 'text'], ['contract_prefix', 'text'], ['report_rate_table', 'select']] },
@@ -92,7 +103,7 @@ export class FinanceSettingsPage {
       fields: [['invoice_notes', 'area'], ['invoice_terms', 'area'], ['contract_terms', 'area']] },
   ];
 
-  constructor() { this.api.settings().subscribe(d => { this.vals.set(d.values); this.help.set(d.help); this.choices.set(d.choices ?? {}); this.logo.set(d.logo); this.labels.set(d.labels); }); }
+  constructor() { this.api.settings().subscribe(d => { this.vals.set(d.values); this.help.set(d.help); this.choices.set(d.choices ?? {}); this.logo.set(d.logo); this.stripe.set(d.stripe); this.labels.set(d.labels); }); }
   upload(input: HTMLInputElement) {
     const file = input.files?.[0]; input.value = '';
     if (!file) return;

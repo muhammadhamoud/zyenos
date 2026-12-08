@@ -8,20 +8,23 @@ working). Drafts and cancelled contracts are never shown. Pages are not indexed,
     /billing/credit-note/<token>/pdf/      a credit note's PDF
     /billing/contract/<token>/             the contract; while it waits for a signature: the online signing form
     /billing/contract/<token>/pdf/         the PDF
+    /billing/invoice/<token>/pay/          POST: start a card payment (Stripe Checkout), redirects to Stripe
+    /billing/stripe/webhook/               Stripe's events (signed; no CSRF)
 """
 
 from __future__ import annotations
 
 from django.db.models import F
-from django.http import Http404, HttpResponse
-from django.shortcuts import render
+from django.http import Http404, HttpResponse, HttpResponseRedirect
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from apps.core.common.access import user_is_site_owner
 
-from . import pdf, services
+from . import pdf, services, stripe_pay
 from .models import BillingSettings, Contract, CreditNote, Invoice
 
 
@@ -74,11 +77,45 @@ def invoice_view(request, token):
         if not inv.first_viewed_at:
             Invoice.objects.filter(pk=inv.pk, first_viewed_at__isnull=True).update(first_viewed_at=now)
             services.log('viewed', 'Opened by the customer (public link).', invoice=inv, contract=inv.contract)
+    card = {}
+    if request.GET.get('paid'):          # back from Stripe: record it now if the webhook has not yet
+        op = stripe_pay.confirm_session(request.GET['paid'])
+        if op is not None and op.invoice_id == inv.pk:
+            card = {'paid': op.status == op.Status.PAID, 'waiting': op.status != op.Status.PAID}
+            inv.refresh_from_db()
+    elif request.GET.get('cancelled'):
+        card = {'cancelled': True}
+    if request.GET.get('card_error'):
+        card['error'] = request.GET['card_error'][:200]
     seller = inv.seller or services.seller_snapshot()
     ctx = {'inv': inv, 'seller': seller, 'site': _site(), 'logo_url': _logo_url(), 'lines': inv.lines.all(), 'payments': inv.payments.all(),
            'credits': inv.credit_notes.all(), 'tax_name': seller.get('tax_name') or 'VAT',
-           'title': ('Tax invoice' if inv.tax_total and seller.get('tax_number') else 'Invoice')}
+           'title': ('Tax invoice' if inv.tax_total and seller.get('tax_number') else 'Invoice'),
+           'can_pay_card': stripe_pay.can_pay(inv), 'card': card}
     return _private(render(request, 'finance/public_invoice.html', ctx))
+
+
+@never_cache
+@require_http_methods(['POST'])
+def invoice_pay_view(request, token):
+    """Pay by card: a Stripe Checkout Session for the balance, then off to Stripe's payment page."""
+    inv = _invoice(token)
+    try:
+        return HttpResponseRedirect(stripe_pay.start_checkout(inv), status=303)
+    except stripe_pay.StripeError as exc:
+        from urllib.parse import urlencode
+        return redirect(f"{request.path.rsplit('pay/', 1)[0]}?{urlencode({'card_error': str(exc)})}")
+
+
+@csrf_exempt
+@require_http_methods(['POST'])
+def stripe_webhook(request):
+    """Stripe's events: only signed ones (STRIPE_WEBHOOK_SECRET) are believed."""
+    try:
+        event = stripe_pay.verify_webhook(request.body, request.META.get('HTTP_STRIPE_SIGNATURE', ''))
+    except (stripe_pay.StripeError, ValueError):
+        return HttpResponse(status=400)
+    return HttpResponse(stripe_pay.handle_event(event))
 
 
 @never_cache

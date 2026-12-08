@@ -94,6 +94,8 @@ class BillingSettings(TimeStampedModel):
     swift = models.CharField('SWIFT / BIC', max_length=20, blank=True)
     bank_address = models.CharField(max_length=255, blank=True)
     payment_link = models.URLField(blank=True, help_text='Optional "Pay online" address shown on every invoice.')
+    card_payments = models.BooleanField('Card payments (Stripe)', default=True,
+                                        help_text='Offer "Pay by card" on open invoices (needs STRIPE_SECRET_KEY on the server).')
 
     currency = models.CharField(max_length=3, default='USD')
     tax_name = models.CharField(max_length=20, default='VAT')
@@ -483,6 +485,33 @@ class Payment(TimeStampedModel):
     class Meta:
         db_table = 'finance_payments'
         ordering = ['-paid_on', '-id']
+
+
+class OnlinePayment(TimeStampedModel):
+    """One card checkout (Stripe Checkout Session) started from the public invoice page; when paid, the Payment it
+    recorded. session_id is unique, so a payment is never recorded twice (webhook and return both try)."""
+    class Status(models.TextChoices):
+        OPEN = 'open', 'Started'
+        PAID = 'paid', 'Paid'
+        EXPIRED = 'expired', 'Expired'
+        FAILED = 'failed', 'Failed'
+
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='online_payments')
+    provider = models.CharField(max_length=20, default='stripe')
+    session_id = models.CharField(max_length=255, unique=True)
+    payment_intent = models.CharField(max_length=255, blank=True)
+    amount = money()
+    currency = models.CharField(max_length=3)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN, db_index=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    payment = models.OneToOneField(Payment, on_delete=models.SET_NULL, null=True, blank=True, related_name='online')
+
+    class Meta:
+        db_table = 'finance_online_payments'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.invoice.label}: {self.get_status_display()}'
 
 
 class CreditNote(TimeStampedModel):

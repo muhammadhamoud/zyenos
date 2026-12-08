@@ -199,7 +199,7 @@ class SettingsView(SiteOwnerView):
                          'choices': {'report_rate_table': [
                              {'value': t.pk, 'label': f'{t.name} → {t.target.code} ({t.portfolio.name if t.portfolio_id else t.organization.name}, '
                                                       f'{t.get_kind_display().lower()}, as of {S.fmt_date(t.as_of)})'} for t in tables]},
-                         'logo': _logo_info(s)})
+                         'logo': _logo_info(s), 'stripe': _stripe_info()})
 
     def post(self, request):
         s = BillingSettings.get()
@@ -209,6 +209,14 @@ class SettingsView(SiteOwnerView):
             return _errors(form)
         form.save()
         return Response({'message': 'Billing settings saved.'})
+
+
+def _stripe_info() -> dict:
+    from django.conf import settings as dj
+    key = getattr(dj, 'STRIPE_SECRET_KEY', '')
+    return {'configured': bool(key), 'test_mode': key.startswith(('sk_test_', 'rk_test_')),
+            'webhook': bool(getattr(dj, 'STRIPE_WEBHOOK_SECRET', '')),
+            'webhook_url': dj.SITE_URL + reverse('finance:stripe-webhook')}
 
 
 def _logo_info(s: BillingSettings) -> dict:

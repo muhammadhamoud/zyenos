@@ -42,6 +42,11 @@ def _bell(users, *, title: str, message: str, link: str, level: str = 'info'):
         for u in {u.pk: u for u in users if u is not None and u.is_active}.values()])
 
 
+def _card(inv: Invoice) -> bool:
+    from .stripe_pay import can_pay
+    return can_pay(inv)
+
+
 def _logo_url() -> str:
     from .branding import logo_url
     return logo_url(absolute=True)
@@ -104,7 +109,8 @@ def send_invoice(inv: Invoice, *, subject_prefix: str = '', user=None, to: str =
         heading=f'{subject_prefix}Invoice {inv.label}',
         paragraphs=[f'Hello {inv.bill_to_name},',
                     f'Please find your invoice {inv.label} for {fmt_money(inv.total, inv.currency)}, due on {fmt_date(inv.due_date)}. '
-                    'You can view and download it with the button below, no sign-in needed; the PDF is attached as well.'],
+                    'You can view and download it with the button below, no sign-in needed; the PDF is attached as well.']
+                   + (['You can also pay it by card on the same page.'] if _card(inv) else []),
         rows=_invoice_rows(inv), primary=('View invoice', public_url(inv)), secondary=('Download PDF', pdf_url(inv)),
         attachment=(f'{inv.label}.pdf', invoice_pdf(inv), 'application/pdf'))
     if ok:
