@@ -308,6 +308,36 @@ class BillingFlowTests(TestCase):
         c.refresh_from_db()
         self.assertEqual(c.paused_properties, [])
 
+    def test_a_new_property_joins_the_active_contract(self):
+        from apps.finance.models import Pricing
+        from apps.notifications.inbox.models import Notification
+        from apps.powerbi.embedded.models import PropertyReportGroupSubscription
+        from apps.properties.core.models import Property
+        from apps.usermanagement.users.models import User
+        site = User.objects.create_superuser(email='site@fin.test', username='finsite', password='x')
+        room = Plan.objects.create(code='ROOMY', name='Roomy', pricing=Pricing.ROOM, price=D('2'))
+        self.p1.total_rooms = 100
+        self.p1.save()
+        c = self.contract()
+        S.add_line(c, plan=room, property=self.p1, price=D('1.50'), with_fees=False)
+        S.sign_contract(c, name='Jane')
+        with self.captureOnCommitCallbacks(execute=True):
+            p3 = Property.objects.create(organization=self.org, code='F3', name='Fin Three', resort='FIN3', total_rooms=80)
+        mine = {l.plan.code: l for l in c.lines.filter(property=p3)}
+        self.assertEqual(set(mine), {'PRO', 'ROOMY'})
+        self.assertEqual((mine['ROOMY'].price, mine['ROOMY'].quantity), (D('1.50'), D('80')))   # the contract's price, its rooms
+        self.assertEqual(mine['PRO'].starts_on, S.today())
+        self.assertFalse(c.charges.filter(property=p3).exists())                                 # one-time fees left out
+        self.assertTrue(PropertyReportGroupSubscription.objects.filter(property=p3, report_group=self.g1, is_active=True).exists())
+        self.assertIn('added to', Notification.objects.get(recipient=site).message)
+        # no rooms recorded: the per-room plan is left for the site team
+        with self.captureOnCommitCallbacks(execute=True):
+            p4 = Property.objects.create(organization=self.org, code='F4', name='Fin Four', resort='FIN4')
+        self.assertEqual(list(c.lines.filter(property=p4).values_list('plan__code', flat=True)), ['PRO'])
+        n = Notification.objects.filter(recipient=site).latest('pk')
+        self.assertEqual(n.level, 'warning')
+        self.assertIn('Add by hand', n.message)
+
     def test_renewal_notice_once(self):
         c = self.contract(term_months=12)
         S.sign_contract(c, name='Jane')

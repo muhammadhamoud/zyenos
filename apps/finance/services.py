@@ -531,6 +531,45 @@ def add_line(contract: Contract, *, plan, property=None, price=None, discount_pc
     return line
 
 
+def add_new_property(property_obj) -> list[str]:
+    """A property just created joins its organization's active contracts: on each plan a contract has property by
+    property, from today, at the price most of that plan's lines carry (rooms: the property's own). One-time fees are
+    left for the site team. Its reports switch on through add_line. A per-room plan is skipped while the property
+    has no rooms recorded. The site team is told either way. Returns what was done, for the log."""
+    import logging
+    from collections import Counter
+    from . import notify
+    if not property_obj.is_active:
+        return []
+    done, skipped = [], []
+    for c in Contract.objects.filter(organization_id=property_obj.organization_id, status=Contract.Status.ACTIVE):
+        lines = list(c.lines.filter(is_active=True).select_related('plan'))
+        whole = {l.plan_id for l in lines if l.property_id is None}   # covered already by an organization-wide line
+        by_plan: dict = {}
+        for l in lines:
+            if l.property_id and l.plan_id not in whole:
+                by_plan.setdefault(l.plan_id, []).append(l)
+        for plan_lines in by_plan.values():
+            plan = plan_lines[0].plan
+            price = Counter((l.price, l.discount_pct) for l in plan_lines).most_common(1)[0][0]
+            try:
+                line = add_line(c, plan=plan, property=property_obj, price=price[0], discount_pct=price[1], with_fees=False)
+                n = f' × {line.quantity.normalize():f} rooms' if plan.per_room else ''
+                done.append(f'{c.number} on {plan.name} at {fmt_money(line.price, c.currency)}{n} a month')
+            except FinanceError as exc:
+                skipped.append(f'{c.number} on {plan.name}: {exc}')
+            except Exception:   # never stop a property from being created
+                logging.getLogger(__name__).exception('Adding property %s to %s failed', property_obj.pk, c.number)
+                skipped.append(f'{c.number} on {plan.name}: could not be added, add it by hand')
+    if done or skipped:
+        msg = (f'{property_obj.name} was created: ' + ('added to ' + '; '.join(done) + '.' if done else 'not added to a contract.')
+               + (' Add by hand: ' + '; '.join(skipped) + '.' if skipped else '') + ' One-time fees were not added.')
+        transaction.on_commit(lambda: notify._bell(notify._site_team(), title=f'New property: {property_obj.name}',
+                                                   message=msg, link='/app/finance/contracts',
+                                                   level='warning' if skipped else 'info'))
+    return done + skipped
+
+
 def end_line(line: ContractLine, ends_on: date | None = None, user=None) -> None:
     """Take a property off a contract: it is billed up to ends_on, then its reports are switched off."""
     c = line.contract

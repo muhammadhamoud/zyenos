@@ -39,6 +39,8 @@ def _property_created(sender, instance, created, raw=False, **kwargs):
         subscribe_new_property(instance)
         from apps.finance.access import grant_new_property   # organization-wide plans of signed contracts
         grant_new_property(instance)
+        from apps.finance.services import add_new_property   # the plans its organization's contracts list per property
+        add_new_property(instance)
 
 
 post_save.connect(_property_created, sender='propertycore.Property', dispatch_uid='report_subscribe_new_property')
