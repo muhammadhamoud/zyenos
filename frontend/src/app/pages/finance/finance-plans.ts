@@ -49,7 +49,8 @@ import { CatalogGroup, Choice, FinanceApi, Plan, money } from './finance.api';
             <label class="fx-label md:col-span-3">Name<input class="field mt-1 w-full" required maxlength="120" [value]="p.name" (input)="set('name', $any($event.target).value)">@for (e of err('name'); track e) { <span class="help-error">{{ e }}</span> }</label>
             <label class="fx-label">Priced<select class="field mt-1 w-full" (change)="set('pricing', $any($event.target).value)">
               @for (o of pricings(); track o.value) { <option [value]="o.value" [selected]="o.value === p.pricing">{{ o.label }}</option> }</select></label>
-            <label class="fx-label">{{ p.pricing === 'room' ? 'Price per room' : 'Price per property' }}<input class="field mt-1 w-full" type="number" step="0.01" min="0" [value]="p.price" (input)="set('price', $any($event.target).value)"></label>
+            <label class="fx-label">{{ p.pricing === 'room' ? 'Price per room' : 'Price per property' }} per {{ per(p.billing_months) }}<input class="field mt-1 w-full" type="number" step="0.01" min="0" [value]="p.price" (input)="set('price', $any($event.target).value)">
+              @if (p.billing_months > 1) { <span class="mt-1 block text-xs font-normal text-slate-500">= {{ money(+p.price / p.billing_months, p.currency) }} a month. For a monthly price, enter it × {{ p.billing_months }}.</span> }</label>
             <label class="fx-label">Billing period<select class="field mt-1 w-full" (change)="set('billing_months', +$any($event.target).value)">
               @for (o of periods(); track o.value) { <option [value]="o.value" [selected]="o.value === p.billing_months">{{ o.label }}</option> }</select></label>
             <label class="fx-label">Currency<input class="field mt-1 w-full uppercase" maxlength="3" [value]="p.currency" (input)="set('currency', $any($event.target).value.toUpperCase())"></label>
@@ -108,6 +109,7 @@ export class FinancePlansPage {
     });
   }
   load() { this.api.plans().subscribe(d => { this.plans.set(d.plans); this.groups.set(d.groups); this.periods.set(d.periods); this.pricings.set(d.pricings); this.currency.set(d.currency); }); }
+  per(m: number) { return ({ 1: 'month', 3: 'quarter', 6: '6 months', 12: 'year' } as Record<number, string>)[m] ?? `${m} months`; }
   err(k: string) { return this.errors()[k] ?? []; }
   set(k: keyof Plan, v: unknown) { const p = this.draft(); if (p) this.draft.set({ ...p, [k]: v }); }
   toggle(k: 'groups' | 'reports', id: number, on: boolean) {

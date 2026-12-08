@@ -512,6 +512,9 @@ class ContractView(SiteOwnerView):
         if c.is_live:
             S.refresh_schedule(c)
         S.log('edited', 'Contract details saved.', contract=c, user=request.user)
+        if not c.is_live and c.billing_months != old_months:
+            return Response({'message': f'Contract {c.number} saved: billed {c.get_billing_months_display().lower()}, '
+                                        f'prices now per {c.billing_months} month{"s" if c.billing_months > 1 else ""}.'})
         return Response({'message': f'Contract {c.number} saved.'})
 
 

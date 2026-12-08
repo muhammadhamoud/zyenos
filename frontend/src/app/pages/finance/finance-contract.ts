@@ -210,9 +210,9 @@ type Dialog = 'sign' | 'end' | 'suspend' | 'renew' | null;
                 } @else {
                   {{ f[1] }}
                   @if (f[2] === 'area') { <textarea class="field mt-1 w-full" rows="3" [value]="vals()[f[0]] ?? ''" (input)="setVal(f[0], $any($event.target).value)"></textarea> }
-                  @else if (f[2] === 'period') { <select class="field mt-1 w-full" [disabled]="locked(f[0])" (change)="setVal(f[0], +$any($event.target).value)">
+                  @else if (f[2] === 'period') { <select class="field mt-1 w-full" [disabled]="locked(f[0])" (change)="setVal(f[0], +$any($event.target).value); saveTerms($event)">
                     @for (p of d.choices.periods; track p.value) { <option [value]="p.value" [selected]="p.value === vals()[f[0]]">{{ p.label }}</option> }</select>
-                    @if (!d.live) { <span class="mt-1 block text-xs font-normal text-slate-500">One invoice per period. Plan prices follow on save: a monthly price × 12 for yearly.</span> } }
+                    @if (!d.live) { <span class="mt-1 block text-xs font-normal text-slate-500">One invoice per period. Saved at once, and the plan prices follow: a monthly price × 12 for yearly.</span> } }
                   @else if (f[2] === 'timing') { <select class="field mt-1 w-full" [disabled]="locked(f[0])" (change)="setVal(f[0], $any($event.target).value)">
                     @for (p of d.choices.timings; track p.value) { <option [value]="p.value" [selected]="p.value === vals()[f[0]]">{{ p.label }}</option> }</select> }
                   @else { <input class="field mt-1 w-full" [type]="f[2]" [step]="f[2] === 'number' ? 'any' : null" [disabled]="locked(f[0])" [value]="vals()[f[0]] ?? ''" (input)="setVal(f[0], $any($event.target).value)"> }
