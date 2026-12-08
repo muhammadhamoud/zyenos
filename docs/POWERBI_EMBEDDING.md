@@ -215,7 +215,19 @@ Collect three IDs from the Power BI service:
 **The dataset ID is required for RLS.** Without it the portal sends no RLS identity, and Power BI then
 refuses the token for a model that has roles.
 
-On the server (venv active):
+**Many reports at once: the Excel sheet.** The catalog (`seed_report_catalog`) already holds every group and
+report, without ids. On *Reports & groups* > **Power BI ids from Excel** (site owner), download the sheet (one row
+per report, keyed by its slug), paste each report's report, workspace and dataset ids, then *Check* and *Import*.
+Empty cells keep what is stored, ids already stored are kept unless *Replace ids already stored* is ticked, the
+embed URL is built from the two ids, and any error means nothing is saved. Same from the command line:
+
+```bash
+python manage.py report_ids --export ids.xlsx
+python manage.py report_ids --import ids.xlsx              # dry run
+python manage.py report_ids --import ids.xlsx --commit     # add --overwrite to replace ids already stored
+```
+
+One report at a time, on the server (venv active):
 
 ```bash
 python manage.py add_report --list        # existing groups and reports

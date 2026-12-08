@@ -5,6 +5,9 @@ Site owner only: the Power BI report catalog and who subscribes to it (account m
     GET    /api/app/report-admin/                    report groups with their reports, and the choices of the forms
     POST   /api/app/report-admin/groups/             new group;    POST/DELETE .../groups/<pk>/   save / delete
     POST   /api/app/report-admin/reports/            new report;   POST/DELETE .../reports/<pk>/  save / delete
+    GET    /api/app/report-admin/ids/workbook/       the Power BI ids sheet (.xlsx): one row per report, by slug
+    POST   /api/app/report-admin/ids/                multipart: file (.xlsx or .csv), action=check|load, overwrite=on
+                                                     -> the report (400 when it has errors); rules: ids_workbook.py
     GET    /api/app/subscriptions/                   ?organization=<id>&q=&page=: groups (columns), the organization's
                                                      subscriptions and its properties with theirs
     POST   /api/app/subscriptions/property/          {"property", "group", "on"}
@@ -165,6 +168,45 @@ class ReportSaveView(SiteOwnerView):
         r = get_object_or_404(PowerBIReport, pk=pk)
         r.delete()
         return Response({'message': f'Report "{r.name}" deleted.'})
+
+
+# ---------------------------------------------------------------------------------------------- Power BI ids from Excel
+XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+MAX_UPLOAD = 5 * 1024 * 1024
+
+
+class ReportIdsWorkbookView(SiteOwnerView):
+    def get(self, request):
+        from django.http import HttpResponse
+        from django.utils import timezone
+        from apps.powerbi.embedded.ids_workbook import build_workbook
+        resp = HttpResponse(build_workbook(request.user), content_type=XLSX)
+        resp['Content-Disposition'] = f'attachment; filename="powerbi_report_ids_{timezone.localdate():%Y%m%d}.xlsx"'
+        return resp
+
+
+class ReportIdsImportView(SiteOwnerView):
+    def post(self, request):
+        from apps.powerbi.embedded.ids_workbook import IdsFileError, load_ids_file
+        action = request.data.get('action')
+        if action not in ('check', 'load'):
+            return Response({'failure': 'Choose check or load.'}, status=400)
+        file = request.FILES.get('file')
+        if file is None:
+            return Response({'failure': 'Choose the filled sheet (.xlsx or .csv) first.'}, status=400)
+        if not file.name.lower().endswith(('.xlsx', '.csv')):
+            return Response({'failure': 'The file must be the downloaded sheet (.xlsx) or a .csv with its headers.'}, status=400)
+        if file.size > MAX_UPLOAD:
+            return Response({'failure': 'The file is larger than 5 MB.'}, status=400)
+        try:
+            rep = load_ids_file(file, request.user, check_only=action == 'check',
+                                overwrite=request.data.get('overwrite') in ('on', 'true', '1'))
+        except IdsFileError as exc:
+            return Response({'failure': str(exc)}, status=400)
+        body = {'checked': action == 'check', 'failure': '', 'report': {
+            'errors': rep.errors[:150], 'error_count': len(rep.errors), 'warnings': rep.warnings[:150],
+            'lines': rep.lines, 'kept': rep.kept, 'updated': rep.updated, 'unchanged': rep.unchanged, 'saved': rep.saved}}
+        return Response(body, status=400 if rep.errors else 200)
 
 
 # ---------------------------------------------------------------------------------------------- subscriptions

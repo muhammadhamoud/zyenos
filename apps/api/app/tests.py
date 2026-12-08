@@ -1950,3 +1950,117 @@ class AppFinanceApiTests(TestCase):
         self.assertEqual(adm['contracts'], [])                                  # holds a property, not the organization
         self.assertEqual([i['property'] for i in adm['invoices']], ['Api Two'])  # only that property's invoice
         self.assertEqual(c.delete(f'/api/app/finance/plans/{plan}/').status_code, 400)   # in use
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class ReportIdsImportTests(TestCase):
+    """Power BI ids from Excel (report-admin/ids/): site owner only, matched on slug, empty cells keep, ids already
+    stored kept unless overwrite, all or nothing."""
+    G1, G2, G3 = ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222',
+                  '33333333-3333-3333-3333-333333333333')
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.powerbi.embedded.models import PowerBIReport, ReportGroup
+        from apps.usermanagement.users.models import User
+        cls.site = User.objects.create_superuser(email='idsite@example.com', username='idsite', password='x')
+        cls.other = User.objects.create_user(email='idother@example.com', username='idother', password='x')
+        g = ReportGroup.objects.create(name='Revenue', slug='revenue')
+        cls.empty = PowerBIReport.objects.create(report_group=g, name='Daily', slug='daily', powerbi_report_id='',
+                                                 workspace_id='', embed_url='')
+        cls.done = PowerBIReport.objects.create(report_group=g, name='Pickup', slug='pickup', powerbi_report_id=cls.G1,
+                                                workspace_id=cls.G2, dataset_id=cls.G3,
+                                                embed_url=f'https://app.powerbi.com/reportEmbed?reportId={cls.G1}&groupId={cls.G2}')
+
+    def client_for(self, user):
+        c = Client()
+        c.force_login(user)
+        return c
+
+    def sheet(self, rows, name='ids.xlsx'):
+        """A filled sheet: the downloaded workbook with `rows` ({slug: {header: value}}) written in."""
+        import io
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(self.client_for(self.site).get('/api/app/report-admin/ids/workbook/').content))
+        ws = wb['Reports']
+        head = [c.value for c in ws[1]]
+        for r in range(2, ws.max_row + 1):
+            values = rows.get(ws.cell(r, head.index('Slug') + 1).value, {})
+            for header, v in values.items():
+                ws.cell(r, head.index(header) + 1, v)
+        for slug, values in rows.items():   # rows for slugs not in the catalog
+            if slug not in {self.empty.slug, self.done.slug}:
+                ws.append([values.get(h) if h != 'Slug' else slug for h in head])
+        out = io.BytesIO()
+        wb.save(out)
+        return SimpleUploadedFile(name, out.getvalue())
+
+    def post(self, file, action='check', **extra):
+        return self.client_for(self.site).post('/api/app/report-admin/ids/', {'file': file, 'action': action, **extra})
+
+    def test_site_owner_only(self):
+        c = self.client_for(self.other)
+        self.assertEqual(c.get('/api/app/report-admin/ids/workbook/').status_code, 403)
+        self.assertEqual(c.post('/api/app/report-admin/ids/', {'action': 'check'}).status_code, 403)
+
+    def test_workbook_lists_every_report_by_slug(self):
+        import io
+        from openpyxl import load_workbook
+        r = self.client_for(self.site).get('/api/app/report-admin/ids/workbook/')
+        self.assertEqual(r.status_code, 200)
+        ws = load_workbook(io.BytesIO(r.content))['Reports']
+        rows = {row[2]: row for row in ws.iter_rows(min_row=2, values_only=True)}
+        self.assertEqual(set(rows), {'daily', 'pickup'})
+        self.assertEqual(rows['pickup'][3:7], (self.G1, self.G2, self.G3, None))   # the standard embed URL is left out
+        self.assertEqual(rows['daily'][7], 'To connect')
+
+    def test_check_then_load(self):
+        new_r, new_w = 'AAAAAAAA-0000-0000-0000-000000000001', '{bbbbbbbb-0000-0000-0000-000000000002}'
+        rows = {'daily': {'Report id': new_r, 'Workspace id': new_w},
+                'pickup': {'Report id': 'cccccccc-0000-0000-0000-000000000003'}}   # differs from the stored one
+        r = self.post(self.sheet(rows))
+        self.assertEqual(r.status_code, 200, r.content)
+        rep = r.json()['report']
+        self.assertEqual((rep['updated'], len(rep['kept']), rep['saved']), (1, 1, False))
+        self.assertIn('no dataset id', ' '.join(rep['warnings']))
+        self.empty.refresh_from_db()
+        self.assertEqual(self.empty.powerbi_report_id, '')            # check saves nothing
+        rep = self.post(self.sheet(rows), 'load').json()['report']
+        self.assertTrue(rep['saved'])
+        self.empty.refresh_from_db()
+        self.done.refresh_from_db()
+        self.assertEqual(self.empty.powerbi_report_id, new_r.lower())
+        self.assertEqual(self.empty.workspace_id, 'bbbbbbbb-0000-0000-0000-000000000002')
+        self.assertEqual(self.empty.embed_url, f'https://app.powerbi.com/reportEmbed?reportId={new_r.lower()}&groupId=bbbbbbbb-0000-0000-0000-000000000002')
+        self.assertEqual(self.empty.updated_by, self.site)
+        self.assertEqual(self.done.powerbi_report_id, self.G1)        # kept without overwrite
+        # overwrite replaces it, and the standard embed URL follows; empty cells (dataset) keep
+        rep = self.post(self.sheet(rows), 'load', overwrite='on').json()['report']
+        self.done.refresh_from_db()
+        self.assertEqual(self.done.powerbi_report_id, 'cccccccc-0000-0000-0000-000000000003')
+        self.assertIn('reportId=cccccccc-0000-0000-0000-000000000003', self.done.embed_url)
+        self.assertEqual(self.done.dataset_id, self.G3)
+
+    def test_errors_save_nothing(self):
+        rows = {'daily': {'Report id': self.G1},                         # no workspace id
+                'pickup': {'Dataset id': 'not-a-guid'},
+                'nope': {'Report id': self.G1, 'Workspace id': self.G2}}
+        r = self.post(self.sheet(rows), 'load')
+        self.assertEqual(r.status_code, 400)
+        errors = ' | '.join(r.json()['report']['errors'])
+        self.assertIn('(daily): the workspace id is missing', errors)
+        self.assertIn('(pickup): the dataset id "not-a-guid" is not a GUID', errors)
+        self.assertIn('(nope): no report with this slug', errors)
+        self.empty.refresh_from_db()
+        self.assertEqual(self.empty.powerbi_report_id, '')
+
+    def test_csv_and_bad_files(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        csv = f'Slug,Report id,Workspace id,Dataset id\ndaily,{self.G1},{self.G2},{self.G3}\n'.encode()
+        rep = self.post(SimpleUploadedFile('ids.csv', csv), 'load').json()['report']
+        self.assertEqual(rep['updated'], 1)
+        self.assertIn(self.G1, ' '.join(rep['warnings']))               # the same report id on daily and pickup
+        r = self.post(SimpleUploadedFile('ids.csv', b'Name,Report id\nx,y\n'))
+        self.assertIn('No "Slug" column', r.json()['failure'])
+        self.assertEqual(self.post(SimpleUploadedFile('ids.txt', b'x')).status_code, 400)

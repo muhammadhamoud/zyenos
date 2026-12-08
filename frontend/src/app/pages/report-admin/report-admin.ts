@@ -30,6 +30,7 @@ const BASE = '/api/app/report-admin';
         <p class="text-sm text-slate-600 dark:text-slate-300">Groups and their Power BI reports. Who sees a group is set on
           <a routerLink="/subscriptions" class="link">Subscriptions</a>.</p>
         <div class="toolbar-actions">
+          <a routerLink="/report-admin/ids" class="btn btn-secondary btn-sm"><i class="fas fa-file-excel"></i> Power BI ids from Excel</a>
           <button type="button" class="btn btn-primary btn-sm" (click)="newGroup()"><i class="fas fa-plus"></i> New group</button>
         </div>
       </div>

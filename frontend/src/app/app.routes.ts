@@ -116,6 +116,8 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/profile/profile').then(m => m.ProfilePage) },
       { path: 'report-admin', title: 'Reports & groups', data: { heading: 'Reports & groups', subtitle: 'The Power BI report catalog: groups and their reports.' },
         loadComponent: () => import('./pages/report-admin/report-admin').then(m => m.ReportAdminPage) },
+      { path: 'report-admin/ids', title: 'Power BI ids from Excel', data: { heading: 'Power BI ids from Excel', subtitle: 'Fill in the report, workspace and dataset ids of many reports at once.' },
+        loadComponent: () => import('./pages/report-admin/report-ids').then(m => m.ReportIdsPage) },
       { path: 'subscriptions', title: 'Subscriptions', data: { heading: 'Subscriptions', subtitle: 'Which properties see which report groups: by organization, with properties left out.' },
         loadComponent: () => import('./pages/report-admin/subscriptions').then(m => m.SubscriptionsPage) },
       { path: 'usage', title: 'Usage', data: { heading: 'Usage', subtitle: 'Who uses the portal: page views, sign-ins and the reports opened.' },

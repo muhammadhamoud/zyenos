@@ -7,7 +7,8 @@ loyalty profiles, companies, agents and sources, rate and room codes, packages, 
 snapshots, out-of-order rooms, booking currencies), the portal's standard codes per property, budgets, forecasts,
 the events calendar and the exchange-rate tables.
 
-Power BI ids are not here: they are added later for all reports at once (Excel export / import). The seed never
+Power BI ids are not here: they are added later for all reports at once (Reports & groups > Power BI ids from
+Excel, or `manage.py report_ids`). The seed never
 overwrites ids already set. Slugs are permanent (links, subscriptions and the Excel import match on them).
 
 'ribbon': True puts a group on the Report Groups page as a button on the ribbon instead of a card.
