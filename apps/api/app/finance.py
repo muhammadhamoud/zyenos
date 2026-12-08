@@ -498,6 +498,7 @@ class ContractView(SiteOwnerView):
         data = {f: request.data.get(f, getattr(c, f)) for f in CONTRACT_FIELDS}
         if c.is_live:   # what was signed stays
             data.update({f: getattr(c, f) for f in LOCKED_WHEN_SIGNED})
+        old_months = c.billing_months
         form = ContractForm(data, instance=c)
         if not form.is_valid():
             return _errors(form)
@@ -506,6 +507,8 @@ class ContractView(SiteOwnerView):
             c.ends_on = S.term_end(c.starts_on, c.term_months)
         c.updated_by = request.user
         c.save()
+        if not c.is_live:
+            S.change_billing_period(c, old_months, user=request.user)
         if c.is_live:
             S.refresh_schedule(c)
         S.log('edited', 'Contract details saved.', contract=c, user=request.user)

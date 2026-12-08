@@ -203,10 +203,17 @@ def period_lines(contract: Contract, start: date, end: date) -> dict:
         who = line.property.name if line.property_id else 'All properties'
         detail = _period_label(max(start, l_start), min(end, line.ends_on) if line.ends_on else end)
         if covered < days:
-            detail += f' · {covered} of {days} days'
+            detail += f' · {covered} of {days} days charged'
+            if line.free_until and full_start <= line.free_until and line.free_until + timedelta(days=1) > start:
+                detail += f' (free trial to {fmt_date(line.free_until)})'
+        months = contract.billing_months
+        a_month = fmt_money(line.price / months, contract.currency) + ' a month'
+        times = f' × {months} months' if months > 1 else ''
         unit, qty = q2(line.price * fraction), Decimal('1')
+        if not line.plan.per_room and months > 1:
+            detail += f' · {a_month}{times}'
         if line.plan.per_room:
-            detail += f' · {line.quantity.normalize():f} rooms × {fmt_money(line.price, contract.currency)}'
+            detail += f' · {line.quantity.normalize():f} rooms × {a_month} per room{times}'
             # full period: rooms x price per room; part period: one amount (rounding the price per room first would be
             # off by up to half a cent per room)
             unit, qty = (line.price, line.quantity) if covered == days else (q2(line.price * line.quantity * fraction), Decimal('1'))
@@ -451,6 +458,28 @@ def new_contract(organization, *, user=None, **fields) -> Contract:
     return c
 
 
+def plan_price(plan, months: int) -> Decimal:
+    """The plan's price for a billing period of `months` (a monthly plan billed yearly: 12 times its price)."""
+    return q2(plan.price if plan.billing_months == months else plan.price / plan.billing_months * months)
+
+
+def change_billing_period(contract: Contract, old_months: int, user=None) -> None:
+    """A draft's billing period changed (e.g. monthly to yearly): prices are per period, so its plans and recurring
+    fees follow. A line at the plan's own price gets the plan's price for the new period (no rounding drift); a
+    custom price is scaled."""
+    new = contract.billing_months
+    if not old_months or old_months == new:
+        return
+    for line in contract.lines.filter(is_active=True).select_related('plan'):
+        line.price = plan_price(line.plan, new) if line.price == plan_price(line.plan, old_months)             else q2(line.price / old_months * new)
+        line.save(update_fields=['price', 'updated_at'])
+    for ch in contract.charges.filter(billing=Billing.RECURRING):
+        ch.amount = q2(ch.amount / old_months * new)
+        ch.save(update_fields=['amount', 'updated_at'])
+    log('edited', f'Billing period changed to {contract.get_billing_months_display().lower()}: '
+                  f'prices now per {new} month{"s" if new > 1 else ""}.', contract=contract, user=user)
+
+
 def plan_rooms(contract: Contract, property=None) -> int:
     """The rooms a per-room plan charges for: the property's total rooms, or every active property's for a line that
     covers the whole organization."""
@@ -481,7 +510,7 @@ def add_line(contract: Contract, *, plan, property=None, price=None, discount_pc
         contract.billing_months, contract.currency = plan.billing_months, plan.currency
         contract.save(update_fields=['billing_months', 'currency', 'updated_at'])
     if price in (None, ''):   # the plan's price, for the contract's billing period
-        price = plan.price if plan.billing_months == contract.billing_months else             plan.price / plan.billing_months * contract.billing_months
+        price = plan_price(plan, contract.billing_months)
     start = starts_on or (today() if contract.is_live else None)
     line = ContractLine.objects.create(
         contract=contract, property=property, plan=plan, price=q2(price), quantity=quantity,
