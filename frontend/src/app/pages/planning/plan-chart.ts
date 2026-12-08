@@ -192,7 +192,7 @@ const bands: Plugin<'line'> = {
 
       <div class="db-panel pc-props pl-table-wrap">
         <div class="pc-props-head">
-          <p><strong>Properties</strong> <span class="db-muted">· click to filter the chart, click again to remove; several can be picked</span></p>
+          <p><strong>Properties</strong><span class="db-muted ml-1.5">· click to filter the chart, click again to remove; several can be picked</span></p>
           @if (picked().length) { <button type="button" class="pl-link pc-clear" (click)="picked.set([])"><i class="fas fa-times"></i> Show all</button> }
         </div>
         <table class="pl-table pc-table">
@@ -202,7 +202,7 @@ const bands: Plugin<'line'> = {
               <tr tabindex="0" [title]="'Filter the chart to ' + r.p.resort" [class.is-picked]="r.picked" [class.is-dim]="picked().length > 0 && !r.picked"
                   [attr.aria-pressed]="r.picked" (click)="toggle(r.p.id)" (keydown.enter)="toggle(r.p.id)" (keydown.space)="$event.preventDefault(); toggle(r.p.id)">
                 <td><span class="pc-check" aria-hidden="true"></span></td>
-                <td><strong>{{ r.p.resort }}</strong> <span class="db-muted">{{ r.p.name }}</span></td>
+                <td><strong>{{ r.p.resort }}</strong><span class="db-muted ml-2">{{ r.p.name }}</span></td>
                 <td class="db-small">@if (r.p.version) { {{ r.p.version }} } @else { <span class="db-muted">none active</span> }</td>
                 <td>{{ r.p.currency }}</td>
                 <td>{{ fmt(r.vb, mt) }}</td><td>{{ fmt(r.va, mt) }}</td><td [class]="tone(r.d1)">{{ fmtPct(r.d1, mt) }}</td>

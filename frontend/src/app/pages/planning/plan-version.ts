@@ -121,7 +121,7 @@ import { Snackbar } from '../../shared/snackbar';
             <tbody>
               @for (r of d.rows; track r.id) {
                 <tr>
-                  <td><a [appGo]="r.editor" class="pl-link"><strong>{{ r.resort }}</strong></a> <span class="db-muted">{{ r.name }}</span></td>
+                  <td><a [appGo]="r.editor" class="pl-link"><strong>{{ r.resort }}</strong></a><span class="db-muted ml-2">{{ r.name }}</span></td>
                   <td>@if (r.granularity) { {{ r.phasing }} } @else { <span class="dm-chip tone-idle">no figures</span> }</td>
                   <td>@if (r.currencies.length) { @for (c of r.currencies; track c) { <span class="dm-chip" [class.tone-info]="c === r.currency" [class.tone-soft]="c !== r.currency" [title]="c === r.currency ? 'Figures shown in ' + c : 'Also in ' + c">{{ c }}</span> } } @else { <span class="db-muted">{{ r.currency }}</span> }</td>
                   @if (!d.plan.is_actual) {

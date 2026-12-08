@@ -202,7 +202,7 @@ import { Snackbar } from '../../shared/snackbar';
                     <thead><tr><th>Property</th><th>Segments</th></tr></thead>
                     <tbody>
                       @for (r of d.segments; track r.resort) {
-                        <tr><td><strong>{{ r.resort }}</strong> <span class="db-muted">{{ r.name }}</span></td>
+                        <tr><td><strong>{{ r.resort }}</strong><span class="db-muted ml-2">{{ r.name }}</span></td>
                           <td><span class="dm-chip" [class.tone-ok]="r.segments" [class.tone-warn]="!r.segments">{{ r.segments ? r.segments + ' segments' : 'no mapped segments' }}</span></td></tr>
                       }
                     </tbody>
@@ -352,13 +352,13 @@ import { Snackbar } from '../../shared/snackbar';
               <tbody>
                 @for (r of s.rows; track r.id) {
                   <tr>
-                    <td><a [appGo]="r.open" class="pl-link">{{ r.resort }}</a> <span class="db-muted">{{ r.name }}</span></td>
+                    <td><a [appGo]="r.open" class="pl-link">{{ r.resort }}</a><span class="db-muted ml-2">{{ r.name }}</span></td>
                     @if (r.run; as run) {
                       <td>{{ run.as_of | date: 'd MMM y' }}@if (r.stale) { <span class="dm-chip tone-warn" title="Newer data was loaded after this forecast: run it again">newer data</span> }</td>
                       <td>{{ run.d30.otb_occupancy | number: '1.1-1' }}%</td>
-                      <td><strong>{{ run.d30.occupancy | number: '1.1-1' }}%</strong> <span class="db-muted">{{ run.d30.nights | number: '1.0-0' }} RN</span></td>
+                      <td><strong>{{ run.d30.occupancy | number: '1.1-1' }}%</strong><span class="db-muted ml-1.5">{{ run.d30.nights | number: '1.0-0' }} RN</span></td>
                       <td>{{ run.d90.otb_occupancy | number: '1.1-1' }}%</td>
-                      <td><strong>{{ run.d90.occupancy | number: '1.1-1' }}%</strong> <span class="db-muted">{{ run.d90.nights | number: '1.0-0' }} RN</span></td>
+                      <td><strong>{{ run.d90.occupancy | number: '1.1-1' }}%</strong><span class="db-muted ml-1.5">{{ run.d90.nights | number: '1.0-0' }} RN</span></td>
                       <td>{{ run.d90.revenue | number: '1.0-0' }} <span class="db-muted">{{ run.currency }}</span></td>
                       <td class="db-small">@for (m of run.methods; track m[0]; let last = $last) { <span [title]="'Days ' + m[0] + ': ' + m[2]">{{ m[1] }}</span>@if (!last) { · } }</td>
                       <td><a [appGo]="r.open" class="pl-link">Open <i class="fas fa-chevron-right"></i></a></td>
