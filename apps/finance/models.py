@@ -24,6 +24,7 @@ import secrets
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
 
@@ -74,6 +75,9 @@ class BillingSettings(TimeStampedModel):
     """One record (pk 1): who we are on invoices, bank details, numbering, tax, payment terms, reminders."""
 
     company_name = models.CharField(max_length=160, blank=True, help_text='Shown at the top of invoices.')
+    logo = models.FileField('Logo on documents', upload_to='finance/', blank=True,
+                            validators=[FileExtensionValidator(['png', 'jpg', 'jpeg'])],
+                            help_text='PNG or JPG, on a white or transparent background. Empty: the site logo, else the built-in mark.')
     legal_name = models.CharField(max_length=200, blank=True)
     address = models.TextField(blank=True)
     country = models.CharField(max_length=80, blank=True)

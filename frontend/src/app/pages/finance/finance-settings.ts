@@ -2,7 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Snackbar } from '../../shared/snackbar';
 import { FinanceTabs } from './finance-tabs';
-import { Choice, FinanceApi } from './finance.api';
+import { askConfirm } from '../../shared/confirm';
+import { Choice, DocLogo, FinanceApi } from './finance.api';
 
 type Field = [key: string, kind: 'text' | 'area' | 'number' | 'email' | 'url' | 'check' | 'select'];
 
@@ -14,6 +15,25 @@ type Field = [key: string, kind: 'text' | 'area' | 'number' | 'email' | 'url' | 
   template: `
     <app-finance-tabs tab="settings" />
     @if (labels(); as L) {
+      @if (logo(); as lg) {
+        <div class="card mt-4 p-5">
+          <h3 class="text-sm font-semibold">Logo on documents</h3>
+          <p class="mb-3 text-xs text-slate-500">Printed on every invoice, credit note, contract and statement (PDF and the customer's page) and shown in finance e-mails. PNG or JPG, on a white or transparent background, at most 2 MB.</p>
+          <div class="flex flex-wrap items-center gap-5">
+            <div class="flex h-20 w-48 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700">
+              <img [src]="lg.url" alt="Document logo" class="max-h-16 max-w-full object-contain">
+            </div>
+            <div class="space-y-2">
+              <p class="text-sm">Now: <b>{{ lg.source }}</b></p>
+              <div class="flex flex-wrap gap-2">
+                <label class="btn btn-secondary btn-sm cursor-pointer"><i class="fas fa-upload"></i> {{ lg.own ? 'Replace logo' : 'Upload logo' }}
+                  <input type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="hidden" (change)="upload($any($event.target))"></label>
+                @if (lg.own) { <button type="button" class="btn btn-ghost btn-sm text-rose-600" (click)="removeLogo()" [disabled]="busy()"><i class="fas fa-trash"></i> Remove</button> }
+              </div>
+            </div>
+          </div>
+        </div>
+      }
       <form class="mt-4 space-y-4" (submit)="save($event)">
         @for (s of sections; track s.title) {
           <div class="card p-5">
@@ -54,6 +74,7 @@ export class FinanceSettingsPage {
   readonly choices = signal<Record<string, Choice[]>>({});
   readonly errors = signal<Record<string, string[]>>({});
   readonly busy = signal(false);
+  readonly logo = signal<DocLogo | null>(null);
   readonly sections: { title: string; text: string; fields: Field[] }[] = [
     { title: 'Your company', text: 'Printed at the top of every invoice and contract. An issued invoice keeps the details it was issued with.',
       fields: [['company_name', 'text'], ['legal_name', 'text'], ['tax_number', 'text'], ['registration_number', 'text'], ['email', 'email'],
@@ -71,7 +92,21 @@ export class FinanceSettingsPage {
       fields: [['invoice_notes', 'area'], ['invoice_terms', 'area'], ['contract_terms', 'area']] },
   ];
 
-  constructor() { this.api.settings().subscribe(d => { this.vals.set(d.values); this.help.set(d.help); this.choices.set(d.choices ?? {}); this.labels.set(d.labels); }); }
+  constructor() { this.api.settings().subscribe(d => { this.vals.set(d.values); this.help.set(d.help); this.choices.set(d.choices ?? {}); this.logo.set(d.logo); this.labels.set(d.labels); }); }
+  upload(input: HTMLInputElement) {
+    const file = input.files?.[0]; input.value = '';
+    if (!file) return;
+    this.busy.set(true);
+    this.api.uploadLogo(file).subscribe({
+      next: r => { this.busy.set(false); this.logo.set(r.logo); this.snack.success(r.message); },
+      error: (err: HttpErrorResponse) => { this.busy.set(false); this.snack.error(err.error?.detail ?? 'The logo could not be saved.'); },
+    });
+  }
+  async removeLogo() {
+    if (!(await askConfirm({ title: 'Remove logo', tone: 'danger', ok: 'Remove',
+      message: 'Documents go back to the site logo, or the built-in mark.' }))) return;
+    this.api.removeLogo().subscribe(r => { this.logo.set(r.logo); this.snack.success(r.message); });
+  }
   set(k: string, v: unknown) { this.vals.update(x => ({ ...x, [k]: v })); }
   save(e: Event) {
     e.preventDefault();

@@ -13,6 +13,7 @@
 <div class="paper">
   <div class="top">
     <div>
+      {% if logo_url %}<img class="doc-logo" src="{{ logo_url }}" alt="{{ seller.company_name }}">{% endif %}
       <p class="company">{{ seller.company_name }}</p>
       {% if seller.address %}<p class="small" style="white-space:pre-line">{{ seller.address }}</p>{% endif %}
       {% if seller.tax_number %}<p class="small">TRN: {{ seller.tax_number }}</p>{% endif %}

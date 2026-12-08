@@ -177,7 +177,7 @@ class RunView(SiteOwnerView):
 class SettingsForm(forms.ModelForm):
     class Meta:
         model = BillingSettings
-        exclude = ['created_at', 'updated_at']
+        exclude = ['created_at', 'updated_at', 'logo']   # the logo has its own upload (LogoView)
 
 
 def _setting_value(s: BillingSettings, f: str):
@@ -198,7 +198,8 @@ class SettingsView(SiteOwnerView):
                          'help': {f: str(form.fields[f].help_text) for f in form.fields if form.fields[f].help_text},
                          'choices': {'report_rate_table': [
                              {'value': t.pk, 'label': f'{t.name} → {t.target.code} ({t.portfolio.name if t.portfolio_id else t.organization.name}, '
-                                                      f'{t.get_kind_display().lower()}, as of {S.fmt_date(t.as_of)})'} for t in tables]}})
+                                                      f'{t.get_kind_display().lower()}, as of {S.fmt_date(t.as_of)})'} for t in tables]},
+                         'logo': _logo_info(s)})
 
     def post(self, request):
         s = BillingSettings.get()
@@ -208,6 +209,44 @@ class SettingsView(SiteOwnerView):
             return _errors(form)
         form.save()
         return Response({'message': 'Billing settings saved.'})
+
+
+def _logo_info(s: BillingSettings) -> dict:
+    """The logo documents use now, and where it comes from (own upload, the site logo, the built-in mark)."""
+    from apps.finance import branding
+    own = bool(s.logo and s.logo.storage.exists(s.logo.name))
+    url = branding.logo_url()
+    return {'url': url, 'own': own, 'source': 'Uploaded here' if own else
+            ('The built-in mark' if url.endswith('logo-mark-doc.png') else 'The site logo (Site information)')}
+
+
+class LogoView(SiteOwnerView):
+    """POST a file (multipart, field `file`): the logo on invoices, contracts, statements and finance e-mails.
+    DELETE: back to the site logo / built-in mark."""
+    def post(self, request):
+        f = request.FILES.get('file')
+        if not f:
+            return _fail('Choose a PNG or JPG file.')
+        ext = f.name[f.name.rfind('.'):].lower() if '.' in f.name else ''
+        if ext not in ('.png', '.jpg', '.jpeg') or f.size > 2 * 1024 * 1024:
+            return _fail('A PNG or JPG of at most 2 MB (a PDF cannot use SVG).')
+        try:
+            from PIL import Image
+            Image.open(f).verify()
+            f.seek(0)
+        except Exception:
+            return _fail('That file is not a readable picture.')
+        s = BillingSettings.get()
+        if s.logo:
+            s.logo.delete(save=False)
+        s.logo.save(f'document-logo{ext}', f, save=True)
+        return Response({'message': 'Logo saved: new invoices, contracts and statements show it.', 'logo': _logo_info(s)})
+
+    def delete(self, request):
+        s = BillingSettings.get()
+        if s.logo:
+            s.logo.delete(save=True)
+        return Response({'message': 'Logo removed.', 'logo': _logo_info(s)})
 
 
 # ---------------------------------------------------------------------------------------------- fees

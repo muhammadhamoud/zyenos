@@ -1788,6 +1788,49 @@ class AppFinanceApiTests(TestCase):
         self.assertFalse(boot['manage_finance'])
         self.assertTrue(self.client_for(self.site).get('/api/app/bootstrap/').json()['can']['manage_finance'])
 
+    def test_document_logo(self):
+        import shutil
+        import tempfile
+        from decimal import Decimal
+        from io import BytesIO
+        from django.core import mail
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from PIL import Image
+        from apps.finance import pdf, services as S
+        from apps.finance.models import BillingSettings, Plan
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, ignore_errors=True)
+        buf = BytesIO()
+        Image.new('RGB', (300, 100), (200, 30, 30)).save(buf, 'PNG')
+        with override_settings(MEDIA_ROOT=media):
+            site = self.client_for(self.site)
+            plan = Plan.objects.create(code='LG', name='Logo', price=Decimal('100'))
+            con = S.new_contract(self.org, starts_on=S.today())
+            S.add_line(con, plan=plan, property=self.p1)
+            plain = pdf.contract_pdf(con)                              # the built-in mark
+            self.assertEqual(site.get('/api/app/finance/settings/').json()['logo']['source'], 'The built-in mark')
+            bad = site.post('/api/app/finance/settings/logo/', {'file': SimpleUploadedFile('x.png', b'not a picture')})
+            self.assertEqual(bad.status_code, 400)
+            self.assertEqual(site.post('/api/app/finance/settings/logo/', {'file': SimpleUploadedFile('x.svg', b'<svg/>')}).status_code, 400)
+            self.assertEqual(self.client_for(self.owner).post('/api/app/finance/settings/logo/',
+                             {'file': SimpleUploadedFile('l.png', buf.getvalue())}).status_code, 403)
+            r = site.post('/api/app/finance/settings/logo/', {'file': SimpleUploadedFile('l.png', buf.getvalue())})
+            self.assertEqual((r.status_code, r.json()['logo']['own']), (200, True))
+            self.assertTrue(BillingSettings.get().logo.name.startswith('finance/document-logo'))
+            # every document draws it: the contract PDF changes, other PDFs still render
+            self.assertNotEqual(pdf.contract_pdf(con), plain)
+            inv = S.create_invoice(self.org, lines=[S.Draft('Manual', Decimal('10'))])
+            self.assertTrue(pdf.invoice_pdf(inv).startswith(b'%PDF'))
+            with self.captureOnCommitCallbacks(execute=True):
+                S.send_for_signature(con)
+            page = self.client.get(f'/billing/contract/{con.public_token}/')
+            self.assertContains(page, 'class="doc-logo" src="/media/finance/document-logo')
+            self.assertTrue(any('/media/finance/document-logo' in alt[0] for m in mail.outbox for alt in m.alternatives))
+            r = site.delete('/api/app/finance/settings/logo/')
+            self.assertEqual(r.json()['logo']['own'], False)
+            self.assertFalse(BillingSettings.get().logo)
+
     def test_draft_pdf_previews_for_the_site_team(self):
         from decimal import Decimal
         from apps.finance import services as S

@@ -54,6 +54,11 @@ def _site():
     return get_site_info()
 
 
+def _logo_url():
+    from .branding import logo_url
+    return logo_url()
+
+
 def _pdf_response(data: bytes, name: str, inline: bool) -> HttpResponse:
     r = HttpResponse(data, content_type='application/pdf')
     r['Content-Disposition'] = f'{"inline" if inline else "attachment"}; filename="{name}.pdf"'
@@ -70,7 +75,7 @@ def invoice_view(request, token):
             Invoice.objects.filter(pk=inv.pk, first_viewed_at__isnull=True).update(first_viewed_at=now)
             services.log('viewed', 'Opened by the customer (public link).', invoice=inv, contract=inv.contract)
     seller = inv.seller or services.seller_snapshot()
-    ctx = {'inv': inv, 'seller': seller, 'site': _site(), 'lines': inv.lines.all(), 'payments': inv.payments.all(),
+    ctx = {'inv': inv, 'seller': seller, 'site': _site(), 'logo_url': _logo_url(), 'lines': inv.lines.all(), 'payments': inv.payments.all(),
            'credits': inv.credit_notes.all(), 'tax_name': seller.get('tax_name') or 'VAT',
            'title': ('Tax invoice' if inv.tax_total and seller.get('tax_number') else 'Invoice')}
     return _private(render(request, 'finance/public_invoice.html', ctx))
@@ -112,7 +117,7 @@ def contract_view(request, token):
         'plan__items__report_group', 'plan__items__report'))
     plans = {line.plan_id: line.plan for line in lines}
     preview = services.preview_next(c) if c.status in (Contract.Status.SENT, *Contract.LIVE) else None
-    ctx = {'c': c, 'site': _site(), 'seller': services.seller_snapshot(), 'lines': lines, 'plans': plans.values(),
+    ctx = {'c': c, 'site': _site(), 'logo_url': _logo_url(), 'seller': services.seller_snapshot(), 'lines': lines, 'plans': plans.values(),
            'charges': c.charges.select_related('property'), 'errors': errors, 'values': values,
            'preview': preview, 'settings': BillingSettings.get(),
            'invoices': c.invoices.exclude(status=Invoice.Status.DRAFT).order_by('-issue_date', '-id')[:24]}

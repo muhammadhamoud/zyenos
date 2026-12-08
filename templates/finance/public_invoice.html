@@ -15,6 +15,7 @@
 <div class="paper">
   <div class="top">
     <div>
+      {% if logo_url %}<img class="doc-logo" src="{{ logo_url }}" alt="{{ seller.company_name }}">{% endif %}
       <p class="company">{{ seller.company_name }}</p>
       {% if seller.legal_name and seller.legal_name != seller.company_name %}<p class="small">{{ seller.legal_name }}</p>{% endif %}
       {% if seller.address %}<p class="small" style="white-space:pre-line">{{ seller.address }}</p>{% endif %}

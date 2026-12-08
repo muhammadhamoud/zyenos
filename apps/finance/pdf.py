@@ -15,7 +15,8 @@ from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.lib.utils import ImageReader
+from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .models import Billing, BillingSettings, Contract, CreditNote, Invoice
 from .services import fmt_date, q2, seller_snapshot
@@ -98,9 +99,27 @@ def _meta_table(rows) -> Table:
     return t
 
 
+def _logo(max_w=46 * mm, max_h=16 * mm):
+    """The document logo (branding.pdf_logo), scaled to fit the box keeping its shape; None if it cannot be read."""
+    from .branding import pdf_logo
+    try:
+        src = pdf_logo()
+        w, h = ImageReader(src).getSize()
+        if hasattr(src, 'seek'):
+            src.seek(0)
+        k = min(max_w / w, max_h / h)
+        img = Image(src, width=w * k, height=h * k)
+        img.hAlign = 'LEFT'
+        return img
+    except Exception:   # a broken upload must never stop an invoice
+        return None
+
+
 def _header(seller: dict, title: str, meta_rows) -> Table:
     right = [P(title, TITLE), Spacer(1, 4), _meta_table(meta_rows)]
-    t = Table([[_seller_block(seller), right]], colWidths=[96 * mm, 78 * mm])
+    logo = _logo()
+    left = ([logo, Spacer(1, 5)] if logo else []) + _seller_block(seller)
+    t = Table([[left, right]], colWidths=[96 * mm, 78 * mm])
     t.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LEFTPADDING', (0, 0), (-1, -1), 0),
                            ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
     return t

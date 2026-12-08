@@ -42,6 +42,11 @@ def _bell(users, *, title: str, message: str, link: str, level: str = 'info'):
         for u in {u.pk: u for u in users if u is not None and u.is_active}.values()])
 
 
+def _logo_url() -> str:
+    from .branding import logo_url
+    return logo_url(absolute=True)
+
+
 def _site_team():
     from apps.usermanagement.users.models import User
     return list(User.objects.filter(is_superuser=True, is_active=True))
@@ -62,7 +67,7 @@ def _mail(*, to: list[str], cc: list[str], subject: str, heading: str, paragraph
     ctx = {'app_name': site.site_name, 'app_slogan': site.slogan, 'heading': heading, 'paragraphs': paragraphs,
            'rows': rows, 'primary_url': primary[1] if primary else '', 'primary_label': primary[0] if primary else '',
            'secondary_url': secondary[1] if secondary else '', 'secondary_label': secondary[0] if secondary else '',
-           'billing': BillingSettings.get()}
+           'billing': BillingSettings.get(), 'logo_url': _logo_url()}
     msg = EmailMultiAlternatives(subject=subject, body=render_to_string('emails/finance.txt', ctx),
                                  from_email=settings.DEFAULT_FROM_EMAIL, to=to, cc=cc, bcc=settings.FINANCE_BCC)
     msg.attach_alternative(render_to_string('emails/finance.html', ctx), 'text/html')

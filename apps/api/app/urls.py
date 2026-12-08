@@ -22,6 +22,7 @@ urlpatterns = [
     path('finance/overview/', finance.OverviewView.as_view(), name='finance-overview'),
     path('finance/run/', finance.RunView.as_view(), name='finance-run'),
     path('finance/settings/', finance.SettingsView.as_view(), name='finance-settings'),
+    path('finance/settings/logo/', finance.LogoView.as_view(), name='finance-logo'),
     path('finance/fees/', finance.FeesView.as_view(), name='finance-fees'),
     path('finance/fees/<int:pk>/', finance.FeesView.as_view(), name='finance-fee'),
     path('finance/plans/', finance.PlansView.as_view(), name='finance-plans'),
