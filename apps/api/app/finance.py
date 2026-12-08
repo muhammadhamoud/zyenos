@@ -394,7 +394,7 @@ def _contract_detail(c: Contract) -> dict:
         'signed': {'name': c.signed_by_name, 'title': c.signed_by_title, 'email': c.signed_by_email, 'via': c.signed_via,
                    'ip': c.signed_ip, 'on': _d(c.signed_on), 'file': c.signed_file.url if c.signed_file else ''},
         'end_reason': c.end_reason, 'billed_until': _d(c.billed_until), 'sent_at': _d(c.sent_at),
-        'public_url': notify.public_url(c), 'pdf_url': notify.pdf_url(c),
+        'public_url': notify.public_url(c), 'pdf_url': reverse('api-app:finance-contract-pdf', kwargs={'pk': c.pk}),
         'organization_detail': {'id': c.organization_id, 'name': c.organization.name, 'legal_name': c.organization.legal_name,
                                 'signatory': c.organization.signatory_name, 'signatory_email': c.organization.signatory_email},
         'properties': props,
@@ -679,7 +679,7 @@ def _invoice_detail(i: Invoice) -> dict:
         'first_viewed_at': i.first_viewed_at.isoformat() if i.first_viewed_at else None, 'view_count': i.view_count,
         'reminders_sent': i.reminders_sent, 'void_reason': i.void_reason,
         'public_url': notify.public_url(i) if i.status != Invoice.Status.DRAFT else '',
-        'pdf_url': notify.pdf_url(i) if i.status != Invoice.Status.DRAFT else '',
+        'pdf_url': reverse('api-app:finance-invoice-pdf', kwargs={'pk': i.pk}),
         'lines': [{'id': l.pk, 'kind': l.kind, 'description': l.description, 'detail': l.detail, 'quantity': str(l.quantity),
                    'unit_price': _m(l.unit_price), 'discount_pct': str(l.discount_pct), 'tax_rate': str(l.tax_rate),
                    'net': _m(l.net), 'tax': _m(l.tax), 'total': _m(l.total)} for l in i.lines.all()],
@@ -832,6 +832,30 @@ def statement_response(org, invoices, request, note: str = '') -> HttpResponse:
     resp['Content-Disposition'] = f'{disp}; filename="statement_{org.code or org.pk}_{end:%Y%m%d}.pdf"'
     resp['Cache-Control'] = 'no-store'
     return resp
+
+
+def _pdf(data: bytes, name: str, request) -> HttpResponse:
+    resp = HttpResponse(data, content_type='application/pdf')
+    disp = 'attachment' if request.GET.get('download') == '1' else 'inline'
+    resp['Content-Disposition'] = f'{disp}; filename="{name}.pdf"'
+    resp['Cache-Control'] = 'no-store'
+    return resp
+
+
+class ContractPdfView(SiteOwnerView):
+    """The site team's copy of a contract's PDF, drafts included (the customer link shows sent contracts only)."""
+    def get(self, request, pk):
+        from apps.finance import pdf
+        c = get_object_or_404(Contract, pk=pk)
+        return _pdf(pdf.contract_pdf(c), c.number or f'contract-draft-{c.pk}', request)
+
+
+class InvoicePdfView(SiteOwnerView):
+    """The site team's copy of an invoice's PDF, drafts included (a preview before issuing)."""
+    def get(self, request, pk):
+        from apps.finance import pdf
+        i = get_object_or_404(Invoice, pk=pk)
+        return _pdf(pdf.invoice_pdf(i), i.number or f'invoice-draft-{i.pk}', request)
 
 
 class StatementView(SiteOwnerView):

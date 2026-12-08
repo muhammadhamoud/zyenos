@@ -254,7 +254,7 @@ def contract_pdf(c: Contract) -> bytes:
     buf = BytesIO()
     doc = _doc(buf, c.number)
     status = c.get_status_display()
-    story = [_header(seller, 'AGREEMENT', [('Contract no.', c.number), ('Status', status),
+    story = [_header(seller, 'DRAFT AGREEMENT' if c.status == Contract.Status.DRAFT else 'AGREEMENT', [('Contract no.', c.number), ('Status', status),
                                             ('Start', fmt_date(c.starts_on) or 'On signature'),
                                             ('End', fmt_date(c.ends_on) or f'{c.term_months} months')]),
              Spacer(1, 6), P(c.title, ParagraphStyle('ct', parent=COMPANY, fontSize=12.5)), Spacer(1, 6)]

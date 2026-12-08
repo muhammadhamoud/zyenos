@@ -1788,6 +1788,25 @@ class AppFinanceApiTests(TestCase):
         self.assertFalse(boot['manage_finance'])
         self.assertTrue(self.client_for(self.site).get('/api/app/bootstrap/').json()['can']['manage_finance'])
 
+    def test_draft_pdf_previews_for_the_site_team(self):
+        from decimal import Decimal
+        from apps.finance import services as S
+        from apps.finance.models import Plan
+        plan = Plan.objects.create(code='PRV', name='Preview', price=Decimal('100'))
+        con = S.new_contract(self.org, starts_on=S.today())
+        S.add_line(con, plan=plan, property=self.p1)
+        inv = S.create_invoice(self.org)
+        site = self.client_for(self.site)
+        d = site.get(f'/api/app/finance/contracts/{con.pk}/').json()
+        self.assertEqual(d['pdf_url'], f'/api/app/finance/contracts/{con.pk}/pdf/')
+        r = site.get(d['pdf_url'])
+        self.assertEqual((r.status_code, r['Content-Type']), (200, 'application/pdf'))
+        self.assertTrue(r.content.startswith(b'%PDF'))
+        self.assertEqual(self.client.get(f'/billing/contract/{con.public_token}/pdf/').status_code, 404)  # the customer link waits for sending
+        self.assertEqual(site.get(f'/api/app/finance/invoices/{inv.pk}/pdf/').status_code, 200)
+        for user in (self.owner, self.prop_admin, self.viewer):
+            self.assertEqual(self.client_for(user).get(f'/api/app/finance/contracts/{con.pk}/pdf/').status_code, 403)
+
     def test_statements_exports_and_one_currency(self):
         from decimal import Decimal
         from apps.finance import services as S
