@@ -8,6 +8,7 @@ import { ThemeService } from './core/theme.service';
 import { authInterceptor } from './core/auth.interceptor';
 import { progressInterceptor } from './core/progress';
 import { scopeRefreshInterceptor } from './core/scope-refresh.interceptor';
+import { shellRefreshInterceptor } from './core/shell-refresh.interceptor';
 
 /** The sign-in and account pages (app.routes.ts, first group): no session, so no bootstrap. */
 export const PUBLIC_PATHS = /^\/app\/(login|signed-out|password-reset(\/sent)?|reset\/complete|reset\/[^/]+\/[^/]+)\/?$/;
@@ -20,7 +21,7 @@ export const appConfig: ApplicationConfig = {
       withFetch(),
       // Django's CSRF protection: the csrftoken cookie goes back as the X-CSRFToken header on POST/PUT/PATCH/DELETE.
       withXsrfConfiguration({ cookieName: 'csrftoken', headerName: 'X-CSRFToken' }),
-      withInterceptors([progressInterceptor, authInterceptor, scopeRefreshInterceptor]),
+      withInterceptors([progressInterceptor, authInterceptor, scopeRefreshInterceptor, shellRefreshInterceptor]),
     ),
     // Installable app: the service worker (ngsw-config.json) caches the build so the app starts fast and opens
     // offline; pages still come from the network first, so Django's sign-in redirect keeps working.

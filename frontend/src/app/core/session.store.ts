@@ -74,6 +74,18 @@ export class SessionStore {
     this.scopeOptionsChanged();
   }
 
+  /** What the shell shows (sidebar, counts, Reports menu, scope) fetched again, quietly: after a finance save
+   *  (signing switches reports and Billing on) and when the user comes back to the tab. Calls made while one is
+   *  running share it. Errors are left to the page's own calls. */
+  private shellRefresh: Promise<void> | null = null;
+  refreshShell(): Promise<void> {
+    this.shellRefresh ??= firstValueFrom(this.api.bootstrap())
+      .then(data => { this.data.set(data); this.scope.set(data.scope); this.reportMenu.set(data.report_menu); })
+      .catch(() => {})
+      .finally(() => { this.shellRefresh = null; });
+    return this.shellRefresh;
+  }
+
   /** New header counts from an API answer (after reading a notification, dismissing an announcement, …). */
   setCounts(counts: Counts): void {
     const d = this.data();

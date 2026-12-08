@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
@@ -103,6 +103,30 @@ export class Shell {
       this.lastPath = path;
       this.http.post('/api/app/usage/view/', { path }).subscribe({ error: () => {} });
     });
+    this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.typed = false);
+    this.watchReturn();
+  }
+
+  /** Back to the tab after a while (a customer may have signed online, the daily billing run may have issued
+   *  invoices): the shell's data is fetched again, and the page re-created so it loads its data too, unless
+   *  something was typed on it (a half-filled form is never thrown away). */
+  private static readonly AWAY_MS = 60_000;
+  private hiddenAt = 0;
+  private typed = false;
+  private watchReturn() {
+    const onInput = () => this.typed = true;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') { this.hiddenAt = Date.now(); return; }
+      if (!this.hiddenAt || Date.now() - this.hiddenAt < Shell.AWAY_MS) return;
+      this.hiddenAt = 0;
+      this.session.refreshShell().then(() => { if (!this.typed) this.pageKey.update(k => k + 1); });
+    };
+    document.addEventListener('input', onInput, true);
+    document.addEventListener('visibilitychange', onVisibility);
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('input', onInput, true);
+      document.removeEventListener('visibilitychange', onVisibility);
+    });
   }
 
   toggleSidebar() {
@@ -123,6 +147,7 @@ export class Shell {
     this.refreshing.set(true);
     try {
       await this.session.refreshAll();
+      this.typed = false;
       this.pageKey.update(k => k + 1);
     } catch {
       // Signed out meanwhile, or the server is down: the page's own calls will say so.
