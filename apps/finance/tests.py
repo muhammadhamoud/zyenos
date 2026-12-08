@@ -407,7 +407,7 @@ class BillingFlowTests(TestCase):
     def test_contract_pdf_lists_plan_groups_and_reports(self):
         from apps.finance import pdf
         self.assertEqual(pdf._plan_inclusions(self.plan),
-                         [('Revenue', ['Daily'], True), ('Extra', ['Pickup'], False)])   # whole group, then only r2 of g2
+                         [('Extra', ['Pickup'], False), ('Revenue', ['Daily'], True)])   # only r2 of g2; all of g1 (by sort order, name)
         self.assertTrue(pdf.contract_pdf(self.contract()).startswith(b'%PDF'))
 
     def test_customer_visibility(self):
