@@ -27,7 +27,9 @@ from .models import BillingSettings, Contract, CreditNote, Invoice
 
 def _private(response):
     response['X-Robots-Tag'] = 'noindex, nofollow'
-    response['Referrer-Policy'] = 'no-referrer'
+    # same-origin, not no-referrer: with no-referrer browsers send "Origin: null" on the signing form and the CSRF
+    # check refuses it; same-origin still never sends the address (and its token) to another site
+    response['Referrer-Policy'] = 'same-origin'
     return response
 
 

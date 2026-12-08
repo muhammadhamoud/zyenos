@@ -334,17 +334,24 @@ class BillingFlowTests(TestCase):
     def test_public_links(self):
         c = self.contract()
         draft = S.create_invoice(self.org, lines=[S.Draft('Manual', D('10'))])
-        anon = Client()
+        anon = Client(enforce_csrf_checks=True)   # the signing form must pass the real CSRF check
         self.assertEqual(anon.get(f'/billing/invoice/{draft.public_token}/').status_code, 404)
         self.assertEqual(anon.get(f'/billing/contract/{c.public_token}/').status_code, 404)   # a draft contract
         S.send_for_signature(c)
         r = anon.get(f'/billing/contract/{c.public_token}/')
         self.assertContains(r, 'Accept and sign')
         self.assertEqual(r['X-Robots-Tag'], 'noindex, nofollow')
-        r = anon.post(f'/billing/contract/{c.public_token}/', {'name': 'Online Signer'})
+        # same-origin, not no-referrer: no-referrer makes browsers send "Origin: null", which the CSRF check refuses
+        self.assertEqual(r['Referrer-Policy'], 'same-origin')
+        self.assertContains(r, '<meta name="referrer" content="same-origin">')
+        csrf = {'csrfmiddlewaretoken': anon.cookies['csrftoken'].value}
+        origin = {'HTTP_ORIGIN': 'http://testserver'}
+        self.assertEqual(anon.post(f'/billing/contract/{c.public_token}/', {'name': 'X', 'agree': '1', **csrf},
+                                   HTTP_ORIGIN='null').status_code, 403)
+        r = anon.post(f'/billing/contract/{c.public_token}/', {'name': 'Online Signer', **csrf}, **origin)
         self.assertContains(r, 'Tick the box')
-        anon.post(f'/billing/contract/{c.public_token}/', {'name': 'Online Signer', 'title': 'CEO', 'agree': '1'},
-                  REMOTE_ADDR='10.1.2.3')
+        anon.post(f'/billing/contract/{c.public_token}/', {'name': 'Online Signer', 'title': 'CEO', 'agree': '1', **csrf},
+                  REMOTE_ADDR='10.1.2.3', **origin)
         c.refresh_from_db()
         self.assertEqual((c.status, c.signed_via, c.signed_ip), ('active', 'online', '10.1.2.3'))
         inv = c.invoices.get(kind='subscription')
